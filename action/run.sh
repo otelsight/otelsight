@@ -69,6 +69,13 @@ while IFS= read -r file; do
   } >>"$report"
 done <<<"$INPUT_TEST_FILES"
 
+# Keep the footer last: move it below the test results.
+footer=$(grep '^<sub>' "$report" || true)
+if [[ -n "$footer" ]]; then
+  grep -v '^<sub>' "$report" >"$report.tmp" && mv "$report.tmp" "$report"
+  printf '\n%s\n' "$footer" >>"$report"
+fi
+
 cat "$report" >>"$GITHUB_STEP_SUMMARY"
 {
   echo "report=$report"

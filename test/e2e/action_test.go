@@ -82,6 +82,9 @@ func TestActionScripts(t *testing.T) {
 			t.Errorf("report lacks %q:\n%s", want, report)
 		}
 	}
+	if !strings.HasSuffix(report, "This comment is updated on every push.</sub>\n") || strings.Index(report, "<sub>") < strings.LastIndex(report, "pipetest run <code>") {
+		t.Errorf("footer is not last:\n%s", report)
+	}
 	if strings.Count(report, "pipetest run <code>") != 2 {
 		t.Error("test files were not each run once")
 	}
