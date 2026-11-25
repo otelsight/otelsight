@@ -1,0 +1,376 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"encoding/xml"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/paulojmdias/pipetest/internal/upgrade"
+)
+
+type result struct {
+	code           int
+	stdout, stderr string
+}
+
+func pipetest(args ...string) result {
+	var out, errb bytes.Buffer
+	code := Execute(context.Background(), args, &out, &errb)
+	return result{code, out.String(), errb.String()}
+}
+
+func (r result) want(t *testing.T, code int, contains ...string) {
+	t.Helper()
+	if r.code != code {
+		t.Errorf("exit %d, want %d\nstdout:\n%s\nstderr:\n%s", r.code, code, r.stdout, r.stderr)
+	}
+	for _, c := range contains {
+		if !strings.Contains(r.stdout+r.stderr, c) {
+			t.Errorf("output lacks %q\nstdout:\n%s\nstderr:\n%s", c, r.stdout, r.stderr)
+		}
+	}
+}
+
+// example copies examples/basic to a temp dir and returns it.
+func example(t *testing.T) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "basic")
+	if err := os.CopyFS(dir, os.DirFS("../../examples/basic")); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func write(t *testing.T, path, content string) string {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestRoot(t *testing.T) {
+	pipetest("version").want(t, 0, "pipetest dev", "collector v0.166.0")
+	pipetest("run", "--bogus").want(t, 2, "error: unknown flag: --bogus")
+	if (&exitError{code: 1}).Error() != "exit 1" || (&exitError{code: 2, err: errors.New("x")}).Error() != "x" {
+		t.Error("exitError.Error")
+	}
+}
+
+func TestRun(t *testing.T) {
+	dir := example(t)
+	pf := filepath.Join(dir, "pipetest.yaml")
+	pipetest("run", pf).want(t, 0, "PASS  drops k8s health checks", "7 passed, 0 failed, 0 errors", "info: processor batch replaced by a passthrough")
+
+	wd, _ := os.Getwd()
+	defer func() { _ = os.Chdir(wd) }()
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	pipetest("run", "--run", "^drops").want(t, 0, "2 passed")
+	pipetest("run", "--run", "nothing").want(t, 2, `no test matches --run "nothing"`)
+	pipetest("run", "--run", "(").want(t, 2, "--run:")
+	pipetest("run", "--format", "xml").want(t, 2, `--format "xml"`)
+	pipetest("run", "missing.yaml").want(t, 2, "test file:")
+
+	r := pipetest("run", "--format", "json")
+	var js struct {
+		Tests   []map[string]any
+		Summary map[string]int
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &js); err != nil || js.Summary["pass"] != 7 {
+		t.Errorf("json: %v %s", err, r.stdout)
+	}
+	r = pipetest("run", "--format", "junit")
+	var ju junitSuites
+	if err := xml.Unmarshal([]byte(r.stdout), &ju); err != nil || ju.Tests != 7 || ju.Failures != 0 {
+		t.Errorf("junit: %v %s", err, r.stdout)
+	}
+}
+
+func TestRunFailures(t *testing.T) {
+	dir := example(t)
+	pf := filepath.Join(dir, "pipetest.yaml")
+	// A broader filter: tests fail with readable messages.
+	b, _ := os.ReadFile(filepath.Join(dir, "collector.filter-broad.yaml"))
+	write(t, filepath.Join(dir, "collector.yaml"), string(b))
+	r := pipetest("run", pf)
+	r.want(t, 1, "FAIL  keeps application logs", "count:\n        got 2 records, want at least 10",
+		"snapshot golden/app-logs.json differs from the output:", "--- golden/app-logs.json\n", "+++ actual", "... ")
+	if strings.Count(r.stdout, "\n") > 400 {
+		t.Errorf("diff not trimmed: %d lines", strings.Count(r.stdout, "\n"))
+	}
+	full := pipetest("run", pf, "-v")
+	if strings.Contains(full.stdout, "more lines (run with -v") {
+		t.Error("-v trimmed the diff")
+	}
+	pipetest("run", pf, "--format", "junit").want(t, 1, `failures="2"`, "count: got 2 records")
+
+	// Missing golden, an error, a failing condition with its examples.
+	write(t, pf, `config: collector.yaml
+tests:
+  - name: missing golden
+    pipeline: logs/app
+    input: fixtures/app.otlp.json
+    snapshot: golden/none.json
+  - name: unsupported
+    pipeline: logs/app
+    input: fixtures/app.otlp.json
+    expect: {all: 'attributes[ == 1'}
+  - name: no debug
+    pipeline: logs/app
+    input: fixtures/app.otlp.json
+    expect: {all: 'severity_number > 9'}
+`)
+	r = pipetest("run", pf)
+	r.want(t, 2, "snapshot golden/none.json is missing: run `pipetest run --update` to create it",
+		"ERROR unsupported", `condition "attributes[ == 1"`, "all: severity_number > 9", `{"record":`)
+	pipetest("run", pf, "--format", "json").want(t, 2, `"missing": true`, `"error": "test \"unsupported\"`)
+	pipetest("run", pf, "--format", "junit").want(t, 2, `errors="1"`, "snapshot golden/none.json differs or is missing")
+	pipetest("run", pf, "--update").want(t, 2, "wrote golden/none.json")
+
+	write(t, pf, "config: nope.yaml\ntests:\n  - {name: t, pipeline: logs, input: x, snapshot: y}\n")
+	pipetest("run", pf).want(t, 2, "config")
+}
+
+func TestRunUpdate(t *testing.T) {
+	dir := example(t)
+	pf := filepath.Join(dir, "pipetest.yaml")
+	golden := filepath.Join(dir, "golden", "checkout.json")
+	before, _ := os.ReadFile(golden)
+	if err := os.Remove(golden); err != nil {
+		t.Fatal(err)
+	}
+	pipetest("run", pf, "--update").want(t, 0, "wrote golden/checkout.json")
+	after, _ := os.ReadFile(golden)
+	if !bytes.Equal(before, after) {
+		t.Error("regenerated golden file differs from the committed one")
+	}
+	r := pipetest("run", pf, "--update")
+	if strings.Contains(r.stdout, "wrote") {
+		t.Errorf("second update rewrote files:\n%s", r.stdout)
+	}
+}
+
+func TestDiff(t *testing.T) {
+	dir := example(t)
+	base, head := filepath.Join(dir, "collector.yaml"), filepath.Join(dir, "collector.filter-broad.yaml")
+	fx := filepath.Join(dir, "fixtures", "mixed.otlp.json")
+	pipetest("diff", "--base-config", base, "--config", head, "--fixtures", fx).
+		want(t, 0, "logs/app: changed (28 records in)", "records out    14 -> 2 (-85.7%)", "attrs removed  record: http.request.method")
+	pipetest("diff", "--base-config", base, "--config", head, "--fixtures", fx, "--format", "markdown", "--fail-on", "drop>30%,attrs-removed").
+		want(t, 1, "<!-- pipetest-diff -->", "| logs/app | 14 → 2 (-86%) |", "fail-on:\n  logs/app: records out fell 85.7%")
+	pipetest("diff", "--base-config", base, "--config", head, "--fixtures", fx, "--format", "json", "--cost-per-gb", "0.3", "--volume-factor", "1000", "--pipeline", "logs/app").
+		want(t, 0, `"cost_per_month"`, `"pipeline": "logs/app"`)
+
+	for _, tc := range []struct {
+		args []string
+		err  string
+	}{
+		{[]string{"--config", head}, "--config and --fixtures are required"},
+		{[]string{"--config", head, "--fixtures", fx}, "exactly one of --base and --base-config"},
+		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--format", "html"}, `--format "html"`},
+		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--fail-on", "nope"}, `--fail-on "nope"`},
+		{[]string{"--config", head, "--fixtures", fx, "--base-config", "nope.yaml"}, "base: config"},
+		{[]string{"--config", "nope.yaml", "--fixtures", fx, "--base-config", base}, "head: config"},
+		{[]string{"--config", head, "--fixtures", filepath.Join(dir, "none*"), "--base-config", base}, "no file matches"},
+		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--pipeline", "logs/x"}, `pipeline "logs/x" is in neither config`},
+		{[]string{"--config", head, "--fixtures", fx, "--base", "HEAD"}, "--base HEAD:"},
+	} {
+		pipetest(append([]string{"diff"}, tc.args...)...).want(t, 2, tc.err)
+	}
+}
+
+func TestDiffGitBase(t *testing.T) {
+	dir := example(t)
+	git := func(args ...string) {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	git("init", "-q")
+	git("add", ".")
+	git("commit", "-q", "-m", "base")
+	b, _ := os.ReadFile(filepath.Join(dir, "collector.filter-broad.yaml"))
+	write(t, filepath.Join(dir, "collector.yaml"), string(b))
+	pipetest("diff", "--base", "HEAD", "--config", filepath.Join(dir, "collector.yaml"), "--fixtures", filepath.Join(dir, "fixtures", "mixed.otlp.json"), "--fail-on", "drop>50%").
+		want(t, 1, "records out    14 -> 2", "fail-on:")
+	write(t, filepath.Join(dir, "new", "collector.yaml"), string(b))
+	pipetest("diff", "--base", "HEAD", "--config", filepath.Join(dir, "new", "collector.yaml"), "--fixtures", filepath.Join(dir, "fixtures", "mixed.otlp.json")).
+		want(t, 0, "does not exist at HEAD: every pipeline is new", "logs/app: pipeline added in head")
+}
+
+func TestCapture(t *testing.T) {
+	dir := t.TempDir()
+	in := "../../testdata/capture/file-exporter.jsonl"
+	out := filepath.Join(dir, "fixture.otlp.json")
+	pipetest("capture", "--input", in, "--samples", "8", "--dedup", "--redact", "hash:user.id", "-o", out).
+		want(t, 0, "records in     60", "duplicates     20 dropped", "records kept   8", "hash:user.id 8", "default:email 16", "wrote "+out+" (logs)")
+	b, _ := os.ReadFile(out)
+	for _, leak := range []string{"example.com", "hunter2", "10.42.", "eyJ", "sess-secret"} {
+		if bytes.Contains(b, []byte(leak)) {
+			t.Errorf("%s leaked", leak)
+		}
+	}
+	r := pipetest("capture", "--input", in, "--no-default-redact", "-o", out)
+	r.want(t, 0, "records kept   60")
+	if strings.Contains(r.stdout, "redacted") || strings.Contains(r.stdout, "duplicates") {
+		t.Errorf("summary:\n%s", r.stdout)
+	}
+	for _, tc := range []struct {
+		args []string
+		err  string
+	}{
+		{[]string{"--input", in}, "--input and -o are required"},
+		{[]string{"--input", in, "-o", out, "--samples", "-1"}, "--samples -1"},
+		{[]string{"--input", in, "-o", out, "--redact", "nope"}, `--redact "nope"`},
+		{[]string{"--input", "missing.json", "-o", out}, "fixture:"},
+		{[]string{"--input", in, "-o", dir}, "is a directory"},
+	} {
+		pipetest(append([]string{"capture"}, tc.args...)...).want(t, 2, tc.err)
+	}
+}
+
+func TestLint(t *testing.T) {
+	dir := example(t)
+	cfg, fx := filepath.Join(dir, "collector.yaml"), filepath.Join(dir, "fixtures", "*.otlp.json")
+	pipetest("lint", "--config", cfg, "--fixtures", fx).want(t, 0, "0 findings")
+	pipetest("lint", "--config", cfg, "--fixtures", fx, "--format", "json").want(t, 0, "[]")
+	set := `processors.transform/severity.log_statements=[{context: log, statements: ['set(severity_text, "X") where attributes["http.method"] == "GET"']}]`
+	pipetest("lint", "--config", cfg, "--fixtures", fx, "--set", set).want(t, 0, "[unknown-attribute]", `renamed to "http.request.method"`, "2 findings")
+	pipetest("lint", "--config", cfg, "--fixtures", fx, "--set", set, "--strict", "--format", "json").want(t, 1, `"rule": "ottl-never-matches"`)
+	for _, tc := range []struct {
+		args []string
+		err  string
+	}{
+		{[]string{"--config", cfg}, "--config and --fixtures are required"},
+		{[]string{"--config", cfg, "--fixtures", fx, "--format", "md"}, `--format "md"`},
+		{[]string{"--config", "nope.yaml", "--fixtures", fx}, "config"},
+		{[]string{"--config", cfg, "--fixtures", "nope*"}, "no file matches"},
+		{[]string{"--config", cfg, "--fixtures", fx, "--pipeline", "logs/x"}, `pipeline "logs/x"`},
+	} {
+		pipetest(append([]string{"lint"}, tc.args...)...).want(t, 2, tc.err)
+	}
+}
+
+func TestOutputs(t *testing.T) {
+	dir := example(t)
+	pf := filepath.Join(dir, "pipetest.yaml")
+	out := t.TempDir()
+	pipetest("outputs", pf, "--dir", out).want(t, 0)
+	es, err := os.ReadFile(filepath.Join(out, upgrade.ManifestName))
+	if err != nil || !strings.Contains(string(es), `"records_in": 16`) || !strings.Contains(string(es), `"file": "007.json"`) {
+		t.Errorf("manifest: %s %v", es, err)
+	}
+	pipetest("outputs", pf).want(t, 2, "--dir is required")
+	pipetest("outputs", filepath.Join(dir, "missing.yaml"), "--dir", out).want(t, 2, "test file:")
+	pipetest("outputs", pf, "--dir", filepath.Join(out, "missing")).want(t, 2, "no such file or directory")
+
+	write(t, pf, "config: collector.yaml\ntests:\n  - {name: t, pipeline: logs/x, input: x, snapshot: y}\n")
+	pipetest("outputs", pf, "--dir", out).want(t, 0)
+	es, _ = os.ReadFile(filepath.Join(out, upgrade.ManifestName))
+	if !strings.Contains(string(es), `"error": "pipeline \"logs/x\"`) {
+		t.Errorf("manifest: %s", es)
+	}
+	pipetest("outputs", pf, "--dir", filepath.Join(out, "missing")).want(t, 2, "no such file or directory")
+	write(t, pf, "config: nope.yaml\ntests:\n  - {name: t, pipeline: logs/x, input: x, snapshot: y}\n")
+	pipetest("outputs", pf, "--dir", out).want(t, 2, "config")
+}
+
+// fakeRunner builds nothing and runs `outputs` in process; the target build
+// sees a broader filter through PIPETEST_TEST_HEAD.
+func fakeRunner(t *testing.T, headConfig string, fail string) upgrade.Runner {
+	return func(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
+		call := name + " " + strings.Join(args, " ")
+		if fail != "" && strings.Contains(call, fail) {
+			return nil, errors.New(fail + " failed")
+		}
+		switch {
+		case name == "go" && len(args) > 1 && args[1] == "edit":
+			return []byte(`{"Require":[{"Path":"go.opentelemetry.io/collector/processor/batchprocessor","Version":"v0.166.0"}]}`), nil
+		case name == "go":
+			return nil, nil
+		}
+		if strings.HasSuffix(name, "pipetest-v0.167.0") {
+			// The target build: same tests, the broad filter config.
+			b, err := os.ReadFile(args[1])
+			if err != nil {
+				return nil, err
+			}
+			alt := strings.Replace(string(b), "config: collector.yaml", "config: "+headConfig, 1)
+			p := filepath.Join(filepath.Dir(args[1]), "head.pipetest.yaml")
+			if err := os.WriteFile(p, []byte(alt), 0o644); err != nil {
+				return nil, err
+			}
+			args = append([]string{args[0], p}, args[2:]...)
+		}
+		if r := pipetest(args...); r.code != 0 {
+			return nil, errors.New(r.stderr)
+		}
+		return nil, nil
+	}
+}
+
+func TestUpgrade(t *testing.T) {
+	dir := example(t)
+	pf := filepath.Join(dir, "pipetest.yaml")
+	defer func() {
+		runCommand, executable, mkdirTemp, absPath = upgrade.Exec, os.Executable, os.MkdirTemp, filepath.Abs
+	}()
+	executable = func() (string, error) { return "self", nil }
+
+	runCommand = fakeRunner(t, "collector.yaml", "")
+	pipetest("upgrade", pf, "--to", "v0.167.0", "--source", dir).want(t, 0, "pipetest upgrade", "drops k8s health checks: unchanged", "info: building pipetest against Collector v0.167.0")
+
+	runCommand = fakeRunner(t, "collector.filter-broad.yaml", "")
+	pipetest("upgrade", pf, "--to", "v0.167.0", "--source", dir, "--format", "markdown", "--fail-on", "drop>10%", "--keep").
+		want(t, 1, "<!-- pipetest-upgrade -->", "| keeps application logs | 14 → 2 (-86%)", "info: scratch directory")
+
+	wd, _ := os.Getwd()
+	defer func() { _ = os.Chdir(wd) }()
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	pipetest("upgrade", "--to", "v0.167.0", "--source", dir, "--format", "json").want(t, 0, `"title": "pipetest upgrade"`)
+
+	boom := errors.New("boom")
+	for _, tc := range []struct {
+		name string
+		args []string
+		set  func()
+		err  string
+	}{
+		{"no --to", nil, func() {}, "--to is required"},
+		{"format", []string{"--to", "v0.1.0", "--format", "x"}, func() {}, `--format "x"`},
+		{"fail-on", []string{"--to", "v0.1.0", "--fail-on", "x"}, func() {}, `--fail-on "x"`},
+		{"abs", []string{"--to", "v0.1.0"}, func() { absPath = func(string) (string, error) { return "", boom } }, "boom"},
+		{"executable", []string{"--to", "v0.1.0"}, func() { executable = func() (string, error) { return "", boom } }, "boom"},
+		{"tempdir", []string{"--to", "v0.1.0"}, func() { mkdirTemp = func(string, string) (string, error) { return "", boom } }, "boom"},
+		{"build", []string{"--to", "v0.167.0", "--source", dir}, func() { runCommand = fakeRunner(t, "collector.yaml", "go build") }, "go build failed"},
+		{"base outputs", []string{"--to", "v0.167.0", "--source", dir}, func() { runCommand = fakeRunner(t, "collector.yaml", "base") }, "base failed"},
+		{"head outputs", []string{"--to", "v0.167.0", "--source", dir}, func() { runCommand = fakeRunner(t, "collector.yaml", "head") }, "head failed"},
+		{"compare", []string{"--to", "v0.167.0", "--source", dir}, func() {
+			write(t, filepath.Join(dir, "traces-only.yaml"), "service:\n  pipelines:\n    traces: {}\n")
+			runCommand = fakeRunner(t, "traces-only.yaml", "")
+		}, `target: "pipeline \"logs/app\" is not in service::pipelines`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			runCommand, executable, mkdirTemp, absPath = fakeRunner(t, "collector.yaml", ""), func() (string, error) { return "self", nil }, os.MkdirTemp, filepath.Abs
+			tc.set()
+			pipetest(append([]string{"upgrade", pf}, tc.args...)...).want(t, 2, tc.err)
+		})
+	}
+}

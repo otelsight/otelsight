@@ -1,0 +1,349 @@
+// Package diff runs the same fixtures through a base and a head Collector
+// config and reports how each pipeline's output changed.
+package diff
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"sort"
+	"strings"
+
+	"github.com/paulojmdias/pipetest/internal/config"
+	"github.com/paulojmdias/pipetest/internal/engine"
+	"github.com/paulojmdias/pipetest/internal/fixture"
+)
+
+// Cardinality warning thresholds: a key whose distinct value count grew more
+// than GrowthFactor times and is above MinDistinct.
+const (
+	GrowthFactor = 2
+	MinDistinct  = 50
+)
+
+// MaxExamples is how many changed records a report shows per pipeline.
+const MaxExamples = 3
+
+// Pipeline statuses.
+const (
+	StatusChanged   = "changed"
+	StatusUnchanged = "unchanged"
+	StatusAdded     = "added"
+	StatusRemoved   = "removed"
+	StatusSkipped   = "skipped" // no fixture of the pipeline's signal
+)
+
+// Options control a comparison.
+type Options struct {
+	Pipelines []string // empty: every logs, traces and metrics pipeline
+	Fixture   fixture.Options
+	Registry  engine.Registry
+	Cost      Cost
+}
+
+// Side is one config's output for a pipeline.
+type Side struct {
+	Records int     `json:"records"`
+	Bytes   int     `json:"bytes"`
+	Cost    float64 `json:"cost_per_month,omitempty"`
+}
+
+// KeyCount is the distinct value count of one attribute key in base and head.
+type KeyCount struct {
+	Level string `json:"level"`
+	Key   string `json:"key"`
+	Base  int    `json:"base"`
+	Head  int    `json:"head"`
+	Warn  bool   `json:"warning"`
+}
+
+// Change is one record whose content differs between base and head.
+type Change struct {
+	Base string `json:"base"`
+	Head string `json:"head"`
+}
+
+// Pipeline is the report for one pipeline (or, for upgrade, one test).
+type Pipeline struct {
+	Name         string              `json:"pipeline"`
+	Status       string              `json:"status"`
+	RecordsIn    int                 `json:"records_in"`
+	Base         Side                `json:"base"`
+	Head         Side                `json:"head"`
+	AttrsAdded   map[string][]string `json:"attrs_added,omitempty"`
+	AttrsRemoved map[string][]string `json:"attrs_removed,omitempty"`
+	Cardinality  []KeyCount          `json:"cardinality,omitempty"`
+	Changed      int                 `json:"changed"`
+	Dropped      int                 `json:"dropped"` // records only in base
+	New          int                 `json:"new"`     // records only in head
+	Examples     []Change            `json:"examples,omitempty"`
+}
+
+// Report is the result of a comparison.
+type Report struct {
+	Title     string     `json:"title"`
+	Pipelines []Pipeline `json:"pipelines"`
+	Cost      Cost       `json:"cost"`
+	Failed    []string   `json:"failed_rules,omitempty"` // set by Apply
+}
+
+// Warnings lists the cardinality warnings of a pipeline, as keys.
+func (p Pipeline) Warnings() []string {
+	var out []string
+	for _, k := range p.Cardinality {
+		if k.Warn {
+			out = append(out, k.Key)
+		}
+	}
+	return out
+}
+
+// Compare runs every fixture through both configs.
+func Compare(ctx context.Context, base, head *config.Collector, fixtures []fixture.Named, opts Options) (*Report, error) {
+	names, err := pipelines(base, head, opts.Pipelines)
+	if err != nil {
+		return nil, err
+	}
+	rep := &Report{Title: "pipetest diff", Cost: opts.Cost}
+	for _, name := range names {
+		var sig fixture.Signal
+		var in []fixture.Named
+		for _, c := range []*config.Collector{base, head} {
+			if p, err := c.Pipeline(name); err == nil {
+				sig = fixture.Signal(p.ID.Signal().String())
+			}
+		}
+		recordsIn := 0
+		for _, f := range fixtures {
+			if f.Signal == sig {
+				in = append(in, f)
+				recordsIn += count(f)
+			}
+		}
+		if len(in) == 0 {
+			rep.Pipelines = append(rep.Pipelines, Pipeline{Name: name, Status: StatusSkipped})
+			continue
+		}
+		bd, err := side(ctx, base, name, sig, in, opts)
+		if err != nil {
+			return nil, fmt.Errorf("base: %w", err)
+		}
+		hd, err := side(ctx, head, name, sig, in, opts)
+		if err != nil {
+			return nil, fmt.Errorf("head: %w", err)
+		}
+		rep.Pipelines = append(rep.Pipelines, Docs(name, recordsIn, bd, hd, opts.Cost))
+	}
+	return rep, nil
+}
+
+func count(f fixture.Named) int {
+	ds, _ := fixture.DecodeAll(f.Payloads) // payloads came from Parse, so they decode
+	n := 0
+	for _, d := range ds {
+		n += d.Count()
+	}
+	return n
+}
+
+// pipelines lists the pipelines to compare: the selection, or every logs,
+// traces and metrics pipeline of either config.
+func pipelines(base, head *config.Collector, sel []string) ([]string, error) {
+	all := map[string]bool{}
+	for _, c := range []*config.Collector{base, head} {
+		for _, n := range c.PipelineNames() {
+			all[n] = true
+		}
+	}
+	if len(sel) > 0 {
+		for _, s := range sel {
+			if !all[s] {
+				return nil, fmt.Errorf("pipeline %q is in neither config", s)
+			}
+		}
+		return sel, nil
+	}
+	var out []string
+	for n := range all {
+		if s := strings.SplitN(n, "/", 2)[0]; s == "logs" || s == "traces" || s == "metrics" {
+			out = append(out, n)
+		}
+	}
+	sort.Strings(out)
+	return out, nil
+}
+
+// side runs the fixtures through one config and merges the outputs. A
+// pipeline missing from the config yields nil.
+func side(ctx context.Context, c *config.Collector, name string, sig fixture.Signal, in []fixture.Named, opts Options) (*fixture.Doc, error) {
+	if _, err := c.Pipeline(name); err != nil {
+		return nil, nil
+	}
+	var docs []fixture.Doc
+	for _, f := range in {
+		g, err := engine.Build(ctx, c, name, opts.Registry)
+		if err != nil {
+			return nil, err
+		}
+		ds, err := fixture.DecodeAll(f.Payloads)
+		if err != nil {
+			return nil, fmt.Errorf("fixture %s: %w", f.Name, err)
+		}
+		out, err := g.Run(ctx, ds, opts.Fixture)
+		if err != nil {
+			return nil, fmt.Errorf("pipeline %s, fixture %s: %w", name, f.Name, err)
+		}
+		docs = append(docs, out[name])
+	}
+	d := fixture.Concat(sig, docs...).Normalize(opts.Fixture)
+	return &d, nil
+}
+
+// Docs compares two outputs. A nil side is a pipeline that does not exist there.
+func Docs(name string, recordsIn int, base, head *fixture.Doc, cost Cost) Pipeline {
+	p := Pipeline{Name: name, RecordsIn: recordsIn, Status: StatusUnchanged}
+	switch {
+	case base == nil:
+		p.Status = StatusAdded
+	case head == nil:
+		p.Status = StatusRemoved
+	}
+	var br, hr []fixture.Record
+	if base != nil {
+		br = base.Records()
+		p.Base = measure(*base, cost)
+	}
+	if head != nil {
+		hr = head.Records()
+		p.Head = measure(*head, cost)
+	}
+	p.AttrsAdded, p.AttrsRemoved, p.Cardinality = attrs(br, hr)
+	bk, hk := identities(br), identities(hr)
+	for _, k := range bk.order {
+		h, ok := hk.json[k]
+		switch {
+		case !ok:
+			p.Dropped++
+		case h != bk.json[k]:
+			p.Changed++
+			if len(p.Examples) < MaxExamples {
+				p.Examples = append(p.Examples, Change{Base: bk.json[k], Head: h})
+			}
+		}
+	}
+	for _, k := range hk.order {
+		if _, ok := bk.json[k]; !ok {
+			p.New++
+		}
+	}
+	if p.Status == StatusUnchanged && (p.Changed+p.Dropped+p.New > 0 || p.Base.Bytes != p.Head.Bytes) {
+		p.Status = StatusChanged
+	}
+	return p
+}
+
+func measure(d fixture.Doc, cost Cost) Side {
+	data, _ := d.Data() // a normalized doc always converts
+	s := Side{Records: data.Count(), Bytes: data.ProtoSize()}
+	s.Cost = cost.Monthly(s.Bytes)
+	return s
+}
+
+var levels = []fixture.Level{fixture.ResourceLevel, fixture.ScopeLevel, fixture.RecordLevel}
+
+func attrs(base, head []fixture.Record) (added, removed map[string][]string, card []KeyCount) {
+	bv, hv := values(base), values(head)
+	added, removed = map[string][]string{}, map[string][]string{}
+	for _, l := range levels {
+		ls := string(l)
+		for k := range hv[ls] {
+			if _, ok := bv[ls][k]; !ok {
+				added[ls] = append(added[ls], k)
+			}
+		}
+		for k := range bv[ls] {
+			if _, ok := hv[ls][k]; !ok {
+				removed[ls] = append(removed[ls], k)
+			}
+		}
+		sort.Strings(added[ls])
+		sort.Strings(removed[ls])
+		keys := map[string]bool{}
+		for k := range bv[ls] {
+			keys[k] = true
+		}
+		for k := range hv[ls] {
+			keys[k] = true
+		}
+		sorted := make([]string, 0, len(keys))
+		for k := range keys {
+			sorted = append(sorted, k)
+		}
+		sort.Strings(sorted)
+		for _, k := range sorted {
+			b, h := len(bv[ls][k]), len(hv[ls][k])
+			warn := h > GrowthFactor*b && h > MinDistinct
+			// Keys that appear or vanish are already in added and removed.
+			if b == h || ((b == 0 || h == 0) && !warn) {
+				continue
+			}
+			card = append(card, KeyCount{Level: ls, Key: k, Base: b, Head: h, Warn: warn})
+		}
+	}
+	return added, removed, card
+}
+
+// values maps level to key to the set of distinct values.
+func values(rs []fixture.Record) map[string]map[string]map[string]bool {
+	out := map[string]map[string]map[string]bool{}
+	for _, l := range levels {
+		out[string(l)] = map[string]map[string]bool{}
+	}
+	for _, r := range rs {
+		for _, l := range levels {
+			for k, v := range r.Attrs(l) {
+				m := out[string(l)]
+				if m[k] == nil {
+					m[k] = map[string]bool{}
+				}
+				m[k][v] = true
+			}
+		}
+	}
+	return out
+}
+
+type keyed struct {
+	order []string
+	json  map[string]string
+}
+
+// identities keys each record by what processors rarely change: trace and
+// span IDs and timestamps, plus the metric name, then an occurrence number.
+func identities(rs []fixture.Record) keyed {
+	k := keyed{json: map[string]string{}}
+	seen := map[string]int{}
+	for _, r := range rs {
+		id := fmt.Sprint(r.Item["traceId"], "|", r.Item["spanId"], "|", r.Item["timeUnixNano"], "|", r.Item["startTimeUnixNano"])
+		if r.Metric != nil {
+			id += "|" + fmt.Sprint(r.Metric["name"])
+		}
+		seen[id]++
+		id += fmt.Sprintf("#%d", seen[id])
+		k.order = append(k.order, id)
+		k.json[id] = r.JSON()
+	}
+	return k
+}
+
+// Pct is the percentage change from base to head. From zero it is +Inf
+// (or 0 when both are zero).
+func Pct(base, head float64) float64 {
+	if base == 0 {
+		if head == 0 {
+			return 0
+		}
+		return math.Inf(1)
+	}
+	return (head - base) / base * 100
+}

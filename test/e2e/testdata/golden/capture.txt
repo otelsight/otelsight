@@ -1,0 +1,5 @@
+records in     60
+duplicates     20 dropped
+records kept   8
+redacted       default:sensitive-key 20, default:email 16, default:bearer 8, default:ipv4 16
+wrote $DIR/captured.otlp.json (logs)

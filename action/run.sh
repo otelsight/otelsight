@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Runs pipetest diff (and the test files), writes one Markdown report, and
+# sets the `report` and `failed` outputs. Never fails itself on a diff or a
+# test failure, so the comment is posted first; action.yml fails afterwards.
+set -uo pipefail
+
+report="$RUNNER_TEMP/pipetest-report.md"
+failed=false
+
+args=(diff --config "$INPUT_CONFIG" --fixtures "$INPUT_FIXTURES" --base "$INPUT_BASE" --format markdown)
+if [[ -n "$INPUT_FAIL_ON" ]]; then
+  args+=(--fail-on "$INPUT_FAIL_ON")
+fi
+if [[ -n "${INPUT_COST_PER_GB:-}" ]]; then
+  args+=(--cost-per-gb "$INPUT_COST_PER_GB" --volume-factor "${INPUT_VOLUME_FACTOR:-1}")
+fi
+IFS=',' read -ra pipelines <<<"$INPUT_PIPELINE"
+for p in "${pipelines[@]}"; do
+  p="${p// /}"
+  [[ -n "$p" ]] && args+=(--pipeline "$p")
+done
+
+if [[ -z "$INPUT_BASE" ]]; then
+  echo "::error::no base ref: set the base input or run on pull_request" >&2
+  exit 2
+fi
+
+"$PIPETEST" "${args[@]}" >"$report" 2>"$RUNNER_TEMP/pipetest-diff.err"
+code=$?
+cat "$RUNNER_TEMP/pipetest-diff.err" >&2
+case $code in
+  0) ;;
+  1) failed=true ;; # the report lists the triggered rules itself
+  *)
+    {
+      echo "<!-- pipetest-diff -->"
+      echo "### pipetest diff"
+      echo
+      echo "pipetest diff failed (exit $code):"
+      echo
+      echo '```text'
+      cat "$RUNNER_TEMP/pipetest-diff.err"
+      echo '```'
+    } >"$report"
+    failed=true
+    ;;
+esac
+
+while IFS= read -r file; do
+  file="${file#"${file%%[![:space:]]*}"}"
+  [[ -z "$file" ]] && continue
+  out=$("$PIPETEST" run "$file" 2>&1)
+  rc=$?
+  summary=$(tail -n 1 <<<"$out")
+  icon=":white_check_mark:"
+  if [[ $rc -ne 0 ]]; then
+    icon=":x:"
+    failed=true
+  fi
+  {
+    echo
+    echo "<details><summary>${icon} pipetest run <code>${file}</code>: ${summary}</summary>"
+    echo
+    echo '```text'
+    echo "$out"
+    echo '```'
+    echo
+    echo "</details>"
+  } >>"$report"
+done <<<"$INPUT_TEST_FILES"
+
+cat "$report" >>"$GITHUB_STEP_SUMMARY"
+{
+  echo "report=$report"
+  echo "failed=$failed"
+} >>"$GITHUB_OUTPUT"

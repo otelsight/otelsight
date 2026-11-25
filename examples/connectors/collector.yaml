@@ -1,0 +1,70 @@
+# Connectors and metrics: logs are routed by namespace and counted into
+# metrics; application metrics go from cumulative to delta.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+connectors:
+  routing:
+    default_pipelines: [logs/default]
+    table:
+      - context: resource
+        condition: 'attributes["k8s.namespace.name"] == "payments"'
+        pipelines: [logs/payments]
+  count:
+    logs:
+      app.log.count:
+        description: Log records.
+      app.log.errors:
+        description: Log records at ERROR or above.
+        conditions:
+          - severity_number >= SEVERITY_NUMBER_ERROR
+
+processors:
+  transform/severity:
+    error_mode: ignore
+    log_statements:
+      - context: log
+        statements:
+          - set(severity_text, "ERROR") where severity_number >= SEVERITY_NUMBER_ERROR
+          - set(severity_text, "INFO") where severity_number >= SEVERITY_NUMBER_INFO and severity_number < SEVERITY_NUMBER_ERROR
+  attributes/pci:
+    actions:
+      - key: pci.scope
+        value: "true"
+        action: insert
+  resource/team:
+    attributes:
+      - key: team
+        value: payments
+        action: upsert
+  groupbyattrs/service:
+    keys: [service.name]
+  cumulativetodelta: {}
+
+exporters:
+  otlp:
+    endpoint: otel-gateway:4317
+
+service:
+  pipelines:
+    logs/in:
+      receivers: [otlp]
+      processors: [transform/severity]
+      exporters: [routing, count]
+    logs/payments:
+      receivers: [routing]
+      processors: [attributes/pci, resource/team]
+      exporters: [otlp]
+    logs/default:
+      receivers: [routing]
+      exporters: [otlp]
+    metrics/logcounts:
+      receivers: [count]
+      exporters: [otlp]
+    metrics/app:
+      receivers: [otlp]
+      processors: [groupbyattrs/service, cumulativetodelta]
+      exporters: [otlp]

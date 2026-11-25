@@ -1,0 +1,17 @@
+# upgrade
+
+```
+pipetest upgrade [pipetest.yaml] --to v0.167.0 [--source <pipetest checkout>] [--format text|markdown|json] [--fail-on <rules>]
+```
+
+Upgrade answers "what changes in my output if we move to Collector vX?":
+
+1. It copies the pipetest source (the running release from the Go module cache, or `--source`),
+   runs `go get` on every direct v0 Collector core and contrib module at `--to`, `go mod tidy`, and
+   builds a second pipetest.
+2. It runs every test of the test file with both builds (the hidden `pipetest outputs` command) and
+   reports each test's output change with the [diff](diff.md) report and `--fail-on` rules, one row
+   per test.
+
+This is the one command that needs the network and a Go toolchain (Go 1.26 or newer). A dev build
+needs `--source`. `--keep` keeps the scratch directory for inspection.

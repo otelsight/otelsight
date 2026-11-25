@@ -1,0 +1,51 @@
+# yaml-language-server: $schema=../../schema/pipetest.schema.json
+config: collector.yaml
+tests:
+  - name: drops k8s health checks
+    pipeline: logs/app
+    input: fixtures/health.otlp.json
+    expect:
+      count: 0
+
+  - name: keeps application logs
+    pipeline: logs/app
+    input: fixtures/app.otlp.json
+    expect:
+      count: { min: 10 }
+      any: 'resource.attributes["service.name"] == "checkout"'
+      all: 'resource.attributes["k8s.pod.name"] != nil'
+
+  - name: drops debug logs
+    pipeline: logs/app
+    input: fixtures/app.otlp.json
+    expect:
+      none: 'severity_number < SEVERITY_NUMBER_INFO'
+
+  - name: maps severity text
+    pipeline: logs/app
+    input: fixtures/app.otlp.json
+    expect:
+      all:
+        - 'severity_text != ""'
+        - 'severity_number < SEVERITY_NUMBER_ERROR or severity_text == "ERROR"'
+
+  - name: redacts email
+    pipeline: logs/app
+    input: fixtures/app.otlp.json
+    expect:
+      none:
+        - 'IsMatch(attributes["user.email"], "@")'
+        - 'IsMatch(body, "[a-z]+@[a-z]+")'
+
+  - name: application logs are stable
+    pipeline: logs/app
+    input: fixtures/app.otlp.json
+    snapshot: golden/app-logs.json
+
+  - name: span status mapping is stable
+    pipeline: traces
+    input: fixtures/checkout.otlp.json
+    expect:
+      count: 11
+      all: 'attributes["http.response.status_code"] < 500 or status.code == STATUS_CODE_ERROR'
+    snapshot: golden/checkout.json

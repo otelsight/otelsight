@@ -1,0 +1,34 @@
+# Copy to .github/workflows/pipetest.yml in the repository that holds your
+# Collector config. Adjust the paths.
+name: pipetest
+
+on:
+  pull_request:
+    paths:
+      - "otel/**"
+
+permissions:
+  contents: read
+  pull-requests: write # post or update the pipetest comment
+
+jobs:
+  pipetest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # diff reads the base config with git show
+
+      # Diff the PR against its base, run the test suite, and post one comment.
+      - uses: paulojmdias/pipetest@v0
+        with:
+          config: otel/collector.yaml
+          fixtures: otel/fixtures/*.otlp.json
+          test-files: otel/pipetest.yaml
+          # Optional cost model: price per GB and how much bigger a month of traffic is.
+          cost-per-gb: "0.30"
+          volume-factor: "100000"
+          # Every rule: drop, grow, bytes-up, bytes-down (>N%), cost-up, cost-down
+          # (>N% or >$N a month), cardinality, attrs-added, attrs-removed, changed,
+          # added, removed.
+          fail-on: drop>30%,cost-up>$50,cardinality,attrs-removed

@@ -1,0 +1,332 @@
+package fixture
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const logsLine = `{"resourceLogs":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"checkout"}},{"key":"k8s.pod.name","value":{"stringValue":"p1"}}]},"scopeLogs":[{"scope":{"name":"s"},"logRecords":[{"timeUnixNano":"2","observedTimeUnixNano":"3","severityNumber":9,"body":{"stringValue":"b"},"attributes":[{"key":"z","value":{"stringValue":"1"}},{"key":"a","value":{"intValue":"5"}}]},{"timeUnixNano":"1","body":{"stringValue":"a"}}]}]}]}`
+const tracesLine = `{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"checkout"}}]},"scopeSpans":[{"scope":{"name":"s"},"spans":[{"traceId":"0102030405060708090a0b0c0d0e0f10","spanId":"0102030405060708","name":"GET","startTimeUnixNano":"1","endTimeUnixNano":"2"}]}]}]}`
+const metricsLine = `{"resourceMetrics":[{"resource":{},"scopeMetrics":[{"scope":{"name":"s"},"metrics":[{"name":"m","sum":{"aggregationTemporality":2,"isMonotonic":true,"dataPoints":[{"asInt":"2","timeUnixNano":"2","attributes":[{"key":"k","value":{"stringValue":"b"}}]},{"asInt":"1","timeUnixNano":"1","attributes":[{"key":"k","value":{"stringValue":"a"}}]}]}},{"name":"g","gauge":{"dataPoints":[{"asDouble":1.5}]}}]}]}]}`
+
+func TestDetect(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		want Signal
+		err  string
+	}{
+		{`{"resourceLogs":[]}`, Logs, ""},
+		{`{"resourceSpans":[]}`, Traces, ""},
+		{`{"resourceMetrics":[]}`, Metrics, ""},
+		{`{"x":1}`, "", "not an OTLP JSON request"},
+		{`{"resourceLogs":[],"resourceSpans":[]}`, "", "mixes signals"},
+	} {
+		var obj map[string]any
+		if err := json.Unmarshal([]byte(tc.in), &obj); err != nil {
+			t.Fatal(err)
+		}
+		got, err := Detect(obj)
+		if got != tc.want || !errContains(err, tc.err) {
+			t.Errorf("Detect(%s) = %q, %v; want %q, %q", tc.in, got, err, tc.want, tc.err)
+		}
+	}
+}
+
+func errContains(err error, want string) bool {
+	if want == "" {
+		return err == nil
+	}
+	return err != nil && strings.Contains(err.Error(), want)
+}
+
+func TestParse(t *testing.T) {
+	pretty, _ := json.MarshalIndent(json.RawMessage(logsLine), "", "  ")
+	for _, tc := range []struct {
+		name, in string
+		n        int
+		err      string
+	}{
+		{"json lines", logsLine + "\n" + logsLine + "\n", 2, ""},
+		{"pretty", string(pretty), 1, ""},
+		{"bad json", "{", 0, "object 1"},
+		{"not an object", "[1]", 0, "object 1"},
+		{"not otlp", `{"a":1}`, 0, "not an OTLP"},
+		{"mixed", logsLine + "\n" + tracesLine, 0, "object 2: signal traces differs"},
+		{"empty", "  \n", 0, "no OTLP JSON objects"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ps, err := Parse([]byte(tc.in))
+			if !errContains(err, tc.err) || len(ps) != tc.n {
+				t.Fatalf("Parse = %d, %v; want %d, %q", len(ps), err, tc.n, tc.err)
+			}
+		})
+	}
+}
+
+func TestReadFile(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := ReadFile(filepath.Join(dir, "missing")); !errContains(err, "fixture:") {
+		t.Errorf("missing file: %v", err)
+	}
+	bad := write(t, dir, "bad.json", "{")
+	if _, err := ReadFile(bad); !errContains(err, "fixture "+bad) {
+		t.Errorf("bad file: %v", err)
+	}
+	ok := write(t, dir, "ok.json", tracesLine)
+	if ps, err := ReadFile(ok); err != nil || ps[0].Signal != Traces {
+		t.Errorf("ok file: %v %v", ps, err)
+	}
+}
+
+func write(t *testing.T, dir, name, content string) string {
+	t.Helper()
+	p := filepath.Join(dir, name)
+	if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func TestDecode(t *testing.T) {
+	for _, tc := range []struct {
+		sig   Signal
+		in    string
+		count int
+	}{{Logs, logsLine, 2}, {Traces, tracesLine, 1}, {Metrics, metricsLine, 3}} {
+		d, err := Decode(tc.sig, []byte(tc.in))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d.Count() != tc.count || d.ProtoSize() == 0 || len(d.JSON()) == 0 {
+			t.Errorf("%s: count %d size %d", tc.sig, d.Count(), d.ProtoSize())
+		}
+	}
+	if _, err := Decode("profiles", nil); !errContains(err, "unknown signal") {
+		t.Errorf("unknown signal: %v", err)
+	}
+	if _, err := Decode(Logs, []byte(`{"resourceLogs":"x"}`)); !errContains(err, "decode logs") {
+		t.Errorf("bad logs: %v", err)
+	}
+	if _, err := DecodeAll([]Payload{{Signal: Logs, JSON: []byte(logsLine)}, {Signal: Logs, JSON: []byte(`{"resourceLogs":"x"}`)}}); !errContains(err, "object 2") {
+		t.Errorf("DecodeAll: %v", err)
+	}
+}
+
+func TestNewDoc(t *testing.T) {
+	if _, err := NewDoc("profiles"); !errContains(err, "unknown signal") {
+		t.Errorf("unknown signal: %v", err)
+	}
+	if _, err := NewDoc(Logs, []byte("{")); !errContains(err, "object 1") {
+		t.Errorf("bad json: %v", err)
+	}
+}
+
+func mustDoc(t *testing.T, sig Signal, lines ...string) Doc {
+	t.Helper()
+	ps := make([][]byte, len(lines))
+	for i, l := range lines {
+		ps[i] = []byte(l)
+	}
+	d, err := NewDoc(sig, ps...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+func TestNormalizeMergesAndSorts(t *testing.T) {
+	// The same resource twice, attributes in another order: one resource out.
+	other := strings.Replace(logsLine, `{"key":"service.name","value":{"stringValue":"checkout"}},{"key":"k8s.pod.name","value":{"stringValue":"p1"}}`, `{"key":"k8s.pod.name","value":{"stringValue":"p1"}},{"key":"service.name","value":{"stringValue":"checkout"}}`, 1)
+	d := mustDoc(t, Logs, logsLine, other).Normalize(Options{IgnoreObservedTime: true})
+	rs := d.Root["resourceLogs"].([]any)
+	if len(rs) != 1 {
+		t.Fatalf("resources = %d, want 1", len(rs))
+	}
+	recs := d.Records()
+	if len(recs) != 4 {
+		t.Fatalf("records = %d", len(recs))
+	}
+	if recs[0].Item["timeUnixNano"] != "1" {
+		t.Errorf("records not sorted: %v", recs[0].Item)
+	}
+	attrs := recs[len(recs)-1].Item["attributes"].([]any) // the record at time 2
+	if attrs[0].(map[string]any)["key"] != "a" {
+		t.Errorf("attributes not sorted: %v", attrs)
+	}
+	if _, ok := recs[len(recs)-1].Item["observedTimeUnixNano"]; ok {
+		t.Error("observed time kept")
+	}
+	// Stable bytes, and the output decodes back to pdata.
+	again := mustDoc(t, Logs, other, logsLine).Normalize(Options{IgnoreObservedTime: true})
+	if string(d.Pretty()) != string(again.Pretty()) {
+		t.Error("normalization depends on input order")
+	}
+	if data, err := d.Data(); err != nil || data.Count() != 4 {
+		t.Errorf("Data: %v %v", data.Count(), err)
+	}
+	if !strings.HasSuffix(string(d.Pretty()), "}\n") || strings.Count(string(d.Lines()), "\n") != 1 || len(d.Compact()) == 0 {
+		t.Error("encodings")
+	}
+}
+
+func TestNormalizeOptions(t *testing.T) {
+	d := mustDoc(t, Logs, logsLine).Normalize(Options{ZeroRecordTimes: true, MaskAttributes: []string{"z"}})
+	for _, r := range d.Records() {
+		if _, ok := r.Item["timeUnixNano"]; ok {
+			t.Error("time kept")
+		}
+		if v, ok := r.Attrs(RecordLevel)["z"]; ok && v != Masked {
+			t.Errorf("z = %q", v)
+		}
+	}
+}
+
+func TestNormalizeDropsEmpty(t *testing.T) {
+	empty := `{"resourceLogs":[{"resource":{},"scopeLogs":[{"scope":{},"logRecords":[]}]},{"resource":{"attributes":[{"key":"x","value":{"stringValue":"y"}}]}}]}`
+	d := mustDoc(t, Logs, empty).Normalize(Options{})
+	if got := string(d.Compact()); got != `{"resourceLogs":[]}` {
+		t.Errorf("got %s", got)
+	}
+	if len(d.Lines()) != 0 {
+		t.Error("lines for an empty doc")
+	}
+}
+
+func TestNormalizeMetrics(t *testing.T) {
+	noData := `{"resourceMetrics":[{"resource":{},"scopeMetrics":[{"scope":{"name":"s"},"metrics":[{"name":"empty"},{"name":"nopoints","gauge":{"dataPoints":[]}}]}]}]}`
+	d := mustDoc(t, Metrics, metricsLine, metricsLine, noData).Normalize(Options{})
+	recs := d.Records()
+	if len(recs) != 6 {
+		t.Fatalf("points = %d, want 6", len(recs))
+	}
+	metrics := d.Root["resourceMetrics"].([]any)[0].(map[string]any)["scopeMetrics"].([]any)[0].(map[string]any)["metrics"].([]any)
+	if len(metrics) != 2 {
+		t.Fatalf("metrics = %d, want 2 (merged, empty ones dropped)", len(metrics))
+	}
+	if recs[0].Metric == nil || !strings.Contains(recs[0].JSON(), `"metric"`) {
+		t.Errorf("metric record: %s", recs[0].JSON())
+	}
+	for _, typ := range []string{"histogram", "exponentialHistogram", "summary"} {
+		line := `{"resourceMetrics":[{"resource":{},"scopeMetrics":[{"metrics":[{"name":"h","` + typ + `":{"dataPoints":[{"count":"1"}]}}]}]}]}`
+		if n := len(mustDoc(t, Metrics, line).Normalize(Options{}).Records()); n != 1 {
+			t.Errorf("%s: %d points", typ, n)
+		}
+	}
+}
+
+func TestSortAttributeLists(t *testing.T) {
+	for _, l := range [][]any{{}, {"x"}, {map[string]any{"value": 1}}} {
+		if isAttributeList(l) {
+			t.Errorf("isAttributeList(%v)", l)
+		}
+	}
+	nested := map[string]any{"body": map[string]any{"kvlistValue": map[string]any{"values": []any{
+		map[string]any{"key": "b"}, map[string]any{"key": "a"},
+	}}}}
+	sortAttributeLists(nested)
+	if Canonical(nested) != `{"body":{"kvlistValue":{"values":[{"key":"a"},{"key":"b"}]}}}` {
+		t.Errorf("nested: %s", Canonical(nested))
+	}
+}
+
+func TestRecordsAndAttrs(t *testing.T) {
+	d := mustDoc(t, Logs, logsLine).Normalize(Options{})
+	r := d.Records()[1]
+	if r.Attrs(ResourceLevel)["service.name"] != "checkout" || r.Attrs(ScopeLevel) == nil || r.Attrs(RecordLevel)["a"] != "5" {
+		t.Errorf("attrs: %v %v %v", r.Attrs(ResourceLevel), r.Attrs(ScopeLevel), r.Attrs(RecordLevel))
+	}
+	noScope := Record{Resource: map[string]any{}, Item: map[string]any{"a": 1}}
+	if strings.Contains(noScope.JSON(), "scope") {
+		t.Error("scope rendered")
+	}
+	if got := Attributes(map[string]any{"attributes": []any{"x", map[string]any{"key": "k", "value": map[string]any{"stringValue": "v"}}}}); got["k"] != "v" || len(got) != 1 {
+		t.Errorf("Attributes: %v", got)
+	}
+}
+
+func TestValueString(t *testing.T) {
+	for _, tc := range []struct {
+		in   any
+		want string
+	}{
+		{"x", `"x"`},
+		{map[string]any{"stringValue": "s"}, "s"},
+		{map[string]any{"intValue": json.Number("7")}, "7"},
+		{map[string]any{"intValue": "8"}, "8"},
+		{map[string]any{"boolValue": true}, "true"},
+		{map[string]any{"doubleValue": json.Number("1.5")}, "1.5"},
+		{map[string]any{"arrayValue": map[string]any{}}, `{"arrayValue":{}}`},
+	} {
+		if got := ValueString(tc.in); got != tc.want {
+			t.Errorf("ValueString(%v) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestGlob(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := Glob("["); !errContains(err, "fixtures") {
+		t.Errorf("bad pattern: %v", err)
+	}
+	if _, err := Glob(filepath.Join(dir, "*.json")); !errContains(err, "no file matches") {
+		t.Errorf("no match: %v", err)
+	}
+	write(t, dir, "b.json", tracesLine)
+	write(t, dir, "a.json", logsLine)
+	got, err := Glob(filepath.Join(dir, "*.json"))
+	if err != nil || len(got) != 2 || got[0].Signal != Logs {
+		t.Fatalf("Glob = %v, %v", got, err)
+	}
+	write(t, dir, "c.json", "{")
+	if _, err := Glob(filepath.Join(dir, "*.json")); err == nil {
+		t.Error("bad file accepted")
+	}
+}
+
+func TestFilterConcat(t *testing.T) {
+	d := mustDoc(t, Logs, logsLine).Filter(func(i int) bool { return i == 0 }).Normalize(Options{})
+	if n := len(d.Records()); n != 1 {
+		t.Errorf("logs kept %d", n)
+	}
+	m := mustDoc(t, Metrics, metricsLine).Filter(func(i int) bool { return i != 0 }).Normalize(Options{})
+	if n := len(m.Records()); n != 2 {
+		t.Errorf("points kept %d", n)
+	}
+	c := Concat(Logs, d, d)
+	if len(c.Records()) != 2 || len(Empty(Traces).Records()) != 0 {
+		t.Error("Concat")
+	}
+	if got := FromData(Traces, mustData(t, Traces, tracesLine)); len(got.Records()) != 1 {
+		t.Error("FromData")
+	}
+}
+
+func mustData(t *testing.T, sig Signal, line string) Data {
+	t.Helper()
+	d, err := Decode(sig, []byte(line))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+func TestDecodeAll(t *testing.T) {
+	ds, err := DecodeAll([]Payload{{Signal: Logs, JSON: []byte(logsLine)}})
+	if err != nil || len(ds) != 1 {
+		t.Fatalf("DecodeAll = %v, %v", ds, err)
+	}
+}
+
+func TestReadDoc(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := ReadDoc(filepath.Join(dir, "missing")); err == nil {
+		t.Error("missing file accepted")
+	}
+	d, err := ReadDoc(write(t, dir, "a.json", logsLine+"\n"+logsLine))
+	if err != nil || len(d.Records()) != 4 {
+		t.Errorf("ReadDoc = %d records, %v", len(d.Records()), err)
+	}
+}

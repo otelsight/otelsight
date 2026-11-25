@@ -1,0 +1,6 @@
+config: collector.yaml
+tests:
+  - name: unsupported-processor
+    pipeline: logs/unsupported
+    input: fixtures/logs.otlp.json
+    expect: {count: 0}

@@ -1,0 +1,7 @@
+config: collector.yaml
+tests:
+  - name: typo
+    pipeline: logs/ok
+    input: fixtures/logs.otlp.json
+    expcet:
+      count: 0

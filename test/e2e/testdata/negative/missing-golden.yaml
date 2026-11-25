@@ -1,0 +1,6 @@
+config: collector.yaml
+tests:
+  - name: missing-golden
+    pipeline: logs/ok
+    input: fixtures/logs.otlp.json
+    snapshot: golden/missing.json

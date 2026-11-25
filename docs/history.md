@@ -1,0 +1,26 @@
+# pipetest history
+
+Dated log of what changed and why. **Not auto-loaded** (CLAUDE.md is): `grep` it.
+Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
+
+- 2026-11-25: **v0.1.0, first build.**
+  - **What it is.** A CLI that replays OTLP JSON fixtures through Collector pipelines:
+    `run` (counts, OTTL `all`/`any`/`none`, snapshots), `diff` (base vs head with `--fail-on`),
+    `capture` (sample, dedup, redact), plus `lint`, `upgrade` and a cost model, added at the
+    owner's request on top of the spec. Logs, traces and metrics; connectors `count`, `routing`,
+    `forward`.
+  - **Pins.** Go 1.26.0, Collector core and contrib v0.166.0, `pkg/ottl` v1.5.0, pdata v1.72.0.
+  - **Findings.** `cumulativetodelta` is now `cumulative_to_delta` with a deprecated alias, so the
+    registry registers aliases. `redaction` with `blocked_values` masks log bodies too. `logdedup`
+    stamps `time.Now`, masked. `spanmetrics` flushes on a timer only: left out.
+  - **Owner requests during the build.** A PR workflow that runs the example suites and diff on the
+    committed fixtures and comments on the PR (`.github/workflows/pipetest-pr.yml`, through the
+    repo's own Action built from the PR); two-sided `--fail-on` rules for records, bytes and cost
+    (percent or `$` a month) and cost columns in the reports and the Action.
+  - **First PR.** `main` has no config yet, so `diff --base` treats a config missing at the ref as
+    empty: every pipeline is added.
+  - **PR comments in the Infracost layout** (owner request): verdict line, rule callout, cost
+    previous / new / diff columns, footer, and `behavior` (`update`, `new`, `delete-and-new`,
+    `hide-and-new`).
+  - **Numbers.** 100% statement coverage (unit and e2e merged); the e2e suite checks the CLI golden
+    outputs, 5 identical runs, and the Action scripts against a fake `gh`.

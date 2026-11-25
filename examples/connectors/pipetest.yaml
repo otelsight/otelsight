@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=../../schema/pipetest.schema.json
+config: collector.yaml
+tests:
+  - name: payments logs are routed and tagged
+    pipeline: logs/in
+    input: fixtures/logs.otlp.json
+    output: logs/payments
+    expect:
+      count: 3
+      all:
+        - 'resource.attributes["k8s.namespace.name"] == "payments"'
+        - 'attributes["pci.scope"] == "true"'
+        - 'resource.attributes["team"] == "payments"'
+
+  - name: other namespaces go to the default pipeline
+    pipeline: logs/in
+    input: fixtures/logs.otlp.json
+    output: logs/default
+    expect:
+      count: 3
+      none: 'resource.attributes["k8s.namespace.name"] == "payments"'
+
+  - name: logs are counted into metrics
+    pipeline: logs/in
+    input: fixtures/logs.otlp.json
+    output: metrics/logcounts
+    expect:
+      count: 3
+      any: 'metric.name == "app.log.errors" and resource.attributes["service.name"] == "payments-api" and value_int == 1'
+    snapshot: golden/logcounts.json
+
+  - name: request counts become deltas
+    pipeline: metrics/app
+    input: fixtures/metrics.otlp.json
+    expect:
+      none: 'metric.aggregation_temporality == AGGREGATION_TEMPORALITY_CUMULATIVE'
+    snapshot: golden/deltas.json

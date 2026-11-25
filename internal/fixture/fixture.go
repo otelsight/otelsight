@@ -1,0 +1,122 @@
+// Package fixture reads OTLP JSON fixtures, converts them to and from pdata,
+// and normalizes telemetry so that snapshots and diffs are byte-stable.
+package fixture
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+)
+
+// Signal is a telemetry signal pipetest can replay.
+type Signal string
+
+// The supported signals.
+const (
+	Logs    Signal = "logs"
+	Traces  Signal = "traces"
+	Metrics Signal = "metrics"
+)
+
+// shape names the OTLP JSON keys of one signal, from the request down to an item.
+type shape struct {
+	resource string // resourceLogs
+	scope    string // scopeLogs
+	leaf     string // logRecords (for metrics: the metrics list)
+}
+
+var shapes = map[Signal]shape{
+	Logs:    {resource: "resourceLogs", scope: "scopeLogs", leaf: "logRecords"},
+	Traces:  {resource: "resourceSpans", scope: "scopeSpans", leaf: "spans"},
+	Metrics: {resource: "resourceMetrics", scope: "scopeMetrics", leaf: "metrics"},
+}
+
+// metricTypes are the OTLP JSON keys that hold a metric's data points.
+var metricTypes = []string{"gauge", "sum", "histogram", "exponentialHistogram", "summary"}
+
+// Payload is one OTLP JSON export request (one line of `file` exporter output).
+type Payload struct {
+	Signal Signal
+	JSON   []byte
+}
+
+// Detect returns the signal of one decoded OTLP JSON request.
+func Detect(obj map[string]any) (Signal, error) {
+	var found []Signal
+	for _, s := range []Signal{Logs, Traces, Metrics} {
+		if _, ok := obj[shapes[s].resource]; ok {
+			found = append(found, s)
+		}
+	}
+	switch len(found) {
+	case 1:
+		return found[0], nil
+	case 0:
+		return "", errors.New("not an OTLP JSON request: no resourceLogs, resourceSpans or resourceMetrics key")
+	default:
+		return "", fmt.Errorf("OTLP JSON request mixes signals %v", found)
+	}
+}
+
+// Parse splits data into OTLP JSON requests. It accepts JSON lines (the `file`
+// exporter with `format: json`) and pretty-printed objects, one after another.
+// Every request must carry the same signal.
+func Parse(data []byte) ([]Payload, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	var out []Payload
+	for n := 1; ; n++ {
+		var raw json.RawMessage
+		if err := dec.Decode(&raw); err == io.EOF {
+			break
+		} else if err != nil {
+			return nil, fmt.Errorf("object %d: %w", n, err)
+		}
+		var obj map[string]any
+		if err := json.Unmarshal(raw, &obj); err != nil {
+			return nil, fmt.Errorf("object %d: %w", n, err)
+		}
+		sig, err := Detect(obj)
+		if err != nil {
+			return nil, fmt.Errorf("object %d: %w", n, err)
+		}
+		if len(out) > 0 && out[0].Signal != sig {
+			return nil, fmt.Errorf("object %d: signal %s differs from the first object's %s", n, sig, out[0].Signal)
+		}
+		out = append(out, Payload{Signal: sig, JSON: raw})
+	}
+	if len(out) == 0 {
+		return nil, errors.New("no OTLP JSON objects")
+	}
+	return out, nil
+}
+
+// ReadFile parses a fixture file with Parse.
+func ReadFile(path string) ([]Payload, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("fixture: %w", err)
+	}
+	p, err := Parse(b)
+	if err != nil {
+		return nil, fmt.Errorf("fixture %s: %w", path, err)
+	}
+	return p, nil
+}
+
+// ReadDoc reads a fixture file into one tree.
+func ReadDoc(path string) (Doc, error) {
+	ps, err := ReadFile(path)
+	if err != nil {
+		return Doc{}, err
+	}
+	raw := make([][]byte, len(ps))
+	for i, p := range ps {
+		raw[i] = p.JSON
+	}
+	doc, _ := NewDoc(ps[0].Signal, raw...) // parsed payloads always decode
+	return doc, nil
+}

@@ -1,0 +1,84 @@
+# CLAUDE.md: pipetest
+
+Rules every task needs. At the end of a task: an entry in `docs/history.md`, and a
+durable rule here (or in `docs/decisions.md`) only if it is short.
+
+## What this is
+
+An open source Go CLI that unit tests OpenTelemetry Collector pipeline configs in CI. It
+replays OTLP JSON fixtures through the processors and connectors of a pipeline, built in
+memory from upstream factories, and checks the output: `run` (counts, OTTL `all`/`any`/`none`,
+snapshots), `diff` (base vs head, `--fail-on`, cost model), `capture`, `lint`, `upgrade`, plus
+a composite GitHub Action that keeps one PR comment. User docs in `README.md` and `docs/`, the
+choices in [`docs/decisions.md`](docs/decisions.md), the log in [`docs/history.md`](docs/history.md)
+(not auto-loaded: grep it). `test/repo` keeps this file under 8 KB and its links valid.
+
+## Always-on rules
+
+1. **100% statement coverage** on all Go code, unit tests and the e2e binary merged
+   (`make cover`). A change below 100% is incomplete. Prefer a real test; a package level seam
+   (`var absPath = filepath.Abs`) only for errors a test cannot provoke as root. No exclusions.
+2. **One Collector release for every module** (core and contrib v0.166.0 today; the stable
+   modules follow). Bump them together and update `internal/version` (a test checks `go.mod`).
+3. **Never import contrib `internal/` packages**; only public factories and `pkg/ottl`.
+4. **No new heavy dependencies:** Collector modules, `cobra`, `go.yaml.in/yaml/v3`, stdlib.
+5. **Output is byte-stable.** Anything that reaches a golden file or a diff goes through
+   `fixture.Doc.Normalize`; wall clock fields of a component are masked via `volatile` in
+   `internal/engine/registry.go`. `TestDeterminism` runs the suite 5 times.
+6. **Never skip a component silently.** Unknown types fail with `UnsupportedError` (exit 2)
+   pointing at `docs/adding-a-processor.md`; `batch` and `memory_limiter` are the only passthroughs.
+7. **Exit codes:** 0 ok, 1 test failure or `--fail-on`, 2 usage, config or setup error.
+8. **Errors wrap their context:** `fmt.Errorf("test %q: %w", name, err)`.
+9. **No em or en dashes** in docs, comments or output (`test/repo` enforces it).
+10. **The PR comment starts with `<!-- pipetest-diff -->`** and follows the Infracost layout
+    (verdict, rule callout, table, details, footer). Changing the Markdown means updating
+    `test/e2e/testdata/golden` (`go test ./test/e2e -update`) and the README demo.
+11. **`--fail-on` rules are two-sided** (`drop`/`grow`, `bytes-up`/`bytes-down`,
+    `cost-up`/`cost-down`); a new measure gets both and a row in `docs/diff.md`.
+12. Never include a model identifier in commits, PRs or code.
+
+## Layout
+
+```
+cmd/pipetest/          main: os.Exit(cli.Execute(...)); main_test re-executes itself
+internal/cli/          cobra commands; seams for upgrade (executable, mkdirTemp, runCommand)
+internal/config/       Collector config via confmap (env, --set), test file (strict YAML)
+internal/engine/       registry, graph (processors, connectors, fan-out, sinks), Run
+internal/fixture/      OTLP JSON parse, pdata conversion, Doc tree, Normalize, Records
+internal/assert/       OTTL conditions (ottllog, ottlspan, ottldatapoint), count checks
+internal/snapshot/     golden files, unified diff
+internal/runner/       a test file: fixture, engine, expect, snapshot
+internal/diff/         base vs head, cost, fail-on rules, text/markdown/json, git show
+internal/capture/      sampling, dedup, redaction
+internal/lint/         findings over config + fixtures
+internal/upgrade/      rebuild against another Collector release, compare outputs
+internal/version/      pipetest and Collector versions
+action.yml, action/    composite Action: install.sh, run.sh, comment.sh
+examples/              basic (logs, traces), connectors (routing, count, metrics), workflows
+schema/                pipetest.schema.json (editors; kept in step by test/repo)
+test/e2e/              builds the binary; CLI goldens; Action scripts with a fake gh
+test/repo/             CLAUDE.md budget and links, dashes, schema vs Go types
+```
+
+## Gotchas
+
+- **Go 1.26** (contrib v0.166.0 requires it). Older `golangci-lint` builds refuse the module:
+  use v2.15+ (CI pins it).
+- **Type aliases:** contrib renamed `cumulativetodelta` to `cumulative_to_delta`; `add()` in
+  the registry registers a factory's `DeprecatedAlias()` too.
+- **`redaction` `blocked_values` masks log bodies too**, not only attributes.
+- **`logdedup` stamps `time.Now`** and flushes on Shutdown: the engine collects sinks after
+  shutting down, and its timestamps are masked. **`spanmetrics` only flushes on a timer**: not
+  registered (decisions 9).
+- **Build order is downstream first**, so `Start` runs downstream first and `Shutdown` in
+  reverse (upstream first), like the Collector.
+- **`routing` needs a router consumer:** connectors always get `connector.New*Router`.
+- **`git show` needs history:** the Action and `diff --base` need `fetch-depth: 0`. A config
+  missing at the ref is an empty base (`diff.ErrNotInBase`): everything is "added".
+- **JSON encoding** goes through `fixture.marshal` (sorted keys, no HTML escaping), never
+  `json.Marshal`, or `<masked>` becomes `<masked>`.
+- **CLI goldens mask** durations and temp dirs; regenerate with `go test ./test/e2e -update`
+  and review the diff.
+- **Coverage gate:** `go test -cover -coverpkg=./... ./... -args -test.gocoverdir=...` plus
+  `PIPETEST_E2E_COVERDIR` for the e2e binary, merged with `go tool covdata`.
+- **Fork PRs** get a read-only token: the comment fails, the job summary still has the report.

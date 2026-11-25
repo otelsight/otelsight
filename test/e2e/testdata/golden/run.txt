@@ -1,0 +1,9 @@
+PASS  drops k8s health checks (Xms)
+PASS  keeps application logs (Xms)
+PASS  drops debug logs (Xms)
+PASS  maps severity text (Xms)
+PASS  redacts email (Xms)
+PASS  application logs are stable (Xms)
+PASS  span status mapping is stable (Xms)
+
+7 passed, 0 failed, 0 errors

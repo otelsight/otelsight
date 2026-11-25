@@ -1,0 +1,352 @@
+// Package lint checks a Collector config against fixtures: OTTL conditions
+// that never or always match, attributes that do not exist in the data, high
+// cardinality output and unsupported processors.
+package lint
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"sort"
+	"strings"
+
+	"go.opentelemetry.io/collector/component"
+	"go.opentelemetry.io/collector/pipeline"
+
+	"github.com/paulojmdias/pipetest/internal/assert"
+	"github.com/paulojmdias/pipetest/internal/config"
+	"github.com/paulojmdias/pipetest/internal/engine"
+	"github.com/paulojmdias/pipetest/internal/fixture"
+)
+
+// Severities.
+const (
+	Error   = "error"
+	Warning = "warning"
+)
+
+// DefaultMaxDistinct is the distinct value count above which an output
+// attribute is reported as high cardinality.
+const DefaultMaxDistinct = 100
+
+// Finding is one lint result.
+type Finding struct {
+	Rule      string `json:"rule"`
+	Severity  string `json:"severity"`
+	Pipeline  string `json:"pipeline"`
+	Component string `json:"component,omitempty"`
+	Message   string `json:"message"`
+}
+
+func (f Finding) String() string {
+	where := f.Pipeline
+	if f.Component != "" {
+		where += " " + f.Component
+	}
+	return fmt.Sprintf("%s %s [%s]: %s", strings.ToUpper(f.Severity), where, f.Rule, f.Message)
+}
+
+// Options control a lint run.
+type Options struct {
+	Pipelines   []string // empty: every pipeline that has fixtures of its signal
+	MaxDistinct int
+	Registry    engine.Registry
+	Fixture     fixture.Options
+}
+
+// Run lints the selected pipelines.
+func Run(ctx context.Context, cfg *config.Collector, fixtures []fixture.Named, opts Options) ([]Finding, error) {
+	names := opts.Pipelines
+	if len(names) == 0 {
+		names = cfg.PipelineNames()
+	}
+	var out []Finding
+	for _, name := range names {
+		p, err := cfg.Pipeline(name)
+		if err != nil {
+			return nil, err
+		}
+		sig := fixture.Signal(p.ID.Signal().String())
+		var in []fixture.Named
+		for _, f := range fixtures {
+			if f.Signal == sig {
+				in = append(in, f)
+			}
+		}
+		if len(in) == 0 {
+			continue
+		}
+		fs, err := lintPipeline(ctx, cfg, p, sig, in, opts)
+		if err != nil {
+			return nil, fmt.Errorf("pipeline %s: %w", name, err)
+		}
+		out = append(out, fs...)
+	}
+	return out, nil
+}
+
+func lintPipeline(ctx context.Context, cfg *config.Collector, p config.Pipeline, sig fixture.Signal, in []fixture.Named, opts Options) ([]Finding, error) {
+	name := p.ID.String()
+	var out []Finding
+	for _, id := range p.Processors {
+		if _, ok := opts.Registry.Processors[id.Type()]; !ok {
+			out = append(out, Finding{Rule: "unsupported-processor", Severity: Error, Pipeline: name, Component: id.String(),
+				Message: fmt.Sprintf("type %s is not in the pipetest registry; see %s", id.Type(), engine.DocsURL)})
+		}
+	}
+	if len(out) > 0 {
+		return out, nil // nothing else can run
+	}
+	for i, id := range p.Processors {
+		conds := conditions(id, cfg.Processors[id], sig)
+		if len(conds) == 0 {
+			continue
+		}
+		// The data as it reaches this processor: the pipeline cut before it.
+		doc, err := run(ctx, cfg, p, p.Processors[:i], sig, in, opts)
+		if err != nil {
+			return nil, err
+		}
+		total := len(doc.Records())
+		present := presentKeys(doc)
+		for _, c := range conds {
+			out = append(out, checkCondition(ctx, name, id, c, doc, total)...)
+			out = append(out, unknownAttributes(name, id, c.text, present)...)
+		}
+	}
+	doc, err := run(ctx, cfg, p, p.Processors, sig, in, opts)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, cardinality(name, doc, opts.MaxDistinct)...)
+	return out, nil
+}
+
+// run feeds every fixture through the pipeline with only the given
+// processors and no connectors, and merges the outputs.
+func run(ctx context.Context, cfg *config.Collector, p config.Pipeline, procs []component.ID, sig fixture.Signal, in []fixture.Named, opts Options) (fixture.Doc, error) {
+	cut := *cfg
+	cut.Pipelines = map[pipeline.ID]config.Pipeline{}
+	cutP := p
+	cutP.Processors = procs
+	cutP.Exporters = nil
+	cut.Pipelines[p.ID] = cutP
+	var docs []fixture.Doc
+	for _, f := range in {
+		g, err := engine.Build(ctx, &cut, p.ID.String(), opts.Registry)
+		if err != nil {
+			return fixture.Doc{}, err
+		}
+		ds, err := fixture.DecodeAll(f.Payloads)
+		if err != nil {
+			return fixture.Doc{}, fmt.Errorf("fixture %s: %w", f.Name, err)
+		}
+		o, err := g.Run(ctx, ds, opts.Fixture)
+		if err != nil {
+			return fixture.Doc{}, fmt.Errorf("fixture %s: %w", f.Name, err)
+		}
+		docs = append(docs, o[p.ID.String()])
+	}
+	return fixture.Concat(sig, docs...).Normalize(opts.Fixture), nil
+}
+
+type condition struct {
+	text   string
+	filter bool // a filter condition: matching drops the record
+}
+
+// recordContexts are the OTTL contexts pipetest evaluates per record.
+var recordContexts = map[fixture.Signal]string{fixture.Logs: "log", fixture.Traces: "span", fixture.Metrics: "datapoint"}
+
+// conditions extracts the record level OTTL conditions of a filter or
+// transform processor config.
+func conditions(id component.ID, raw map[string]any, sig fixture.Signal) []condition {
+	var out []condition
+	switch id.Type().String() {
+	case "filter":
+		legacy := map[fixture.Signal][2]string{fixture.Logs: {"logs", "log_record"}, fixture.Traces: {"traces", "span"}, fixture.Metrics: {"metrics", "datapoint"}}[sig]
+		sec, _ := raw[legacy[0]].(map[string]any)
+		for _, c := range stringList(sec[legacy[1]]) {
+			out = append(out, condition{text: c, filter: true})
+		}
+		for _, c := range contextual(raw[string(sig)[:len(sig)-1]+"_conditions"], recordContexts[sig], "conditions") {
+			out = append(out, condition{text: c, filter: true})
+		}
+	case "transform":
+		key := map[fixture.Signal]string{fixture.Logs: "log_statements", fixture.Traces: "trace_statements", fixture.Metrics: "metric_statements"}[sig]
+		for _, c := range contextual(raw[key], recordContexts[sig], "conditions") {
+			out = append(out, condition{text: c})
+		}
+		for _, st := range contextual(raw[key], recordContexts[sig], "statements") {
+			if w := whereClause(st); w != "" {
+				out = append(out, condition{text: w})
+			}
+		}
+	}
+	return out
+}
+
+// contextual collects field from the entries of a [{context, field: [...]}]
+// list whose context is ctx.
+func contextual(v any, ctx, field string) []string {
+	l, _ := v.([]any)
+	var out []string
+	for _, e := range l {
+		m, ok := e.(map[string]any)
+		if !ok || m["context"] != ctx {
+			continue
+		}
+		out = append(out, stringList(m[field])...)
+	}
+	return out
+}
+
+func stringList(v any) []string {
+	l, _ := v.([]any)
+	var out []string
+	for _, e := range l {
+		if s, ok := e.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// whereClause returns the condition after the first " where " outside
+// string literals, or "".
+func whereClause(st string) string {
+	inStr := false
+	for i := 0; i < len(st); i++ {
+		switch {
+		case st[i] == '\\' && inStr:
+			i++
+		case st[i] == '"':
+			inStr = !inStr
+		case !inStr && i+7 <= len(st) && st[i:i+7] == " where ":
+			return st[i+7:]
+		}
+	}
+	return ""
+}
+
+func checkCondition(ctx context.Context, pipe string, id component.ID, c condition, doc fixture.Doc, total int) []Finding {
+	if total == 0 {
+		return nil
+	}
+	comp, err := assert.Compile(doc.Signal, c.text)
+	if err != nil {
+		return []Finding{{Rule: "ottl-unparsed", Severity: Warning, Pipeline: pipe, Component: id.String(), Message: fmt.Sprintf("pipetest could not evaluate %q: %v", c.text, errors.Unwrap(err))}}
+	}
+	m, err := comp.Matches(ctx, doc)
+	if err != nil {
+		return []Finding{{Rule: "ottl-unparsed", Severity: Warning, Pipeline: pipe, Component: id.String(), Message: err.Error()}}
+	}
+	n := 0
+	for _, ok := range m {
+		if ok {
+			n++
+		}
+	}
+	switch {
+	case n == 0:
+		return []Finding{{Rule: "ottl-never-matches", Severity: Warning, Pipeline: pipe, Component: id.String(), Message: fmt.Sprintf("%q matches none of the %d records that reach it", c.text, total)}}
+	case n == total && c.filter:
+		return []Finding{{Rule: "ottl-always-matches", Severity: Warning, Pipeline: pipe, Component: id.String(), Message: fmt.Sprintf("%q matches all %d records that reach it: the filter drops everything", c.text, total)}}
+	}
+	return nil
+}
+
+var attrRef = regexp.MustCompile(`(?:\b(resource|scope|log|span|datapoint)\.)?\battributes\["([^"]+)"\]`)
+
+// renames maps deprecated semantic convention attribute names to their
+// current names.
+var renames = map[string]string{
+	"http.method":      "http.request.method",
+	"http.status_code": "http.response.status_code",
+	"http.url":         "url.full",
+	"http.target":      "url.path",
+	"http.scheme":      "url.scheme",
+	"http.user_agent":  "user_agent.original",
+	"http.client_ip":   "client.address",
+	"net.peer.name":    "server.address",
+	"net.peer.port":    "server.port",
+	"net.host.name":    "server.address",
+	"net.host.port":    "server.port",
+	"db.statement":     "db.query.text",
+	"db.system":        "db.system.name",
+}
+
+func presentKeys(doc fixture.Doc) map[fixture.Level]map[string]bool {
+	out := map[fixture.Level]map[string]bool{fixture.ResourceLevel: {}, fixture.ScopeLevel: {}, fixture.RecordLevel: {}}
+	for _, r := range doc.Records() {
+		for l, m := range out {
+			for k := range r.Attrs(l) {
+				m[k] = true
+			}
+		}
+	}
+	return out
+}
+
+func unknownAttributes(pipe string, id component.ID, text string, present map[fixture.Level]map[string]bool) []Finding {
+	var out []Finding
+	for _, m := range attrRef.FindAllStringSubmatch(text, -1) {
+		level := fixture.RecordLevel
+		switch m[1] {
+		case "resource":
+			level = fixture.ResourceLevel
+		case "scope":
+			level = fixture.ScopeLevel
+		}
+		key := m[2]
+		if present[level][key] {
+			continue
+		}
+		msg := fmt.Sprintf("%s attribute %q is in no fixture record", level, key)
+		if to := renames[key]; to != "" {
+			msg += fmt.Sprintf("; it was renamed to %q in the semantic conventions", to)
+		}
+		out = append(out, Finding{Rule: "unknown-attribute", Severity: Warning, Pipeline: pipe, Component: id.String(), Message: msg})
+	}
+	return out
+}
+
+func cardinality(pipe string, doc fixture.Doc, max int) []Finding {
+	distinct := map[string]map[string]bool{}
+	for _, r := range doc.Records() {
+		for _, l := range []fixture.Level{fixture.ResourceLevel, fixture.ScopeLevel, fixture.RecordLevel} {
+			for k, v := range r.Attrs(l) {
+				key := string(l) + " " + k
+				if distinct[key] == nil {
+					distinct[key] = map[string]bool{}
+				}
+				distinct[key][v] = true
+			}
+		}
+	}
+	var keys []string
+	for k, vs := range distinct {
+		if len(vs) > max {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	var out []Finding
+	for _, k := range keys {
+		out = append(out, Finding{Rule: "high-cardinality", Severity: Warning, Pipeline: pipe,
+			Message: fmt.Sprintf("%s attribute has %d distinct values in the output (more than %d)", k, len(distinct[k]), max)})
+	}
+	return out
+}
+
+// Failed reports whether findings should fail the run: any error, or with
+// strict any warning.
+func Failed(fs []Finding, strict bool) bool {
+	for _, f := range fs {
+		if f.Severity == Error || strict {
+			return true
+		}
+	}
+	return false
+}

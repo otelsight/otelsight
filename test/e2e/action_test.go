@@ -1,0 +1,145 @@
+package e2e
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// fakeGH records calls and serves one existing comment list from $GH_COMMENTS.
+const fakeGH = `#!/usr/bin/env bash
+echo "$*" >>"$GH_LOG"
+case "$*" in
+  *"--method"*|graphql*) exit 0 ;;
+  *comments*) jq -r "${@: -1}" "$GH_COMMENTS" ;;
+esac
+`
+
+func runScript(t *testing.T, dir, script string, env ...string) (string, error) {
+	t.Helper()
+	cmd := exec.Command(filepath.Join(root, "action", script))
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), env...)
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
+func TestActionScripts(t *testing.T) {
+	if _, err := exec.LookPath("jq"); err != nil {
+		t.Skip("jq is not installed")
+	}
+	tmp := t.TempDir()
+	repo := copyDir(t, "examples/basic")
+	git := func(args ...string) {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = repo
+		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	git("init", "-q")
+	git("add", ".")
+	git("commit", "-q", "-m", "base")
+	// The PR: a filter that drops much more.
+	if err := os.WriteFile(filepath.Join(repo, "collector.yaml"), []byte(read(t, filepath.Join(repo, "collector.filter-broad.yaml"))), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	out := filepath.Join(tmp, "github_output")
+	env := []string{
+		"RUNNER_TEMP=" + tmp, "GITHUB_OUTPUT=" + out, "GITHUB_STEP_SUMMARY=" + filepath.Join(tmp, "summary"),
+		"INPUT_BINARY=" + bin,
+	}
+	if o, err := runScript(t, repo, "install.sh", env...); err != nil {
+		t.Fatalf("install.sh: %v\n%s", err, o)
+	}
+	if !strings.Contains(read(t, out), "path="+bin) {
+		t.Errorf("install output: %s", read(t, out))
+	}
+
+	env = append(env, "PIPETEST="+bin, "INPUT_CONFIG=collector.yaml", "INPUT_FIXTURES=fixtures/mixed.otlp.json",
+		"INPUT_PIPELINE=logs/app, traces", "INPUT_BASE=HEAD", "INPUT_FAIL_ON=drop>30%,cost-down>$1", "INPUT_COST_PER_GB=0.30", "INPUT_VOLUME_FACTOR=1000000",
+		"INPUT_TEST_FILES=pipetest.yaml\n\n  pipetest.yaml\n")
+	if o, err := runScript(t, repo, "run.sh", env...); err != nil {
+		t.Fatalf("run.sh: %v\n%s", err, o)
+	}
+	outputs := read(t, out)
+	if !strings.Contains(outputs, "failed=true") || !strings.Contains(outputs, "report="+filepath.Join(tmp, "pipetest-report.md")) {
+		t.Errorf("outputs:\n%s", outputs)
+	}
+	report := read(t, filepath.Join(tmp, "pipetest-report.md"))
+	for _, want := range []string{
+		"<!-- pipetest-diff -->\n### pipetest diff",
+		"Monthly estimate decreased by $0.80 (-82%) :chart_with_downwards_trend:",
+		"| logs/app | 14 → 2 (-86%) | -82% | $0.98 | $0.17 | -$0.80 (-82%) |",
+		"> [!WARNING]\n> **fail-on:** 1 rule(s) triggered\n> - logs/app: records out fell 85.7% (more than 30%)",
+		"<details><summary>:x: pipetest run <code>pipetest.yaml</code>: 5 passed, 2 failed, 0 errors</summary>",
+	} {
+		if !strings.Contains(report, want) {
+			t.Errorf("report lacks %q:\n%s", want, report)
+		}
+	}
+	if strings.Count(report, "pipetest run <code>") != 2 {
+		t.Error("test files were not each run once")
+	}
+
+	// A diff that cannot run still yields a report.
+	bad := append(append([]string(nil), env...), "INPUT_CONFIG=missing.yaml", "INPUT_TEST_FILES=")
+	if o, err := runScript(t, repo, "run.sh", bad...); err != nil {
+		t.Fatalf("run.sh: %v\n%s", err, o)
+	}
+	if r := read(t, filepath.Join(tmp, "pipetest-report.md")); !strings.Contains(r, "pipetest diff failed (exit 2)") || !strings.HasPrefix(r, "<!-- pipetest-diff -->") {
+		t.Errorf("error report:\n%s", r)
+	}
+	if o, err := runScript(t, repo, "run.sh", append(bad, "INPUT_BASE=")...); err == nil || !strings.Contains(o, "no base ref") {
+		t.Errorf("no base: %v %s", err, o)
+	}
+
+	// Comment: POST when no comment has the marker, PATCH the one that has it.
+	ghDir := filepath.Join(tmp, "gh")
+	if err := os.MkdirAll(ghDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ghDir, "gh"), []byte(fakeGH), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	log := filepath.Join(tmp, "gh.log")
+	comments := filepath.Join(tmp, "comments.json")
+	cenv := []string{"PATH=" + ghDir + ":" + os.Getenv("PATH"), "GH_LOG=" + log, "GH_COMMENTS=" + comments,
+		"REPO=o/r", "PR=7", "REPORT=" + filepath.Join(tmp, "pipetest-report.md")}
+	none := `[{"id":1,"node_id":"N1","body":"looks good"}]`
+	two := `[{"id":1,"node_id":"N1","body":"looks good"},{"id":42,"node_id":"N42","body":"<!-- pipetest-diff -->\nold"},{"id":43,"node_id":"N43","body":"<!-- pipetest-diff -->\nolder"}]`
+	for _, tc := range []struct {
+		behavior, comments string
+		want               []string
+	}{
+		{"", none, []string{"api --method POST repos/o/r/issues/7/comments"}},
+		{"update", two, []string{"api --method PATCH repos/o/r/issues/comments/42"}},
+		{"new", two, []string{"api --method POST repos/o/r/issues/7/comments"}},
+		{"delete-and-new", two, []string{"api --method DELETE repos/o/r/issues/comments/42", "api --method DELETE repos/o/r/issues/comments/43", "api --method POST repos/o/r/issues/7/comments"}},
+		{"hide-and-new", two, []string{"id=N42", "id=N43", "api --method POST repos/o/r/issues/7/comments"}},
+	} {
+		_ = os.Remove(log)
+		if err := os.WriteFile(comments, []byte(tc.comments), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if o, err := runScript(t, repo, "comment.sh", append(cenv, "BEHAVIOR="+tc.behavior)...); err != nil {
+			t.Fatalf("comment.sh %s: %v\n%s", tc.behavior, err, o)
+		}
+		calls := read(t, log)
+		for _, w := range tc.want {
+			if !strings.Contains(calls, w) {
+				t.Errorf("%s: calls lack %q:\n%s", tc.behavior, w, calls)
+			}
+		}
+		if strings.Count(calls, "--method POST")+strings.Count(calls, "--method PATCH") != 1 {
+			t.Errorf("%s: want exactly one post or patch:\n%s", tc.behavior, calls)
+		}
+	}
+	if o, err := runScript(t, repo, "comment.sh", append(cenv, "BEHAVIOR=bogus")...); err == nil || !strings.Contains(o, "behavior bogus") {
+		t.Errorf("bad behavior: %v %s", err, o)
+	}
+}

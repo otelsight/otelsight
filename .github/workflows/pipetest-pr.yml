@@ -1,0 +1,41 @@
+# Dogfooding: every PR runs the example suites with the pipetest built from
+# the PR, diffs the example configs against the PR base on the committed
+# fixtures, and posts or updates one PR comment.
+name: pipetest on the examples
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pipetest-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pipetest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # diff reads the base config with git show
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Build pipetest from this PR
+        run: go build -o "$RUNNER_TEMP/pipetest" ./cmd/pipetest
+      - name: pipetest diff and run
+        uses: ./
+        with:
+          binary: ${{ runner.temp }}/pipetest
+          config: examples/basic/collector.yaml
+          fixtures: examples/basic/fixtures/*.otlp.json
+          # The fixtures stand for one minute of one replica: about 43200 a month.
+          cost-per-gb: "0.30"
+          volume-factor: "43200"
+          fail-on: drop>50%,cost-up>25%,cardinality
+          test-files: |
+            examples/basic/pipetest.yaml
+            examples/connectors/pipetest.yaml

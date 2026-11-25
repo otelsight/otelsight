@@ -1,0 +1,5 @@
+exit 2
+ERROR ottl-parse-error (Xms)
+      test "ottl-parse-error": condition "attributes[\"url.path\"] ==": 1:26: condition has invalid syntax: (expected Field ("." Field)*)
+
+0 passed, 0 failed, 1 errors

@@ -1,0 +1,120 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/paulojmdias/pipetest/internal/config"
+	"github.com/paulojmdias/pipetest/internal/diff"
+	"github.com/paulojmdias/pipetest/internal/fixture"
+)
+
+type diffFlags struct {
+	config, base, baseConfig, fixtures, format, failOn string
+	pipelines, sets                                    []string
+	costPerGB, volumeFactor                            float64
+	ignoreObservedTime                                 bool
+}
+
+func newDiff() *cobra.Command {
+	var f diffFlags
+	cmd := &cobra.Command{
+		Use:   "diff --config <path> --fixtures <glob> (--base <git-ref> | --base-config <path>)",
+		Short: "Compare the output of a base and a head config on the same fixtures",
+		Long: "Diff runs every fixture through the base and the head config and reports, per pipeline, records and bytes out,\n" +
+			"attribute keys added and removed, distinct value counts and changed records.\n" +
+			"Exit codes: 0 ok, 1 a --fail-on rule triggered, 2 usage or config error.\n\n--fail-on rules (comma-separated):\n" + diff.RuleHelp(),
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error { return doDiff(cmd, f) },
+	}
+	fl := cmd.Flags()
+	fl.StringVar(&f.config, "config", "", "head Collector config (required)")
+	fl.StringSliceVar(&f.pipelines, "pipeline", nil, "pipeline to compare, repeatable (default: every logs, traces and metrics pipeline)")
+	fl.StringVar(&f.fixtures, "fixtures", "", "glob of fixture files (required)")
+	fl.StringVar(&f.base, "base", "", "git ref of the base config: `git show <ref>:<config>`")
+	fl.StringVar(&f.baseConfig, "base-config", "", "path of the base config")
+	fl.StringVar(&f.format, "format", "text", "output format: text, markdown or json")
+	fl.StringVar(&f.failOn, "fail-on", "", "comma-separated rules that make diff exit 1, for example drop>30%,cost-up>$100,cardinality (see the list above)")
+	fl.StringArrayVar(&f.sets, "set", nil, "override a config value in both configs, like otelcol --set, repeatable")
+	fl.Float64Var(&f.costPerGB, "cost-per-gb", 0, "price of one GB of OTLP output, enables the cost model")
+	fl.Float64Var(&f.volumeFactor, "volume-factor", 1, "how many times a month of production traffic is larger than the fixtures")
+	fl.BoolVar(&f.ignoreObservedTime, "ignore-observed-time", true, "drop log records' observed timestamps before comparing")
+	return cmd
+}
+
+func doDiff(cmd *cobra.Command, f diffFlags) error {
+	ctx := cmd.Context()
+	switch {
+	case f.config == "" || f.fixtures == "":
+		return usage(fmt.Errorf("--config and --fixtures are required"))
+	case (f.base == "") == (f.baseConfig == ""):
+		return usage(fmt.Errorf("pass exactly one of --base and --base-config"))
+	case f.format != "text" && f.format != "markdown" && f.format != "json":
+		return usage(fmt.Errorf("--format %q: want text, markdown or json", f.format))
+	}
+	rules, err := diff.ParseRules(f.failOn)
+	if err != nil {
+		return usage(err)
+	}
+	basePath := f.baseConfig
+	var base *config.Collector
+	if f.base != "" {
+		p, cleanup, err := diff.BaseConfig(ctx, f.base, f.config)
+		switch {
+		case errors.Is(err, diff.ErrNotInBase):
+			fmt.Fprintf(cmd.ErrOrStderr(), "info: %s does not exist at %s: every pipeline is new\n", f.config, f.base)
+			base = config.Empty()
+		case err != nil:
+			return usage(fmt.Errorf("--base %s: %w", f.base, err))
+		default:
+			defer cleanup()
+			basePath = p
+		}
+	}
+	if base == nil {
+		var err error
+		if base, err = config.Load(ctx, basePath, f.sets); err != nil {
+			return usage(fmt.Errorf("base: %w", err))
+		}
+	}
+	head, err := config.Load(ctx, f.config, f.sets)
+	if err != nil {
+		return usage(fmt.Errorf("head: %w", err))
+	}
+	fixtures, err := fixture.Glob(f.fixtures)
+	if err != nil {
+		return usage(err)
+	}
+	rep, err := diff.Compare(ctx, base, head, fixtures, diff.Options{
+		Pipelines: f.pipelines,
+		Fixture:   fixture.Options{IgnoreObservedTime: f.ignoreObservedTime},
+		Registry:  registry(),
+		Cost:      diff.Cost{PerGB: f.costPerGB, VolumeFactor: f.volumeFactor},
+	})
+	if err != nil {
+		return usage(err)
+	}
+	return report(cmd, rep, f.format, rules)
+}
+
+// report prints a diff report and applies --fail-on rules.
+func report(cmd *cobra.Command, rep *diff.Report, format string, rules []diff.Rule) error {
+	failedRules := rep.Apply(rules)
+	out := cmd.OutOrStdout()
+	switch format {
+	case "markdown":
+		fmt.Fprint(out, rep.Markdown())
+	case "json":
+		fmt.Fprint(out, rep.JSON())
+	default:
+		fmt.Fprint(out, rep.Text())
+	}
+	if failedRules {
+		fmt.Fprintln(cmd.ErrOrStderr(), "fail-on:\n  "+strings.Join(rep.Failed, "\n  "))
+		return failed()
+	}
+	return nil
+}

@@ -1,0 +1,93 @@
+PASS  drops k8s health checks (Xms)
+FAIL  keeps application logs (Xms)
+      count:
+        got 2 records, want at least 10
+PASS  drops debug logs (Xms)
+PASS  maps severity text (Xms)
+PASS  redacts email (Xms)
+FAIL  application logs are stable (Xms)
+      snapshot golden/app-logs.json differs from the output:
+        --- golden/app-logs.json
+        +++ actual
+        @@ -41,258 +41,6 @@
+                     {
+                       "attributes": [
+                         {
+        -                  "key": "http.request.method",
+        -                  "value": {
+        -                    "stringValue": "POST"
+        -                  }
+        -                },
+        -                {
+        -                  "key": "http.response.status_code",
+        -                  "value": {
+        -                    "intValue": "200"
+        -                  }
+        -                },
+        -                {
+        -                  "key": "order.id",
+        -                  "value": {
+        -                    "stringValue": "ord-1000"
+        -                  }
+        -                },
+        -                {
+        -                  "key": "url.path",
+        -                  "value": {
+        -                    "stringValue": "/api/checkout"
+        -                  }
+        -                },
+        -                {
+        -                  "key": "user.email",
+        -                  "value": {
+        -                    "stringValue": "****"
+        -                  }
+        -                }
+        -              ],
+        -              "body": {
+        -                "stringValue": "POST /api/checkout 200 for ****"
+        -              },
+        -              "severityNumber": 9,
+        -              "severityText": "INFO",
+        -              "spanId": "f3ebd81ed593fd50",
+        -              "timeUnixNano": "1764064910000000000",
+        -              "traceId": "fda9f04c2ded017607d60770485b3f2e"
+        -            },
+        -            {
+        -              "attributes": [
+        -                {
+        -                  "key": "http.request.method",
+        -                  "value": {
+        -                    "stringValue": "POST"
+        -                  }
+        -                },
+        -                {
+        -                  "key": "http.response.status_code",
+        -                  "value": {
+        -                    "intValue": "200"
+        -                  }
+        -                },
+        -                {
+        -                  "key": "order.id",
+        -                  "value": {
+        -                    "stringValue": "ord-1001"
+        -                  }
+        -                },
+        -                {
+        -                  "key": "url.path",
+        -                  "value": {
+        -                    "stringValue": "/api/checkout"
+        -                  }
+        -                },
+        -                {
+        -                  "key": "user.email",
+        -                  "value": {
+        -                    "stringValue": "****"
+        -                  }
+        -                }
+        -              ],
+        -              "body": {
+        -                "stringValue": "POST /api/checkout 200 for ****"
+        ... 440 more lines (run with -v for the full diff)
+PASS  span status mapping is stable (Xms)
+
+5 passed, 2 failed, 0 errors

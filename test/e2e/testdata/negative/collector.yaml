@@ -1,0 +1,13 @@
+# Configs for the negative end to end tests.
+processors:
+  spanmetrics: {}
+  filter/ok:
+    logs:
+      log_record: ['attributes["url.path"] == "/healthz"']
+service:
+  pipelines:
+    logs/unsupported:
+      processors: [spanmetrics]
+    logs/ok:
+      processors: [filter/ok]
+    traces: {}

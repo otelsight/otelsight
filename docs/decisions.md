@@ -1,0 +1,63 @@
+# Decisions
+
+Choices made where the spec left room, simplest option first.
+
+1. **Go 1.26 and Collector v0.166.0.** The contrib `go.mod` at v0.166.0 says `go 1.26.0`. Core
+   and contrib are pinned at v0.166.0; the stable modules follow from it (`pdata`, `confmap` v1.72.0,
+   `pkg/ottl` v1.5.0). `internal/version` holds the pin and a test checks it against `go.mod`.
+2. **Scope grew on request:** metrics, connectors (`count`, `routing`, `forward`), `upgrade`, `lint`
+   and the cost model are in; a hosted service and OpAMP stay on the roadmap.
+3. **One tree for every signal.** Normalization, diffs, capture and lint work on the OTLP JSON tree
+   that pdata marshals, so one implementation serves logs, traces and metrics. pdata is used to feed
+   components, to evaluate OTTL and to measure protobuf size.
+4. **Normalization.** Equal resources and scopes merge (keyed by their attributes and schema URL),
+   empty ones are dropped, attribute lists sort by key everywhere, records sort by time, start time,
+   then canonical JSON. JSON keeps `<` and `>` unescaped. Golden files are the indented tree and are
+   valid fixtures.
+5. **Strict test files without a schema library.** Unknown keys fail through `yaml.v3`
+   `KnownFields(true)` with the allowed keys listed. The JSON Schema in `schema/` is for editors; a
+   test keeps it in step with the Go types. Validating at runtime would need a new dependency.
+6. **Passthrough `batch` and `memory_limiter`.** Their config is unmarshaled and validated, then the
+   component is skipped with one info line. They change timing, not content.
+7. **Sampler determinism.** `probabilistic_sampler` hashes trace IDs (or the configured attribute)
+   with `hash_seed`: no randomness, so the same fixture always samples the same way. A test runs it
+   5 times at 50%.
+8. **Wall clock fields are masked.** `logdedup` stamps records and attributes with `time.Now`; for
+   pipelines that use it, normalization removes record timestamps and masks its four `*_timestamp`
+   attributes. The `count` connector uses record timestamps when present, so fixtures with timestamps
+   are deterministic.
+9. **`spanmetrics` is not registered.** It only emits on a flush timer and stamps the wall clock;
+   testing it would need waits. On the roadmap.
+10. **Connectors.** A connector in a pipeline's exporters is built with every pipeline that lists it
+    as a receiver, recursively, one instance per (connector, input signal) like the Collector. Every
+    pipeline ends in a fan-out to its own sink and its connectors; the fan-out copies batches so a
+    mutating consumer never changes what the others see. A test checks one pipeline with `output:`.
+11. **Diff record identity.** Records match across versions by trace ID, span ID, timestamp and start
+    time (plus metric name), then occurrence order. Processors rarely change those; content changes
+    are then visible as "changed" records.
+12. **Cardinality is per level.** A key is counted separately at resource, scope and record level.
+    Keys that only appear or vanish are reported as added or removed, not as cardinality changes.
+13. **A config missing at `--base`** is an empty base: every pipeline is added. This makes the
+    Action work on the PR that introduces the config.
+14. **Two-sided `--fail-on` rules.** Every measure has an up and a down rule (`grow`/`drop`,
+    `bytes-up`/`bytes-down`, `cost-up`/`cost-down`); cost rules take a percentage or an absolute
+    monthly amount. Measure rules skip one-sided pipelines, which have `added` and `removed`.
+15. **Cost model.** Monthly cost = protobuf bytes x volume factor / 10^9 x price per GB. It is an
+    estimate of relative change, not a bill.
+16. **`upgrade` rebuilds pipetest.** Components are compiled in, so another Collector release needs
+    another build: a copy of the source with `go get` at the target, then both builds write each
+    test's normalized output (hidden `outputs` command) and the diff report compares them. It is the
+    only command that needs the network.
+17. **Lint evaluates conditions where they run:** against the data reaching the processor (the
+    pipeline cut before it), not the raw fixture. `where` clauses are extracted from statements by
+    splitting at the first ` where ` outside string literals.
+18. **100% coverage, measured merged.** Unit tests (`-coverpkg=./...`) and the e2e binary (built with
+    `-cover`) write coverage data that `make cover` merges with `go tool covdata`; `main` is covered by
+    the e2e runs. Error branches that only a broken host can reach (for example `filepath.Abs`) go
+    through package level seams that tests replace; no coverage exclusions.
+19. **PR comments follow Infracost** (owner request): verdict line, triggered rules in a callout,
+    previous / new / diff cost columns, collapsed details, a footer, and the same four comment
+    behaviors (`update`, `new`, `delete-and-new`, `hide-and-new`). The rules travel in the report
+    (`Report.Failed`), so every format shows them.
+20. **The Action is a composite of three scripts** in `action/`, so the e2e tests run them against a
+    fake `gh` and check that a second run patches the marked comment instead of posting another.

@@ -1,0 +1,6 @@
+config: collector.yaml
+tests:
+  - name: signal-mismatch
+    pipeline: traces
+    input: fixtures/logs.otlp.json
+    expect: {count: 0}

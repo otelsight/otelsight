@@ -1,0 +1,431 @@
+package diff
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/paulojmdias/pipetest/internal/config"
+	"github.com/paulojmdias/pipetest/internal/engine"
+	"github.com/paulojmdias/pipetest/internal/fixture"
+)
+
+func errContains(err error, want string) bool {
+	if want == "" {
+		return err == nil
+	}
+	return err != nil && strings.Contains(err.Error(), want)
+}
+
+func write(t *testing.T, dir, name, content string) string {
+	t.Helper()
+	p := filepath.Join(dir, name)
+	if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func load(t *testing.T, yaml string) *config.Collector {
+	t.Helper()
+	c, err := config.Load(context.Background(), write(t, t.TempDir(), "c.yaml", yaml), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// logRecords builds n log records; record i has user.id u<i mod distinct>.
+func logRecords(n, distinct int, extra string) string {
+	var recs []string
+	for i := 0; i < n; i++ {
+		recs = append(recs, fmt.Sprintf(`{"timeUnixNano":"%d","body":{"stringValue":"r%d"},"attributes":[{"key":"user.id","value":{"stringValue":"u%d"}},{"key":"url.path","value":{"stringValue":"/p%d"}}%s]}`, i+1, i, i%distinct, i%2, extra))
+	}
+	return `{"resourceLogs":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"checkout"}}]},"scopeLogs":[{"scope":{"name":"s"},"logRecords":[` + strings.Join(recs, ",") + `]}]}]}`
+}
+
+func named(t *testing.T, name, js string) fixture.Named {
+	t.Helper()
+	ps, err := fixture.Parse([]byte(js))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fixture.Named{Name: name, Signal: ps[0].Signal, Payloads: ps}
+}
+
+const baseYAML = `
+processors:
+  filter:
+    logs:
+      log_record: ['attributes["url.path"] == "/p0"']
+service:
+  pipelines:
+    logs: {processors: [filter]}
+    logs/gone: {}
+    traces: {}
+    profiles: {}
+`
+
+const headYAML = `
+processors:
+  filter:
+    logs:
+      log_record: ['attributes["url.path"] == "/p0" or attributes["url.path"] == "/p1"']
+  transform:
+    log_statements:
+      - context: log
+        statements: ['set(attributes["new"], "x")']
+service:
+  pipelines:
+    logs: {processors: [filter]}
+    logs/new: {processors: [transform]}
+    traces: {}
+`
+
+func TestCompare(t *testing.T) {
+	ctx := context.Background()
+	base, head := load(t, baseYAML), load(t, headYAML)
+	fx := []fixture.Named{named(t, "a.json", logRecords(10, 10, ""))}
+	rep, err := Compare(ctx, base, head, fx, Options{Registry: engine.Default()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := ""
+	for _, p := range rep.Pipelines {
+		got += fmt.Sprintf("%s=%s %d->%d;", p.Name, p.Status, p.Base.Records, p.Head.Records)
+	}
+	want := "logs=changed 5->0;logs/gone=removed 10->0;logs/new=added 0->10;traces=skipped 0->0;"
+	if got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	if _, err := Compare(ctx, base, head, fx, Options{Registry: engine.Default(), Pipelines: []string{"logs/nope"}}); !errContains(err, `pipeline "logs/nope" is in neither config`) {
+		t.Errorf("selection: %v", err)
+	}
+	rep, err = Compare(ctx, base, head, fx, Options{Registry: engine.Default(), Pipelines: []string{"logs"}})
+	if err != nil || len(rep.Pipelines) != 1 {
+		t.Errorf("selected: %v %v", rep, err)
+	}
+	bad := load(t, "processors:\n  spanmetrics: {}\nservice:\n  pipelines:\n    logs: {processors: [spanmetrics]}\n")
+	if _, err := Compare(ctx, bad, head, fx, Options{Registry: engine.Default(), Pipelines: []string{"logs"}}); !errContains(err, "base: ") {
+		t.Errorf("base error: %v", err)
+	}
+	if _, err := Compare(ctx, base, bad, fx, Options{Registry: engine.Default(), Pipelines: []string{"logs"}}); !errContains(err, "head: ") {
+		t.Errorf("head error: %v", err)
+	}
+	badData := fixture.Named{Name: "x", Signal: fixture.Logs, Payloads: []fixture.Payload{{Signal: fixture.Logs, JSON: []byte(`{"resourceLogs":"x"}`)}}}
+	if _, err := side(ctx, base, "logs", fixture.Logs, []fixture.Named{badData}, Options{Registry: engine.Default()}); !errContains(err, "fixture x") {
+		t.Errorf("bad data: %v", err)
+	}
+	failing := load(t, "processors:\n  filter:\n    error_mode: propagate\n    logs:\n      log_record: ['ParseJSON(body)[\"a\"] == 1']\nservice:\n  pipelines:\n    logs: {processors: [filter]}\n")
+	if _, err := side(ctx, failing, "logs", fixture.Logs, fx, Options{Registry: engine.Default()}); !errContains(err, "pipeline logs, fixture a.json") {
+		t.Errorf("run error: %v", err)
+	}
+}
+
+func doc(t *testing.T, js string) *fixture.Doc {
+	t.Helper()
+	d, err := fixture.NewDoc(fixture.Logs, []byte(js))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d = d.Normalize(fixture.Options{})
+	return &d
+}
+
+func TestDocs(t *testing.T) {
+	base := doc(t, logRecords(60, 20, ""))
+	head := doc(t, logRecords(70, 70, `,{"key":"added","value":{"stringValue":"y"}}`))
+	p := Docs("logs", 100, base, head, Cost{PerGB: 1, VolumeFactor: 1e6})
+	if p.Status != StatusChanged || p.Changed != 60 || p.New != 10 || p.Dropped != 0 || len(p.Examples) != MaxExamples {
+		t.Errorf("records: %+v", p)
+	}
+	if strings.Join(p.AttrsAdded["record"], ",") != "added" || len(p.AttrsRemoved) != 0 {
+		t.Errorf("attrs: %v %v", p.AttrsAdded, p.AttrsRemoved)
+	}
+	if w := p.Warnings(); len(w) != 1 || w[0] != "user.id" {
+		t.Errorf("warnings: %v (%+v)", w, p.Cardinality)
+	}
+	if p.Base.Cost == 0 || p.Head.Cost <= p.Base.Cost {
+		t.Errorf("cost: %+v %+v", p.Base, p.Head)
+	}
+	small := Docs("logs", 1, doc(t, logRecords(4, 2, "")), doc(t, logRecords(4, 3, "")), Cost{})
+	if len(small.Cardinality) != 1 || small.Cardinality[0].Warn || len(small.Warnings()) != 0 {
+		t.Errorf("small growth: %+v", small.Cardinality)
+	}
+	same := Docs("logs", 1, base, base, Cost{})
+	if same.Status != StatusUnchanged || same.Changed != 0 {
+		t.Errorf("same: %+v", same)
+	}
+	dropped := Docs("logs", 1, doc(t, logRecords(3, 3, "")), doc(t, logRecords(2, 2, "")), Cost{})
+	if dropped.Dropped != 1 || dropped.Status != StatusChanged {
+		t.Errorf("dropped: %+v", dropped)
+	}
+	if r := Docs("x", 0, nil, head, Cost{}); r.Status != StatusAdded || r.Base.Records != 0 {
+		t.Errorf("added: %+v", r)
+	}
+	if r := Docs("x", 0, base, nil, Cost{}); r.Status != StatusRemoved || len(r.AttrsRemoved["record"]) != 2 {
+		t.Errorf("removed: %+v", r)
+	}
+	metrics := `{"resourceMetrics":[{"resource":{},"scopeMetrics":[{"scope":{},"metrics":[{"name":"m","gauge":{"dataPoints":[{"asInt":"1","timeUnixNano":"1"}]}}]}]}]}`
+	md, _ := fixture.NewDoc(fixture.Metrics, []byte(metrics))
+	if r := Docs("metrics", 1, &md, &md, Cost{}); r.Status != StatusUnchanged || r.Base.Records != 1 {
+		t.Errorf("metrics: %+v", r)
+	}
+}
+
+func TestPct(t *testing.T) {
+	if Pct(0, 0) != 0 || !math.IsInf(Pct(0, 1), 1) || Pct(10, 5) != -50 {
+		t.Error("Pct")
+	}
+}
+
+func TestCost(t *testing.T) {
+	if (Cost{}).Enabled() || (Cost{}).Monthly(1e9) != 0 {
+		t.Error("disabled cost")
+	}
+	if got := (Cost{PerGB: 2, VolumeFactor: 10}).Monthly(1e8); got != 2 {
+		t.Errorf("Monthly = %v", got)
+	}
+}
+
+func TestParseRules(t *testing.T) {
+	rules, err := ParseRules("drop>30%, cardinality,,attrs-removed,attrs-added,changed,added,removed,grow>1.5%,bytes>0%,bytes-down>5%,cost>10%,cost-down>$20,cost-up>$100")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := ""
+	for _, r := range rules {
+		got += fmt.Sprintf("%s:%g:%v ", r.Name, r.Threshold, r.Dollars)
+	}
+	want := "drop:30:false cardinality:0:false attrs-removed:0:false attrs-added:0:false changed:0:false added:0:false removed:0:false grow:1.5:false bytes-up:0:false bytes-down:5:false cost-up:10:false cost-down:20:true cost-up:100:true "
+	if got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+	for _, bad := range []string{"bogus", "drop>30", "drop>x%", "drop>-1%", "nope>1%", "drop>$5", "cardinality>1%", "cost-up", "cost-up>$x"} {
+		if _, err := ParseRules(bad); err == nil {
+			t.Errorf("ParseRules(%q) accepted", bad)
+		}
+	}
+	if h := RuleHelp(); !strings.Contains(h, "cost-down>N% or cost-down>$N") || !strings.Contains(h, "bytes-down>N%") || !strings.Contains(h, "removed ") {
+		t.Errorf("RuleHelp:\n%s", h)
+	}
+}
+
+func TestViolations(t *testing.T) {
+	rules, _ := ParseRules("drop>30%,grow>10%,bytes-up>10%,bytes-down>10%,cost-up>10%,cost-down>10%,cost-up>$0.5,cost-down>$0.2,cardinality,attrs-removed,attrs-added,changed,added,removed")
+	rep := &Report{Pipelines: []Pipeline{
+		{Name: "down", Status: StatusChanged, Base: Side{Records: 10, Bytes: 100, Cost: 1}, Head: Side{Records: 5, Bytes: 50, Cost: 0.5},
+			AttrsRemoved: map[string][]string{"record": {"a"}}},
+		{Name: "up", Status: StatusChanged, Base: Side{Records: 10, Bytes: 100, Cost: 1}, Head: Side{Records: 20, Bytes: 200, Cost: 2},
+			AttrsAdded: map[string][]string{"resource": {"b"}}, Changed: 2, Cardinality: []KeyCount{{Key: "user.id", Warn: true}}},
+		{Name: "fromzero", Status: StatusChanged, Head: Side{Records: 3}},
+		{Name: "gone", Status: StatusRemoved, Base: Side{Records: 10}},
+		{Name: "new", Status: StatusAdded, Head: Side{Records: 10, Bytes: 10, Cost: 1}},
+		{Name: "skip", Status: StatusSkipped},
+	}}
+	got := strings.Join(rep.Violations(rules), "\n")
+	want := strings.Join([]string{
+		"down: records out fell 50.0% (more than 30%)",
+		"down: output bytes fell 50.0% (more than 10%)",
+		"down: monthly cost fell 50.0% (more than 10%)",
+		"down: monthly cost fell by $0.50 a month (more than $0.2)",
+		"down: attributes removed: record: a",
+		"up: records out grew 100.0% (more than 10%)",
+		"up: output bytes grew 100.0% (more than 10%)",
+		"up: monthly cost grew 100.0% (more than 10%)",
+		"up: monthly cost grew by $1.00 a month (more than $0.5)",
+		"up: cardinality warning on user.id",
+		"up: attributes added: resource: b",
+		"up: 2 records changed",
+		"fromzero: records out grew from zero (more than 10%)",
+		"gone: pipeline removed",
+		"new: pipeline added",
+	}, "\n")
+	if got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+func sampleReport() *Report {
+	return &Report{Title: "pipetest diff", Cost: Cost{PerGB: 0.3, VolumeFactor: 1000}, Pipelines: []Pipeline{
+		{Name: "logs/app", Status: StatusChanged, RecordsIn: 28, Base: Side{Records: 14, Bytes: 3000, Cost: 1}, Head: Side{Records: 2, Bytes: 500, Cost: 0.2},
+			AttrsRemoved: map[string][]string{"record": {"user.email", "order.id"}}, AttrsAdded: map[string][]string{"resource": {"team"}},
+			Cardinality: []KeyCount{{Level: "record", Key: "user.id", Base: 10, Head: 90, Warn: true}, {Level: "record", Key: "k", Base: 2, Head: 3}},
+			Changed:     1, Dropped: 12, Examples: []Change{{Base: `{"a":1}`, Head: `{"a":2}`}}},
+		{Name: "traces", Status: StatusUnchanged, RecordsIn: 3, Base: Side{Records: 3, Bytes: 10}, Head: Side{Records: 3, Bytes: 10}},
+		{Name: "logs/new", Status: StatusAdded, RecordsIn: 1, Head: Side{Records: 1, Bytes: 5}},
+		{Name: "metrics", Status: StatusSkipped},
+		{Name: "up", Status: StatusChanged, Base: Side{Records: 1, Bytes: 1, Cost: 1}, Head: Side{Records: 1, Bytes: 1, Cost: 2}},
+	}}
+}
+
+func TestText(t *testing.T) {
+	got := sampleReport().Text()
+	for _, want := range []string{
+		"logs/app: changed (28 records in)",
+		"  records out    14 -> 2 (-85.7%)",
+		"  cost/month     $1.00 -> $0.20 (-80.0%)\n  cost change    -$0.80 a month\n",
+		"  attrs removed  record: user.email, order.id",
+		"  attrs added    resource: team",
+		"  distinct       record user.id: 10 -> 90  WARNING: cardinality",
+		"  distinct       record k: 2 -> 3\n",
+		"    changed:\n      base {\"a\":1}\n      head {\"a\":2}",
+		"traces: unchanged (3 records in)\n  records out    3 -> 3\n  bytes          10 -> 10\n  cost/month     $0.00 -> $0.00\n",
+		"logs/new: pipeline added in head (1 records in)\n  records out    0 -> 1 (new)",
+		"metrics: skipped, no fixture of its signal",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in\n%s", want, got)
+		}
+	}
+	plain := sampleReport()
+	plain.Cost = Cost{}
+	if strings.Contains(plain.Text(), "cost/month") {
+		t.Error("cost shown without a price")
+	}
+}
+
+func TestMarkdown(t *testing.T) {
+	rep := sampleReport()
+	rules, _ := ParseRules("drop>50%")
+	if !rep.Apply(rules) || len(rep.Failed) != 1 {
+		t.Fatalf("Apply: %v", rep.Failed)
+	}
+	got := rep.Markdown()
+	for _, want := range []string{
+		"<!-- pipetest-diff -->\n### pipetest diff\n\n",
+		"**4 pipelines compared, 3 changed. Records out 18 → 7 (-61%). Monthly estimate increased by $0.20 (+10%) :chart_with_upwards_trend:.**",
+		"> [!WARNING]\n> **fail-on:** 1 rule(s) triggered\n> - logs/app: records out fell 85.7% (more than 50%)\n",
+		"| pipeline | records out | bytes | previous | new | diff | attrs | warnings |\n|---|---|---|---|---|---|---|---|\n",
+		"| logs/app | 14 → 2 (-86%) | -83% | $1.00 | $0.20 | -$0.80 (-80%) | +1 -2 | :warning: cardinality: user.id |",
+		"| traces | 3 → 3 | +0% | $0.00 | $0.00 | $0 |  |  |",
+		"| logs/new (added) | 0 → 1 (new) | new | $0.00 | $0.00 | $0 |  |  |",
+		"| metrics | no fixtures |  |  |  |  |  |  |",
+		"| up | 1 → 1 | +0% | $1.00 | $2.00 | +$1.00 (+100%) |  |  |",
+		"- estimated cost: $1.00 → $0.20 a month (0.3 USD per GB, volume factor 1000)",
+		"<details><summary>logs/app</summary>",
+		"- attributes removed: `order.id` (record), `user.email` (record)",
+		"- attributes added: `team` (resource)",
+		"- :warning: `user.id` (record) distinct values 10 → 90",
+		"```diff\n- {\"a\":1}\n+ {\"a\":2}\n```",
+		"<details><summary>logs/new</summary>",
+		"<sub>pipetest dev on Collector v0.166.0. This comment is updated on every push.</sub>",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "<summary>traces") || strings.Contains(got, "<summary>metrics") {
+		t.Error("details for unchanged or skipped pipelines")
+	}
+	plain := sampleReport()
+	plain.Cost = Cost{}
+	md := plain.Markdown()
+	if strings.Contains(md, "estimate") || strings.Contains(md, "WARNING") || !strings.Contains(md, "| metrics | no fixtures |  |  |  |\n") ||
+		!strings.Contains(md, "| pipeline | records out | bytes | attrs | warnings |") {
+		t.Errorf("markdown without cost:\n%s", md)
+	}
+	down := &Report{Title: "pipetest diff", Cost: Cost{PerGB: 1, VolumeFactor: 1}, Pipelines: []Pipeline{{Name: "a", Status: StatusChanged, Base: Side{Records: 2, Cost: 2}, Head: Side{Records: 2, Cost: 1}}}}
+	if !strings.Contains(down.Markdown(), "**1 pipeline compared, 1 changed. Records out 2 → 2. Monthly estimate decreased by $1.00 (-50%) :chart_with_downwards_trend:.**") {
+		t.Errorf("down:\n%s", down.Markdown())
+	}
+	down.Pipelines[0].Head.Cost = 2
+	if !strings.Contains(down.Markdown(), "Monthly estimate unchanged at $2.00.") {
+		t.Errorf("flat:\n%s", down.Markdown())
+	}
+	if (&Report{Title: "pipetest upgrade"}).Marker() != "<!-- pipetest-upgrade -->" {
+		t.Error("marker")
+	}
+	if !strings.Contains(rep.JSON(), `"pipeline": "logs/app"`) || !strings.Contains(rep.JSON(), `"failed_rules"`) {
+		t.Error("json")
+	}
+}
+
+func gitRun(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@t", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@t")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+}
+
+func TestBaseConfig(t *testing.T) {
+	ctx := context.Background()
+	repo := t.TempDir()
+	gitRun(t, repo, "init", "-q")
+	sub := filepath.Join(repo, "deploy")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cfg := write(t, sub, "collector.yaml", "base: true\n")
+	gitRun(t, repo, "add", ".")
+	gitRun(t, repo, "commit", "-q", "-m", "base")
+	write(t, sub, "collector.yaml", "head: true\n")
+
+	p, cleanup, err := BaseConfig(ctx, "HEAD", cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(p)
+	if string(b) != "base: true\n" || filepath.Dir(p) != sub {
+		t.Errorf("base config %s = %q", p, b)
+	}
+	cleanup()
+	if _, err := os.Stat(p); !os.IsNotExist(err) {
+		t.Error("cleanup left the file")
+	}
+
+	if _, _, err := BaseConfig(ctx, "nope", cfg); !errContains(err, "git show nope:deploy/collector.yaml") {
+		t.Errorf("bad ref: %v", err)
+	}
+	if _, _, err := BaseConfig(ctx, "HEAD", filepath.Join(sub, "missing.yaml")); err == nil {
+		t.Error("missing file accepted")
+	}
+	added := write(t, sub, "added.yaml", "new: true\n")
+	if _, _, err := BaseConfig(ctx, "HEAD", added); !errors.Is(err, ErrNotInBase) {
+		t.Errorf("config new in head: %v", err)
+	}
+	if _, _, err := BaseConfig(ctx, "HEAD", filepath.Join(t.TempDir(), "c.yaml")); !errContains(err, "git rev-parse") {
+		t.Errorf("outside a repo: %v", err)
+	}
+
+	boom := errors.New("boom")
+	defer func() {
+		absPath, evalSymlinks, relPath, createTemp, writeFile = filepath.Abs, filepath.EvalSymlinks, filepath.Rel, os.CreateTemp, os.WriteFile
+	}()
+	for _, tc := range []struct {
+		name string
+		set  func()
+	}{
+		{"abs", func() { absPath = func(string) (string, error) { return "", boom } }},
+		{"root symlinks", func() {
+			evalSymlinks = func(p string) (string, error) {
+				if p == cfg {
+					return p, nil
+				}
+				return "", boom
+			}
+		}},
+		{"rel", func() { relPath = func(string, string) (string, error) { return "", boom } }},
+		{"create", func() { createTemp = func(string, string) (*os.File, error) { return nil, boom } }},
+		{"write", func() { writeFile = func(string, []byte, os.FileMode) error { return boom } }},
+	} {
+		absPath, evalSymlinks, relPath, createTemp, writeFile = filepath.Abs, filepath.EvalSymlinks, filepath.Rel, os.CreateTemp, os.WriteFile
+		tc.set()
+		if _, _, err := BaseConfig(ctx, "HEAD", cfg); !errors.Is(err, boom) {
+			t.Errorf("%s: %v", tc.name, err)
+		}
+	}
+	entries, _ := os.ReadDir(sub)
+	if len(entries) != 2 {
+		t.Errorf("temp files left behind: %v", entries)
+	}
+}

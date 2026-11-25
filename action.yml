@@ -1,0 +1,117 @@
+name: pipetest
+description: Diff OpenTelemetry Collector pipeline output between the PR base and head, run pipetest suites, and post one PR comment.
+author: paulojmdias
+branding:
+  icon: check-circle
+  color: blue
+
+inputs:
+  config:
+    description: Path of the Collector config to diff, relative to the repository root.
+    required: true
+  fixtures:
+    description: Glob of OTLP JSON fixture files.
+    required: true
+  pipeline:
+    description: Pipelines to compare, comma-separated. Default every logs, traces and metrics pipeline.
+    required: false
+    default: ""
+  base:
+    description: Git ref of the base config. Default the pull request base SHA.
+    required: false
+    default: ""
+  fail-on:
+    description: >-
+      Comma-separated diff rules that fail the step. Measures, both ways: drop>N%, grow>N%,
+      bytes-up>N%, bytes-down>N%, cost-up>N% or cost-up>$N, cost-down>N% or cost-down>$N.
+      Flags: cardinality, attrs-added, attrs-removed, changed, added, removed.
+    required: false
+    default: ""
+  cost-per-gb:
+    description: Price of one GB of OTLP output. Turns on the cost columns and the cost rules.
+    required: false
+    default: ""
+  volume-factor:
+    description: How many times a month of production traffic is larger than the fixtures.
+    required: false
+    default: "1"
+  test-files:
+    description: pipetest test files to run, one per line. Their results join the comment, and a failing test fails the step.
+    required: false
+    default: ""
+  version:
+    description: pipetest release to download, for example v0.1.0. Default the latest release.
+    required: false
+    default: latest
+  binary:
+    description: Path of a pipetest binary to use instead of downloading a release (for example one built from source in the same job).
+    required: false
+    default: ""
+  comment:
+    description: Post a PR comment.
+    required: false
+    default: "true"
+  behavior:
+    description: >-
+      How the comment is posted: update (edit the existing pipetest comment, the default), new (always
+      post), delete-and-new (delete old ones, then post) or hide-and-new (minimize old ones as outdated,
+      then post).
+    required: false
+    default: update
+  github-token:
+    description: Token for the release download and the PR comment.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  report:
+    description: Path of the Markdown report.
+    value: ${{ steps.run.outputs.report }}
+  failed:
+    description: '"true" when a fail-on rule triggered or a test failed.'
+    value: ${{ steps.run.outputs.failed }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install pipetest
+      id: install
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_BINARY: ${{ inputs.binary }}
+      run: '"$GITHUB_ACTION_PATH/action/install.sh"'
+
+    - name: Run pipetest
+      id: run
+      shell: bash
+      env:
+        PIPETEST: ${{ steps.install.outputs.path }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_FIXTURES: ${{ inputs.fixtures }}
+        INPUT_PIPELINE: ${{ inputs.pipeline }}
+        INPUT_BASE: ${{ inputs.base || github.event.pull_request.base.sha }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_COST_PER_GB: ${{ inputs.cost-per-gb }}
+        INPUT_VOLUME_FACTOR: ${{ inputs.volume-factor }}
+        INPUT_TEST_FILES: ${{ inputs.test-files }}
+      run: '"$GITHUB_ACTION_PATH/action/run.sh"'
+
+    - name: Comment on the pull request
+      if: ${{ always() && inputs.comment == 'true' && github.event.pull_request.number && steps.run.outputs.report }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPO: ${{ github.repository }}
+        PR: ${{ github.event.pull_request.number }}
+        REPORT: ${{ steps.run.outputs.report }}
+        BEHAVIOR: ${{ inputs.behavior }}
+      run: '"$GITHUB_ACTION_PATH/action/comment.sh"'
+
+    - name: Fail on rules or tests
+      if: ${{ steps.run.outputs.failed == 'true' }}
+      shell: bash
+      run: |
+        echo "::error::pipetest: a --fail-on rule triggered or a test failed; see the report"
+        exit 1

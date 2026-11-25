@@ -1,0 +1,7 @@
+config: collector.yaml
+tests:
+  - name: ottl-parse-error
+    pipeline: logs/ok
+    input: fixtures/logs.otlp.json
+    expect:
+      all: 'attributes["url.path"] =='
