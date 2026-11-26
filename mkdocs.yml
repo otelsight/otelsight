@@ -1,0 +1,43 @@
+site_name: pipetest
+site_description: Unit tests for OpenTelemetry Collector pipeline configs
+site_url: https://paulojmdias.github.io/pipetest/
+repo_url: https://github.com/paulojmdias/pipetest
+edit_uri: edit/main/docs/
+docs_dir: docs
+strict: true
+
+theme:
+  name: material
+  features: [navigation.sections, content.code.copy, search.suggest]
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle: { icon: material/brightness-7, name: Dark mode }
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle: { icon: material/brightness-4, name: Light mode }
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc: { permalink: true }
+  - pymdownx.superfences
+  - pymdownx.highlight
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Test file: test-file.md
+  - Commands:
+      - diff: diff.md
+      - capture: capture.md
+      - record: record.md
+      - lint: lint.md
+      - init: init.md
+      - build: build.md
+      - upgrade: upgrade.md
+  - Real telemetry: getting-real-telemetry.md
+  - GitHub Action: action.md
+  - Adding a processor: adding-a-processor.md
+  - Decisions: decisions.md
+  - History: history.md

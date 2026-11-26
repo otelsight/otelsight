@@ -100,7 +100,8 @@ Choices made where the spec left room, simplest option first.
     cgroup v1), so the manifests are checked with kubeconform `-strict`.
 28. **Releases are verifiable end to end.** release-please cuts versions from conventional commits;
     goreleaser builds, adds SBOMs, signs `checksums.txt` and the image with cosign (keyless, the
-    workflow identity), and the workflow attests build provenance. The Action's installer checks the
+    workflow identity), and the workflow attests build provenance. Tags never move (no floating
+    `v0`): users pin a release or a SHA. The Action's installer checks the
     SHA-256 and `gh attestation verify` before running a binary. Actions are pinned by SHA.
 29. **Compact YAML fixtures** for hand written cases: one signal, a default resource, only the
     fields that matter. Left out times and IDs are derived from the record's position (times from

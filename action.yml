@@ -45,6 +45,10 @@ inputs:
     description: Scan the fixtures for personal or secret data (pipetest lint --fixtures); findings fail the step.
     required: false
     default: "true"
+  collector-version:
+    description: The Collector release the config runs on (v0.160.0) or the path of its builder manifest; the comment notes a drift from the release pipetest is built on.
+    required: false
+    default: ""
   redact-config:
     description: Redaction policy file whose rules the PII scan also applies.
     required: false
@@ -53,6 +57,10 @@ inputs:
     description: pipetest release to download, for example v0.1.0. Default the latest release.
     required: false
     default: latest
+  verify-provenance:
+    description: Verify the downloaded release's build provenance with `gh attestation verify` (its checksum is always verified).
+    required: false
+    default: "true"
   binary:
     description: Path of a pipetest binary to use instead of downloading a release (for example one built from source in the same job).
     required: false
@@ -91,6 +99,7 @@ runs:
         GH_TOKEN: ${{ inputs.github-token }}
         INPUT_VERSION: ${{ inputs.version }}
         INPUT_BINARY: ${{ inputs.binary }}
+        INPUT_VERIFY_PROVENANCE: ${{ inputs.verify-provenance }}
       run: '"$GITHUB_ACTION_PATH/action/install.sh"'
 
     - name: Run pipetest
@@ -108,6 +117,7 @@ runs:
         INPUT_TEST_FILES: ${{ inputs.test-files }}
         INPUT_PII_CHECK: ${{ inputs.pii-check }}
         INPUT_REDACT_CONFIG: ${{ inputs.redact-config }}
+        INPUT_COLLECTOR_VERSION: ${{ inputs.collector-version }}
       run: '"$GITHUB_ACTION_PATH/action/run.sh"'
 
     - name: Comment on the pull request

@@ -33,7 +33,7 @@ steps:
   - uses: actions/checkout@v5
     with:
       fetch-depth: 0    # diff reads the base config with git show
-  - uses: paulojmdias/pipetest@v0
+  - uses: paulojmdias/pipetest@v0.1.0 # or a commit SHA
     with:
       config: otel/collector.yaml
       fixtures: otel/fixtures/*.otlp.json

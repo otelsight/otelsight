@@ -1,0 +1,28 @@
+name: Bug report
+description: pipetest does something wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting. Please never paste real telemetry with personal data; run it through `pipetest capture` first.
+  - type: input
+    id: version
+    attributes:
+      label: pipetest version
+      description: Output of `pipetest version`.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: The command, a minimal Collector config, test file and fixture (compact YAML is fine).
+      render: shell
+    validations:
+      required: true

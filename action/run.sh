@@ -17,6 +17,9 @@ if [[ -n "${INPUT_COST_PER_GB:-}" ]]; then
     args+=(--volume-factor "$INPUT_VOLUME_FACTOR")
   fi
 fi
+if [[ -n "${INPUT_COLLECTOR_VERSION:-}" ]]; then
+  args+=(--collector-version "$INPUT_COLLECTOR_VERSION")
+fi
 IFS=',' read -ra pipelines <<<"$INPUT_PIPELINE"
 for p in "${pipelines[@]}"; do
   p="${p// /}"

@@ -1,0 +1,25 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories: ["/", "/examples/workflows"]
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }
+    commit-message: { prefix: "ci" }
+
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: weekly }
+    commit-message: { prefix: "build" }
+
+  - package-ecosystem: gomod
+    directory: /
+    schedule: { interval: weekly }
+    # Collector core and contrib move in lockstep: the "collector bump"
+    # workflow updates them together and runs pipetest upgrade.
+    ignore:
+      - dependency-name: "go.opentelemetry.io/collector*"
+      - dependency-name: "github.com/open-telemetry/opentelemetry-collector-contrib/*"
+    groups:
+      go: { patterns: ["*"] }
+    commit-message: { prefix: "build" }

@@ -1,0 +1,6 @@
+{
+  "name": "pipetest",
+  "description": "pipetest test file: unit tests for OpenTelemetry Collector pipeline configs",
+  "fileMatch": ["pipetest.yaml", "pipetest.yml", "*.pipetest.yaml", "*.pipetest.yml"],
+  "url": "https://raw.githubusercontent.com/paulojmdias/pipetest/main/schema/pipetest.schema.json"
+}

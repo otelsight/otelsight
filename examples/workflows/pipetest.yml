@@ -15,12 +15,12 @@ jobs:
   pipetest:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # diff reads the base config with git show
 
       # Diff the PR against its base, run the test suite, and post one comment.
-      - uses: paulojmdias/pipetest@v0
+      - uses: paulojmdias/pipetest@v0.1.0 # or a commit SHA
         with:
           config: otel/collector.yaml
           fixtures: otel/fixtures/*.otlp.json

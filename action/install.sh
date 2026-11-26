@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 # Puts a pipetest binary on disk and prints its path as the `path` output.
+# A downloaded release is verified before use: its archive against the
+# release's checksums.txt (always), and its build provenance with
+# `gh attestation verify` (unless INPUT_VERIFY_PROVENANCE is false).
 set -euo pipefail
 
 if [[ -n "${INPUT_BINARY:-}" ]]; then
@@ -14,14 +17,34 @@ case "$(uname -m)" in
   *) echo "::error::unsupported architecture $(uname -m)" >&2; exit 1 ;;
 esac
 
+repo="${PIPETEST_REPO:-paulojmdias/pipetest}"
 dir="$RUNNER_TEMP/pipetest-bin"
 mkdir -p "$dir"
 tag=()
 if [[ "${INPUT_VERSION:-latest}" != "latest" ]]; then
   tag=("$INPUT_VERSION")
 fi
-gh release download "${tag[@]}" --repo paulojmdias/pipetest \
-  --pattern "pipetest_*_${os}_${arch}.tar.gz" --dir "$dir" --clobber
-tar -xzf "$dir"/pipetest_*_"${os}_${arch}".tar.gz -C "$dir" pipetest
+gh release download "${tag[@]}" --repo "$repo" --dir "$dir" --clobber \
+  --pattern "pipetest_*_${os}_${arch}.tar.gz" --pattern checksums.txt
+
+archive=$(cd "$dir" && ls pipetest_*_"${os}_${arch}".tar.gz)
+want=$(awk -v f="$archive" '$2 == f {print $1}' "$dir/checksums.txt")
+if command -v sha256sum >/dev/null; then
+  got=$(sha256sum "$dir/$archive" | awk '{print $1}')
+else
+  got=$(shasum -a 256 "$dir/$archive" | awk '{print $1}')
+fi
+if [[ -z "$want" || "$want" != "$got" ]]; then
+  echo "::error::$archive does not match checksums.txt (want ${want:-none}, got $got)" >&2
+  exit 1
+fi
+echo "verified $archive against checksums.txt"
+
+if [[ "${INPUT_VERIFY_PROVENANCE:-true}" == "true" ]]; then
+  gh attestation verify "$dir/$archive" --repo "$repo" >/dev/null
+  echo "verified the build provenance of $archive"
+fi
+
+tar -xzf "$dir/$archive" -C "$dir" pipetest
 "$dir/pipetest" version
 echo "path=$dir/pipetest" >>"$GITHUB_OUTPUT"
