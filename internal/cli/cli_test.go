@@ -174,6 +174,8 @@ func TestDiff(t *testing.T) {
 	pipetest("diff", "--base-config", base, "--config", head, "--fixtures", fx, "--format", "json", "--cost-per-gb", "0.3", "--volume-factor", "1000", "--pipeline", "logs/app").
 		want(t, 0, `"cost_per_month"`, `"pipeline": "logs/app"`)
 	all := filepath.Join(dir, "fixtures", "*.otlp.json")
+	pipetest("diff", "--base-config", base, "--config", base, "--fixtures", all, "--format", "markdown", "--cost-per-gb", "0.30", "--monthly-input", "logs=45TB, traces=5TB").
+		want(t, 0, "45.0 TB of OTLP logs and 5.0 TB of OTLP traces received a month")
 	// Each exporter's copy is priced; otlp_grpc at $0.60 doubles the $0.30 default.
 	cheap := pipetest("diff", "--base-config", base, "--config", base, "--fixtures", all, "--format", "json", "--cost-per-gb", "0.30", "--monthly-input", "50TB")
 	dear := pipetest("diff", "--base-config", base, "--config", base, "--fixtures", all, "--format", "json", "--cost-per-gb", "0.30", "--monthly-input", "50TB", "--exporter-cost", "otlp_grpc=$0.60, debug=0")
@@ -199,6 +201,9 @@ func TestDiff(t *testing.T) {
 		{[]string{"--config", head, "--fixtures", fx, "--base", "HEAD"}, "--base HEAD:"},
 		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--monthly-input", "50TB", "--volume-factor", "2"}, "not both"},
 		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--monthly-input", "lots"}, `--monthly-input: size "lots"`},
+		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--monthly-input", "logs=1TB,spans=2TB"}, `--monthly-input: signal "spans": want logs, traces or metrics`},
+		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--monthly-input", "logs=1TB,logs=2TB"}, "--monthly-input: signal logs is given twice"},
+		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--monthly-input", "logs=lots"}, `--monthly-input: logs: size "lots"`},
 		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--exporter-cost", "otlp_grpc"}, `--exporter-cost "otlp_grpc": want <exporter>=<price per GB>`},
 		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--exporter-cost", "a=cheap"}, `--exporter-cost "a=cheap"`},
 		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--exporter-cost", "=1"}, `--exporter-cost "=1"`},

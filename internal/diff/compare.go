@@ -214,7 +214,7 @@ func side(ctx context.Context, c *config.Collector, name string, sig fixture.Sig
 			return nil, 0, nil, fmt.Errorf("pipeline %s, fixture %s: %w", name, f.Name, err)
 		}
 		docs = append(docs, out[name])
-		cost += priced.MonthlyFor(measure(out[name], Cost{}).Bytes, f.Volume)
+		cost += priced.MonthlyFor(measure(out[name], Cost{}).Bytes, f.Signal, f.Volume)
 	}
 	d := fixture.Concat(sig, docs...).Normalize(opts.Fixture)
 	return &d, cost, exporters, nil

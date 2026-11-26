@@ -204,7 +204,7 @@ func TestCost(t *testing.T) {
 		{auto, &fixture.Volume{}, 0.2},                   // unknown volume: 1x
 		{Cost{PerGB: 2, VolumeFactor: 3}, measured, 0.6}, // explicit wins
 	} {
-		if got := tc.c.MonthlyFor(1e8, tc.v); math.Abs(got-tc.want) > 1e-9 {
+		if got := tc.c.MonthlyFor(1e8, fixture.Logs, tc.v); math.Abs(got-tc.want) > 1e-9 {
 			t.Errorf("MonthlyFor(%+v, %+v) = %v, want %v", tc.c, tc.v, got, tc.want)
 		}
 	}
@@ -651,5 +651,36 @@ service:
 	down := Pipeline{Name: "m", Status: StatusChanged, Base: Side{Series: 40}, Head: Side{Series: 1}}
 	if got := (&Report{Pipelines: []Pipeline{down}}).Violations(rules); len(got) != 1 || !strings.Contains(got[0], "metric series out fell") {
 		t.Errorf("down = %v", got)
+	}
+}
+
+func TestMonthlyInputBySignal(t *testing.T) {
+	logs := named(t, "l.json", logRecords(3, 3, ""))
+	traces := named(t, "t.json", `{"resourceSpans":[{"resource":{},"scopeSpans":[{"scope":{},"spans":[{"traceId":"0102030405060708090a0b0c0d0e0f10","spanId":"0102030405060708","name":"GET"}]}]}]}`)
+	size := func(f fixture.Named) float64 {
+		ds, _ := fixture.DecodeAll(f.Payloads)
+		return float64(ds[0].ProtoSize())
+	}
+	c := Cost{PerGB: 1, MonthlyInputBy: map[string]float64{"logs": 4e13, "metrics": 1e12}}.withBasis([]fixture.Named{logs, traces})
+	if c.basis() != "40.0 TB of OTLP logs received a month (traces: the measured volume, else 1x the fixtures)" {
+		t.Errorf("basis = %q", c.basis())
+	}
+	if got := c.MonthlyFor(int(size(logs)), fixture.Logs, nil); math.Abs(got-40000) > 1e-6 {
+		t.Errorf("logs: %v, want $40,000 (all input out at $1/GB)", got)
+	}
+	if got := c.MonthlyFor(1e9, fixture.Traces, nil); got != 1 {
+		t.Errorf("traces fall back to 1x: %v", got)
+	}
+	both := Cost{PerGB: 1, MonthlyInputBy: map[string]float64{"logs": 4e13, "traces": 5e12}}.withBasis([]fixture.Named{logs, traces})
+	if both.basis() != "40.0 TB of OTLP logs and 5.0 TB of OTLP traces received a month" || math.Abs(both.SignalFactors["traces"]-5e12/size(traces)) > 1e-6 {
+		t.Errorf("both: %q %v", both.basis(), both.SignalFactors)
+	}
+	// No fixture of a signal with a volume: as if no volume were given.
+	none := Cost{PerGB: 1, MonthlyInputBy: map[string]float64{"metrics": 1e12}}.withBasis([]fixture.Named{logs})
+	if none.SignalFactors != nil || none.basis() != "1x the fixture volume" {
+		t.Errorf("none: %+v %q", none, none.basis())
+	}
+	if got := joinAnd([]string{"a", "b", "c"}); got != "a, b and c" {
+		t.Errorf("joinAnd = %q", got)
 	}
 }

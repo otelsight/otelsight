@@ -34,7 +34,11 @@ The volume factor is how many times a month of production traffic is larger than
 - `--monthly-input 50TB` is the simplest: how much OTLP your Collectors receive a month (decimal
   `kB` to `PB`, or `KiB` to `PiB`; your vendor's bill or the receivers' `otelcol_receiver_accepted_*`
   metrics tell you). The fixtures stand for that traffic: the factor is that size over their input
-  bytes, and the report says "at $0.30 per GB of OTLP output and 50.0 TB of OTLP input a month";
+  bytes, and the report says "at $0.30 per GB of OTLP output and 50.0 TB of OTLP input a month".
+  Give it per signal when the fixtures' mix of logs, traces and metrics differs from production's
+  (a few traces next to many logs would otherwise take the same share):
+  `--monthly-input logs=40TB,traces=8TB,metrics=2TB`. Each signal's fixtures then stand for that
+  signal's traffic; a signal you leave out uses its measured volume, else 1x;
 - `--volume-factor N` sets the factor itself for every fixture (fixtures of one minute of one replica:
   60 x 24 x 30 = 43200);
 - without it, each fixture recorded by [`pipetest record`](record.md) uses its measured volume (its

@@ -6,7 +6,7 @@ fixtures: otel/fixtures/*.otlp.json
 
 # The cost model: price per GB of output and what your Collectors receive a month.
 cost-per-gb: 0.30
-monthly-input: 50TB
+monthly-input: 50TB                     # or per signal: [logs=40TB, traces=8TB, metrics=2TB]
 exporter-cost: [awss3/archive=0.02]    # optional: exporters priced differently
 
 diff:
