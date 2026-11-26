@@ -38,31 +38,33 @@ $ pipetest diff --base-config collector.yaml --config collector.filter-broad.yam
 
 ### pipetest diff
 
-**2 pipelines compared, 1 changed. Records out 39 → 15 (-62%). Monthly estimate decreased by $0.07 (-64%) :chart_with_downwards_trend:.**
+:chart_with_downwards_trend: **Monthly estimate down $0.07** ($0.11 → $0.04)<br>
+1 of 2 pipelines changed. Records out: 39 → 15 (-62%).
 
 > [!WARNING]
-> **fail-on:** 1 rule(s) triggered
+> **1 fail-on rule triggered**
 > - logs/app: records out fell 85.7% (more than 30%)
 
-| pipeline | records out | bytes | previous | new | diff | attrs | warnings |
-|---|---|---|---|---|---|---|---|
-| logs/app | 28 → 4 (-86%) | -88% | $0.08 | $0.01 | -$0.07 (-88%) | -5 |  |
-| traces | 11 → 11 | +0% | $0.03 | $0.03 | $0 |  |  |
+| Pipeline | Records out | Output size | Monthly cost |
+|---|--:|--:|--:|
+| logs/app | 28 → 4 (-86%) | 6.1 kB → 744 B (-88%) | $0.08 → $0.01 (-$0.07) |
+| traces | 11 | 2.3 kB | $0.03 |
 
-<details><summary>logs/app</summary>
+<details><summary><b>logs/app</b>: 24 records dropped, 5 attributes removed</summary>
 
-- records in: 56; out: 28 → 4; 0 changed, 24 dropped, 0 new
-- OTLP bytes: 6100 → 744
-- estimated cost: $0.08 → $0.01 a month (0.3 USD per GB, volume factor 43200)
-- attributes removed: `http.request.method` (record), `http.response.status_code` (record), `order.id` (record), `url.path` (record), `user.email` (record)
+- **Records out:** 28 → 4 (-86%), from 56 in
+- **Output size:** 6.1 kB → 744 B (-88%)
+- **Monthly cost:** $0.08 → $0.01 (-88%), at $0.30 per GB and 43,200x the fixture volume
+- **Attributes removed:**
+  - record: `http.request.method`, `http.response.status_code`, `order.id`, `url.path`, `user.email`
 
 </details>
 
 <sub>pipetest v0.1.0 on Collector v0.166.0. This comment is updated on every push.</sub>
 
 The [GitHub Action](docs/action.md) posts this as one PR comment, updated on every push, in the
-layout [Infracost](https://github.com/infracost/infracost) made familiar: a verdict line, triggered
-rules, a summary table, collapsed details.
+layout [Infracost](https://github.com/infracost/infracost) made familiar: the verdict first, then
+triggered rules, a narrow summary table that reads on a phone, and one collapsed block per change.
 
 ## Install
 

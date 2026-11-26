@@ -55,9 +55,10 @@ Choices made where the spec left room, simplest option first.
     `-cover`) write coverage data that `make cover` merges with `go tool covdata`; `main` is covered by
     the e2e runs. Error branches that only a broken host can reach (for example `filepath.Abs`) go
     through package level seams that tests replace; no coverage exclusions.
-19. **PR comments follow Infracost** (owner request): verdict line, triggered rules in a callout,
-    previous / new / diff cost columns, collapsed details, a footer, and the same four comment
-    behaviors (`update`, `new`, `delete-and-new`, `hide-and-new`). The rules travel in the report
+19. **PR comments follow Infracost and read on a phone** (owner requests): verdict first, triggered
+    rules in a callout, at most four columns with human units (kB, thousands separators), details
+    whose summary is a sentence, and the same four comment behaviors (`update`, `new`,
+    `delete-and-new`, `hide-and-new`). The terminal `text` format keeps exact numbers. The rules travel in the report
     (`Report.Failed`), so every format shows them.
 20. **The Action is a composite of three scripts** in `action/`, so the e2e tests run them against a
     fake `gh` and check that a second run patches the marked comment instead of posting another.

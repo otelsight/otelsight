@@ -9,11 +9,20 @@
    starts with `<!-- pipetest-diff -->`, so a PR never gets a second one;
 5. fails the step if a `fail-on` rule triggered or a test failed (after commenting).
 
-The comment follows the layout of [Infracost](https://github.com/infracost/infracost) PR comments: a
-bold verdict line (pipelines changed, records out, the monthly estimate with :chart_with_upwards_trend:
-or :chart_with_downwards_trend:), a warning callout listing triggered `fail-on` rules, a table with
-previous / new / diff cost columns, one collapsed block per changed pipeline, then the test run
-results and a footer. The report also goes to the job summary.
+The comment follows the layout of [Infracost](https://github.com/infracost/infracost) PR comments and
+is written to read on a phone:
+
+- the verdict first: the monthly estimate change (:chart_with_upwards_trend: or
+  :chart_with_downwards_trend:), how many pipelines changed and the records out;
+- a warning callout listing triggered `fail-on` rules;
+- a narrow table (pipeline, records out, output size in kB or MB, monthly cost), with :new: and
+  :wastebasket: for added and removed pipelines;
+- high cardinality warnings as a short list;
+- one collapsed block per changed pipeline whose summary says what happened ("24 records dropped,
+  5 attributes removed"), with attributes grouped by level;
+- the test runs under a "Tests" heading, then a footer.
+
+The report also goes to the job summary.
 
 ```yaml
 permissions:

@@ -73,19 +73,20 @@ func TestActionScripts(t *testing.T) {
 	report := read(t, filepath.Join(tmp, "pipetest-report.md"))
 	for _, want := range []string{
 		"<!-- pipetest-diff -->\n### pipetest diff",
-		"Monthly estimate decreased by $0.80 (-82%) :chart_with_downwards_trend:",
-		"| logs/app | 14 → 2 (-86%) | -82% | $0.98 | $0.17 | -$0.80 (-82%) |",
-		"> [!WARNING]\n> **fail-on:** 1 rule(s) triggered\n> - logs/app: records out fell 85.7% (more than 30%)",
-		"<details><summary>:x: pipetest run <code>pipetest.yaml</code>: 5 passed, 2 failed, 0 errors</summary>",
+		":chart_with_downwards_trend: **Monthly estimate down $0.80** ($0.98 → $0.17)",
+		"| logs/app | 14 → 2 (-86%) | 3.3 kB → 572 B (-82%) | $0.98 → $0.17 (-$0.80) |",
+		"> [!WARNING]\n> **1 fail-on rule triggered**\n> - logs/app: records out fell 85.7% (more than 30%)",
+		"\n#### Tests\n",
+		"<details><summary>:x: <b>pipetest.yaml</b>: 5 passed, 2 failed, 0 errors</summary>",
 	} {
 		if !strings.Contains(report, want) {
 			t.Errorf("report lacks %q:\n%s", want, report)
 		}
 	}
-	if !strings.HasSuffix(report, "This comment is updated on every push.</sub>\n") || strings.Index(report, "<sub>") < strings.LastIndex(report, "pipetest run <code>") {
+	if !strings.HasSuffix(report, "This comment is updated on every push.</sub>\n") || strings.Index(report, "<sub>") < strings.LastIndex(report, "<b>pipetest.yaml</b>") {
 		t.Errorf("footer is not last:\n%s", report)
 	}
-	if strings.Count(report, "pipetest run <code>") != 2 {
+	if strings.Count(report, "<b>pipetest.yaml</b>") != 2 || strings.Count(report, "#### Tests") != 1 {
 		t.Error("test files were not each run once")
 	}
 

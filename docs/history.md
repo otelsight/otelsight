@@ -22,5 +22,7 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   - **PR comments in the Infracost layout** (owner request): verdict line, rule callout, cost
     previous / new / diff columns, footer, and `behavior` (`update`, `new`, `delete-and-new`,
     `hide-and-new`).
+  - **Readable comments** (owner feedback from the first PR comment on a phone): four columns at
+    most, human units, a verdict sentence, details that say what happened.
   - **Numbers.** 100% statement coverage (unit and e2e merged); the e2e suite checks the CLI golden
     outputs, 5 identical runs, and the Action scripts against a fake `gh`.

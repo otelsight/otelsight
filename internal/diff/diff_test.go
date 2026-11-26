@@ -293,6 +293,9 @@ func TestText(t *testing.T) {
 
 func TestMarkdown(t *testing.T) {
 	rep := sampleReport()
+	rep.Pipelines = append(rep.Pipelines,
+		Pipeline{Name: "logs/old", Status: StatusRemoved, RecordsIn: 4, Base: Side{Records: 2, Bytes: 2_500_000, Cost: 0.5}},
+		Pipeline{Name: "logs/same", Status: StatusChanged, RecordsIn: 1, Base: Side{Records: 1, Bytes: 10}, Head: Side{Records: 1, Bytes: 12}})
 	rules, _ := ParseRules("drop>50%")
 	if !rep.Apply(rules) || len(rep.Failed) != 1 {
 		t.Fatalf("Apply: %v", rep.Failed)
@@ -300,50 +303,69 @@ func TestMarkdown(t *testing.T) {
 	got := rep.Markdown()
 	for _, want := range []string{
 		"<!-- pipetest-diff -->\n### pipetest diff\n\n",
-		"**4 pipelines compared, 3 changed. Records out 18 → 7 (-61%). Monthly estimate increased by $0.20 (+10%) :chart_with_upwards_trend:.**",
-		"> [!WARNING]\n> **fail-on:** 1 rule(s) triggered\n> - logs/app: records out fell 85.7% (more than 50%)\n",
-		"| pipeline | records out | bytes | previous | new | diff | attrs | warnings |\n|---|---|---|---|---|---|---|---|\n",
-		"| logs/app | 14 → 2 (-86%) | -83% | $1.00 | $0.20 | -$0.80 (-80%) | +1 -2 | :warning: cardinality: user.id |",
-		"| traces | 3 → 3 | +0% | $0.00 | $0.00 | $0 |  |  |",
-		"| logs/new (added) | 0 → 1 (new) | new | $0.00 | $0.00 | $0 |  |  |",
-		"| metrics | no fixtures |  |  |  |  |  |  |",
-		"| up | 1 → 1 | +0% | $1.00 | $2.00 | +$1.00 (+100%) |  |  |",
-		"- estimated cost: $1.00 → $0.20 a month (0.3 USD per GB, volume factor 1000)",
-		"<details><summary>logs/app</summary>",
-		"- attributes removed: `order.id` (record), `user.email` (record)",
-		"- attributes added: `team` (resource)",
-		"- :warning: `user.id` (record) distinct values 10 → 90",
-		"```diff\n- {\"a\":1}\n+ {\"a\":2}\n```",
-		"<details><summary>logs/new</summary>",
+		":chart_with_downwards_trend: **Monthly estimate down $0.30** ($2.50 → $2.20)<br>\n5 of 6 pipelines changed. Records out: 21 → 8 (-62%).",
+		"> [!WARNING]\n> **1 fail-on rule triggered**\n> - logs/app: records out fell 85.7% (more than 50%)\n",
+		"| Pipeline | Records out | Output size | Monthly cost |\n|---|--:|--:|--:|\n",
+		"| logs/app | 14 → 2 (-86%) | 3.0 kB → 500 B (-83%) | $1.00 → $0.20 (-$0.80) |",
+		"| traces | 3 | 10 B | $0.00 |",
+		"| :new: logs/new | 1 | 5 B | $0.00 |",
+		"| metrics | no fixtures |  |  |",
+		"| :wastebasket: logs/old | removed (was 2) | removed (was 2.5 MB) | -$0.50 |",
+		"- :warning: **High cardinality** in logs/app: `user.id` (record) went from 10 to 90 distinct values",
+		"<details><summary><b>logs/app</b>: 12 records dropped, 1 record changed, 2 attributes removed, 1 attribute added</summary>",
+		"- **Records out:** 14 → 2 (-86%), from 28 in",
+		"- **Monthly cost:** $1.00 → $0.20 (-80%), at $0.30 per GB and 1,000x the fixture volume",
+		"- **Attributes removed:**\n  - record: `user.email`, `order.id`\n- **Attributes added:**\n  - resource: `team`\n",
+		"**Changed records** (before, after):\n\n```diff\n- {\"a\":1}\n+ {\"a\":2}\n```",
+		"<details><summary><b>logs/new</b>: new pipeline, 1 record out</summary>\n\n- **Records out:** 1, from 1 in\n- **Output size:** 5 B\n- **Monthly cost:** $0.00,",
+		"<details><summary><b>logs/old</b>: pipeline removed, it had 2 records out</summary>",
+		"<details><summary><b>logs/same</b>: output changed</summary>",
 		"<sub>pipetest dev on Collector v0.166.0. This comment is updated on every push.</sub>",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in\n%s", want, got)
 		}
 	}
-	if strings.Contains(got, "<summary>traces") || strings.Contains(got, "<summary>metrics") {
+	if strings.Contains(got, "<summary><b>traces") || strings.Contains(got, "<summary><b>metrics") {
 		t.Error("details for unchanged or skipped pipelines")
 	}
 	plain := sampleReport()
 	plain.Cost = Cost{}
 	md := plain.Markdown()
-	if strings.Contains(md, "estimate") || strings.Contains(md, "WARNING") || !strings.Contains(md, "| metrics | no fixtures |  |  |  |\n") ||
-		!strings.Contains(md, "| pipeline | records out | bytes | attrs | warnings |") {
+	if strings.Contains(md, "estimate") || strings.Contains(md, "WARNING") || !strings.Contains(md, "| metrics | no fixtures |  |\n") ||
+		!strings.Contains(md, "**3 of 4 pipelines changed**. Records out") || strings.Contains(md, "Monthly cost") {
 		t.Errorf("markdown without cost:\n%s", md)
 	}
-	down := &Report{Title: "pipetest diff", Cost: Cost{PerGB: 1, VolumeFactor: 1}, Pipelines: []Pipeline{{Name: "a", Status: StatusChanged, Base: Side{Records: 2, Cost: 2}, Head: Side{Records: 2, Cost: 1}}}}
-	if !strings.Contains(down.Markdown(), "**1 pipeline compared, 1 changed. Records out 2 → 2. Monthly estimate decreased by $1.00 (-50%) :chart_with_downwards_trend:.**") {
-		t.Errorf("down:\n%s", down.Markdown())
+	one := &Report{Title: "pipetest diff", Cost: Cost{PerGB: 1, VolumeFactor: 1.5}, Pipelines: []Pipeline{{Name: "a", Status: StatusUnchanged, Base: Side{Records: 2, Cost: 2}, Head: Side{Records: 2, Cost: 2}}}}
+	if md := one.Markdown(); !strings.Contains(md, "**Monthly estimate unchanged** at $2.00<br>\nNo output changes in 1 pipeline. Records out: 2.") {
+		t.Errorf("flat:\n%s", md)
 	}
-	down.Pipelines[0].Head.Cost = 2
-	if !strings.Contains(down.Markdown(), "Monthly estimate unchanged at $2.00.") {
-		t.Errorf("flat:\n%s", down.Markdown())
+	one.Pipelines[0].Status = StatusChanged
+	one.Pipelines[0].Head.Cost = 3
+	if md := one.Markdown(); !strings.Contains(md, "at $1.00 per GB and 1.5x the fixture volume") || !strings.Contains(md, "Monthly estimate up $1.00") {
+		t.Errorf("up:\n%s", md)
 	}
 	if (&Report{Title: "pipetest upgrade"}).Marker() != "<!-- pipetest-upgrade -->" {
 		t.Error("marker")
 	}
 	if !strings.Contains(rep.JSON(), `"pipeline": "logs/app"`) || !strings.Contains(rep.JSON(), `"failed_rules"`) {
 		t.Error("json")
+	}
+}
+
+func TestUnits(t *testing.T) {
+	for in, want := range map[float64]string{0: "0 B", 999: "999 B", 1000: "1.0 kB", 6100: "6.1 kB", 2.5e6: "2.5 MB", 7e9: "7.0 GB", 3e12: "3.0 TB", 4e15: "4000.0 TB"} {
+		if got := size(in); got != want {
+			t.Errorf("size(%g) = %q, want %q", in, got, want)
+		}
+	}
+	for in, want := range map[int64]string{0: "0", 999: "999", 1000: "1,000", 43200: "43,200", 1234567: "1,234,567"} {
+		if got := group(in); got != want {
+			t.Errorf("group(%d) = %q, want %q", in, got, want)
+		}
+	}
+	if times(1e16) != "1e+16x" || times(2) != "2x" {
+		t.Errorf("times: %s %s", times(1e16), times(2))
 	}
 }
 

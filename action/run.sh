@@ -46,9 +46,14 @@ case $code in
     ;;
 esac
 
+heading=false
 while IFS= read -r file; do
   file="${file#"${file%%[![:space:]]*}"}"
   [[ -z "$file" ]] && continue
+  if [[ $heading == false ]]; then
+    printf '\n#### Tests\n' >>"$report"
+    heading=true
+  fi
   out=$("$PIPETEST" run "$file" 2>&1)
   rc=$?
   summary=$(tail -n 1 <<<"$out")
@@ -59,7 +64,7 @@ while IFS= read -r file; do
   fi
   {
     echo
-    echo "<details><summary>${icon} pipetest run <code>${file}</code>: ${summary}</summary>"
+    echo "<details><summary>${icon} <b>${file}</b>: ${summary}</summary>"
     echo
     echo '```text'
     echo "$out"

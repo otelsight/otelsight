@@ -231,7 +231,7 @@ func TestDiffExample(t *testing.T) {
 func TestDiffPipelineMissingInBase(t *testing.T) {
 	dir := filepath.Join(root, "examples", "basic")
 	r := pipetest(t, dir, "diff", "--base-config", "../../test/e2e/testdata/negative/base-no-traces.yaml", "--config", "collector.yaml", "--fixtures", "fixtures/*.otlp.json", "--format", "markdown")
-	r.want(t, 0, "| traces (added) | 0 → 11 (new) | new |")
+	r.want(t, 0, "| :new: traces | 11 | 2.3 kB |", "<summary><b>traces</b>: new pipeline, 11 records out</summary>")
 }
 
 func TestCapture(t *testing.T) {

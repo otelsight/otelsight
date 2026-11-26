@@ -1,0 +1,237 @@
+package diff
+
+import (
+	"fmt"
+	"math"
+	"strings"
+
+	"github.com/paulojmdias/pipetest/internal/version"
+)
+
+// Markdown renders the report for a PR comment, readable on a phone and
+// laid out like Infracost comments: the marker, a plain verdict, the
+// triggered rules, a narrow table, warnings, one collapsed block per
+// changed pipeline, and a footer.
+func (r *Report) Markdown() string {
+	var sb strings.Builder
+	sb.WriteString(r.Marker() + "\n")
+	sb.WriteString("### " + r.Title + "\n\n")
+	sb.WriteString(r.verdict() + "\n\n")
+	if len(r.Failed) > 0 {
+		fmt.Fprintf(&sb, "> [!WARNING]\n> **%s triggered**\n", plural(len(r.Failed), "fail-on rule", "fail-on rules"))
+		for _, v := range r.Failed {
+			sb.WriteString("> - " + v + "\n")
+		}
+		sb.WriteString("\n")
+	}
+	r.table(&sb)
+	var warns []string
+	for _, p := range r.Pipelines {
+		for _, k := range p.Cardinality {
+			if k.Warn {
+				warns = append(warns, fmt.Sprintf("- :warning: **High cardinality** in %s: `%s` (%s) went from %d to %d distinct values", p.Name, k.Key, k.Level, k.Base, k.Head))
+			}
+		}
+	}
+	if len(warns) > 0 {
+		sb.WriteString("\n" + strings.Join(warns, "\n") + "\n")
+	}
+	for _, p := range r.Pipelines {
+		if p.Status != StatusSkipped && p.Status != StatusUnchanged {
+			r.details(&sb, p)
+		}
+	}
+	fmt.Fprintf(&sb, "\n<sub>pipetest %s on Collector %s. This comment is updated on every push.</sub>\n", version.Version, version.Collector)
+	return sb.String()
+}
+
+// verdict is the first thing a reader sees: the cost change when the cost
+// model is on, then how many pipelines changed and the records out.
+func (r *Report) verdict() string {
+	var base, head Side
+	compared, changed := 0, 0
+	for _, p := range r.Pipelines {
+		if p.Status == StatusSkipped {
+			continue
+		}
+		compared++
+		if p.Status != StatusUnchanged {
+			changed++
+		}
+		base.Records += p.Base.Records
+		head.Records += p.Head.Records
+		base.Cost += p.Base.Cost
+		head.Cost += p.Head.Cost
+	}
+	var lines []string
+	if r.Cost.Enabled() {
+		d := head.Cost - base.Cost
+		switch {
+		case d > 0:
+			lines = append(lines, fmt.Sprintf(":chart_with_upwards_trend: **Monthly estimate up %s** (%s → %s)", money(d), money(base.Cost), money(head.Cost)))
+		case d < 0:
+			lines = append(lines, fmt.Sprintf(":chart_with_downwards_trend: **Monthly estimate down %s** (%s → %s)", money(-d), money(base.Cost), money(head.Cost)))
+		default:
+			lines = append(lines, fmt.Sprintf("**Monthly estimate unchanged** at %s", money(head.Cost)))
+		}
+	}
+	summary := fmt.Sprintf("%d of %s changed", changed, plural(compared, "pipeline", "pipelines"))
+	if changed == 0 {
+		summary = "No output changes in " + plural(compared, "pipeline", "pipelines")
+	}
+	if len(lines) == 0 {
+		summary = "**" + summary + "**"
+	}
+	lines = append(lines, fmt.Sprintf("%s. Records out: %s.", summary, change(float64(base.Records), float64(head.Records), num)))
+	return strings.Join(lines, "<br>\n")
+}
+
+// table is the summary: one row per pipeline, three or four columns.
+func (r *Report) table(sb *strings.Builder) {
+	cols := []string{"Pipeline", "Records out", "Output size"}
+	if r.Cost.Enabled() {
+		cols = append(cols, "Monthly cost")
+	}
+	sb.WriteString("| " + strings.Join(cols, " | ") + " |\n")
+	sb.WriteString("|---" + strings.Repeat("|--:", len(cols)-1) + "|\n")
+	for _, p := range r.Pipelines {
+		var row []string
+		switch p.Status {
+		case StatusSkipped:
+			row = append([]string{p.Name, "no fixtures"}, make([]string, len(cols)-2)...)
+		case StatusAdded:
+			row = []string{":new: " + p.Name, num(float64(p.Head.Records)), size(float64(p.Head.Bytes))}
+			if r.Cost.Enabled() {
+				row = append(row, money(p.Head.Cost))
+			}
+		case StatusRemoved:
+			row = []string{":wastebasket: " + p.Name, "removed (was " + num(float64(p.Base.Records)) + ")", "removed (was " + size(float64(p.Base.Bytes)) + ")"}
+			if r.Cost.Enabled() {
+				row = append(row, "-"+money(p.Base.Cost))
+			}
+		default:
+			row = []string{p.Name, change(float64(p.Base.Records), float64(p.Head.Records), num), change(float64(p.Base.Bytes), float64(p.Head.Bytes), size)}
+			if r.Cost.Enabled() {
+				c := money(p.Head.Cost)
+				if p.Base.Cost != p.Head.Cost {
+					c = fmt.Sprintf("%s → %s (%s%s)", money(p.Base.Cost), money(p.Head.Cost), sign(p.Head.Cost-p.Base.Cost), money(math.Abs(p.Head.Cost-p.Base.Cost)))
+				}
+				row = append(row, c)
+			}
+		}
+		sb.WriteString("| " + strings.Join(row, " | ") + " |\n")
+	}
+}
+
+// details is the collapsed block of one changed pipeline. Its summary says
+// what happened in words.
+func (r *Report) details(sb *strings.Builder, p Pipeline) {
+	var what []string
+	add := func(n int, one, many string) {
+		if n > 0 {
+			what = append(what, plural(n, one, many))
+		}
+	}
+	add(p.Dropped, "record dropped", "records dropped")
+	add(p.New, "new record", "new records")
+	add(p.Changed, "record changed", "records changed")
+	add(attrCount(p.AttrsRemoved), "attribute removed", "attributes removed")
+	add(attrCount(p.AttrsAdded), "attribute added", "attributes added")
+	switch {
+	case p.Status == StatusAdded:
+		what = []string{"new pipeline, " + plural(p.Head.Records, "record", "records") + " out"}
+	case p.Status == StatusRemoved:
+		what = []string{"pipeline removed, it had " + plural(p.Base.Records, "record", "records") + " out"}
+	case len(what) == 0:
+		what = []string{"output changed"}
+	}
+	fmt.Fprintf(sb, "\n<details><summary><b>%s</b>: %s</summary>\n\n", p.Name, strings.Join(what, ", "))
+	recs, bytes, cost := change(float64(p.Base.Records), float64(p.Head.Records), num), change(float64(p.Base.Bytes), float64(p.Head.Bytes), size), change(p.Base.Cost, p.Head.Cost, money)
+	if p.Status == StatusAdded {
+		recs, bytes, cost = num(float64(p.Head.Records)), size(float64(p.Head.Bytes)), money(p.Head.Cost)
+	}
+	fmt.Fprintf(sb, "- **Records out:** %s, from %s in\n", recs, num(float64(p.RecordsIn)))
+	fmt.Fprintf(sb, "- **Output size:** %s\n", bytes)
+	if r.Cost.Enabled() {
+		fmt.Fprintf(sb, "- **Monthly cost:** %s, at %s per GB and %s the fixture volume\n", cost, money(r.Cost.PerGB), times(r.Cost.VolumeFactor))
+	}
+	attrBlock(sb, "Attributes removed", p.AttrsRemoved)
+	attrBlock(sb, "Attributes added", p.AttrsAdded)
+	if len(p.Examples) > 0 {
+		sb.WriteString("\n**Changed records** (before, after):\n\n```diff\n")
+		for _, e := range p.Examples {
+			fmt.Fprintf(sb, "- %s\n+ %s\n", e.Base, e.Head)
+		}
+		sb.WriteString("```\n")
+	}
+	sb.WriteString("\n</details>\n")
+}
+
+func attrBlock(sb *strings.Builder, title string, m map[string][]string) {
+	if len(m) == 0 {
+		return
+	}
+	fmt.Fprintf(sb, "- **%s:**\n", title)
+	for _, l := range levels {
+		keys := m[string(l)]
+		if len(keys) == 0 {
+			continue
+		}
+		quoted := make([]string, len(keys))
+		for i, k := range keys {
+			quoted[i] = "`" + k + "`"
+		}
+		fmt.Fprintf(sb, "  - %s: %s\n", l, strings.Join(quoted, ", "))
+	}
+}
+
+// change renders "base → head (±pct)", or the value alone when equal.
+func change(base, head float64, f func(float64) string) string {
+	if base == head {
+		return f(head)
+	}
+	return fmt.Sprintf("%s → %s (%s)", f(base), f(head), pctShort(Pct(base, head)))
+}
+
+func num(v float64) string { return group(int64(v)) }
+
+// group writes an integer with thousands separators: 43200 is 43,200.
+func group(n int64) string {
+	s := fmt.Sprint(n)
+	var out []byte
+	for i := range s {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			out = append(out, ',')
+		}
+		out = append(out, s[i])
+	}
+	return string(out)
+}
+
+// size renders bytes in decimal units: 744 B, 6.1 kB, 2.3 MB.
+func size(v float64) string {
+	units := []string{"B", "kB", "MB", "GB", "TB"}
+	i := 0
+	for v >= 1000 && i < len(units)-1 {
+		v /= 1000
+		i++
+	}
+	if i == 0 {
+		return fmt.Sprintf("%.0f B", v)
+	}
+	return fmt.Sprintf("%.1f %s", v, units[i])
+}
+
+func times(f float64) string {
+	if f == math.Trunc(f) && f < 1e15 {
+		return group(int64(f)) + "x"
+	}
+	return fmt.Sprintf("%gx", f)
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
+}

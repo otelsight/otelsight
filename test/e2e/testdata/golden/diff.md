@@ -1,18 +1,19 @@
 <!-- pipetest-diff -->
 ### pipetest diff
 
-**1 pipeline compared, 1 changed. Records out 14 → 2 (-86%).**
+**1 of 1 pipeline changed**. Records out: 14 → 2 (-86%).
 
-| pipeline | records out | bytes | attrs | warnings |
-|---|---|---|---|---|
-| logs/app | 14 → 2 (-86%) | -82% | -5 |  |
-| traces | no fixtures |  |  |  |
+| Pipeline | Records out | Output size |
+|---|--:|--:|
+| logs/app | 14 → 2 (-86%) | 3.3 kB → 572 B (-82%) |
+| traces | no fixtures |  |
 
-<details><summary>logs/app</summary>
+<details><summary><b>logs/app</b>: 12 records dropped, 5 attributes removed</summary>
 
-- records in: 28; out: 14 → 2; 0 changed, 12 dropped, 0 new
-- OTLP bytes: 3252 → 572
-- attributes removed: `http.request.method` (record), `http.response.status_code` (record), `order.id` (record), `url.path` (record), `user.email` (record)
+- **Records out:** 14 → 2 (-86%), from 28 in
+- **Output size:** 3.3 kB → 572 B (-82%)
+- **Attributes removed:**
+  - record: `http.request.method`, `http.response.status_code`, `order.id`, `url.path`, `user.email`
 
 </details>
 
