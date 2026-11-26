@@ -159,8 +159,18 @@ func (r *Report) details(sb *strings.Builder, p Pipeline) {
 	}
 	fmt.Fprintf(sb, "- **Records out:** %s, from %s in\n", recs, num(float64(p.RecordsIn)))
 	fmt.Fprintf(sb, "- **Output size:** %s\n", bytes)
+	if p.Base.Series+p.Head.Series > 0 {
+		series := change(float64(p.Base.Series), float64(p.Head.Series), num)
+		if p.Status == StatusAdded {
+			series = num(float64(p.Head.Series))
+		}
+		fmt.Fprintf(sb, "- **Series out:** %s\n", series)
+	}
 	if r.Cost.Enabled() {
 		fmt.Fprintf(sb, "- **Monthly cost:** %s\n", cost)
+	}
+	if line := exportersLine(p, "`"); line != "" {
+		fmt.Fprintf(sb, "- **Exported by:** %s\n", line)
 	}
 	attrBlock(sb, "Attributes removed", p.AttrsRemoved)
 	attrBlock(sb, "Attributes added", p.AttrsAdded)
@@ -216,4 +226,31 @@ func plural(n int, one, many string) string {
 		return "1 " + one
 	}
 	return fmt.Sprintf("%d %s", n, many)
+}
+
+// exportersLine describes the exporters that ship a pipeline's output when
+// it is worth a line: more than one (each copy is priced) or a change.
+func exportersLine(p Pipeline, quote string) string {
+	list := func(names []string) string {
+		if len(names) == 0 {
+			return "none"
+		}
+		q := make([]string, len(names))
+		for i, n := range names {
+			q[i] = quote + n + quote
+		}
+		return strings.Join(q, ", ")
+	}
+	b, h := strings.Join(p.Base.Exporters, ","), strings.Join(p.Head.Exporters, ",")
+	switch {
+	case p.Status == StatusAdded && len(p.Head.Exporters) > 1:
+		return list(p.Head.Exporters) + ", each copy priced"
+	case p.Status == StatusAdded || p.Status == StatusRemoved:
+		return ""
+	case b != h:
+		return list(p.Base.Exporters) + " → " + list(p.Head.Exporters)
+	case len(p.Head.Exporters) > 1:
+		return list(p.Head.Exporters) + ", each copy priced"
+	}
+	return ""
 }

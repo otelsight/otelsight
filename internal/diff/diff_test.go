@@ -119,11 +119,11 @@ func TestCompare(t *testing.T) {
 		t.Errorf("head error: %v", err)
 	}
 	badData := fixture.Named{Name: "x", Signal: fixture.Logs, Payloads: []fixture.Payload{{Signal: fixture.Logs, JSON: []byte(`{"resourceLogs":"x"}`)}}}
-	if _, _, err := side(ctx, base, "logs", fixture.Logs, []fixture.Named{badData}, Options{Registry: engine.Default()}); !errContains(err, "fixture x") {
+	if _, _, _, err := side(ctx, base, "logs", fixture.Logs, []fixture.Named{badData}, Options{Registry: engine.Default()}); !errContains(err, "fixture x") {
 		t.Errorf("bad data: %v", err)
 	}
 	failing := load(t, "processors:\n  filter:\n    error_mode: propagate\n    logs:\n      log_record: ['ParseJSON(body)[\"a\"] == 1']\nservice:\n  pipelines:\n    logs: {processors: [filter]}\n")
-	if _, _, err := side(ctx, failing, "logs", fixture.Logs, fx, Options{Registry: engine.Default()}); !errContains(err, "pipeline logs, fixture a.json") {
+	if _, _, _, err := side(ctx, failing, "logs", fixture.Logs, fx, Options{Registry: engine.Default()}); !errContains(err, "pipeline logs, fixture a.json") {
 		t.Errorf("run error: %v", err)
 	}
 }
@@ -526,5 +526,130 @@ func TestNotes(t *testing.T) {
 	}
 	if txt := r.Text(); !strings.Contains(txt, "note: the config targets Collector v0.150.0\n") {
 		t.Errorf("text:\n%s", txt)
+	}
+}
+
+func TestExporterPricing(t *testing.T) {
+	ctx := context.Background()
+	base := load(t, `
+connectors: {forward: {}}
+exporters: {otlp_grpc: {endpoint: "x:4317"}, awss3/archive: {}}
+service:
+  pipelines:
+    logs: {exporters: [otlp_grpc]}
+    logs/fanout: {exporters: [forward]}
+    logs/after: {receivers: [forward], exporters: [otlp_grpc, awss3/archive]}
+`)
+	head := load(t, `
+exporters: {otlp_grpc: {endpoint: "x:4317"}, awss3/archive: {}}
+service:
+  pipelines:
+    logs: {exporters: [otlp_grpc, awss3/archive]}
+`)
+	fx := []fixture.Named{named(t, "a.json", logRecords(4, 4, ""))}
+	opts := Options{Registry: engine.Default(), Cost: Cost{PerGB: 1, VolumeFactor: 1e6, Exporters: map[string]float64{"awss3": 0.25}}}
+	rep, err := Compare(ctx, base, head, fx, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byName := map[string]Pipeline{}
+	for _, p := range rep.Pipelines {
+		byName[p.Name] = p
+	}
+	logs := byName["logs"]
+	if logs.Status != StatusChanged || strings.Join(logs.Head.Exporters, ",") != "awss3/archive,otlp_grpc" || math.Abs(logs.Head.Cost-1.25*logs.Base.Cost) > 1e-9 {
+		t.Errorf("logs: %+v", logs)
+	}
+	if f := byName["logs/fanout"]; f.Base.Cost != 0 || f.Base.Exporters != nil {
+		t.Errorf("a pipeline that only feeds a connector costs nothing itself: %+v", f.Base)
+	}
+	md, txt := rep.Markdown(), rep.Text()
+	if !strings.Contains(md, "- **Exported by:** `otlp_grpc` → `awss3/archive`, `otlp_grpc`\n") || !strings.Contains(txt, "  exporters      otlp_grpc -> awss3/archive, otlp_grpc\n") {
+		t.Errorf("exporters line:\n%s\n%s", md, txt)
+	}
+	// An exporter's ID wins over its type; the cost model off still names the exporters.
+	c := Cost{PerGB: 1, Exporters: map[string]float64{"awss3": 0.25, "awss3/archive": 0.5}}
+	p, _ := head.Pipeline("logs")
+	if price, names := c.pricing(head, p); price != 1.5 || len(names) != 2 {
+		t.Errorf("pricing = %v %v", price, names)
+	}
+	if price, names := (Cost{}).pricing(head, p); price != 0 || len(names) != 2 {
+		t.Errorf("cost off: %v %v", price, names)
+	}
+	none, _ := load(t, "service: {pipelines: {logs: {}}}").Pipeline("logs")
+	if price, names := c.pricing(head, none); price != 1 || names != nil {
+		t.Errorf("no exporters: %v %v", price, names)
+	}
+}
+
+func TestExportersLine(t *testing.T) {
+	one, two := []string{"a"}, []string{"a", "b"}
+	for _, tc := range []struct {
+		status   string
+		base, hd []string
+		want     string
+	}{
+		{StatusAdded, nil, two, "`a`, `b`, each copy priced"},
+		{StatusAdded, nil, one, ""},
+		{StatusRemoved, two, nil, ""},
+		{StatusChanged, one, two, "`a` → `a`, `b`"},
+		{StatusChanged, one, nil, "`a` → none"},
+		{StatusUnchanged, two, two, "`a`, `b`, each copy priced"},
+		{StatusUnchanged, one, one, ""},
+	} {
+		p := Pipeline{Status: tc.status, Base: Side{Exporters: tc.base}, Head: Side{Exporters: tc.hd}}
+		if got := exportersLine(p, "`"); got != tc.want {
+			t.Errorf("%s %v %v = %q, want %q", tc.status, tc.base, tc.hd, got, tc.want)
+		}
+	}
+}
+
+func TestSeries(t *testing.T) {
+	ctx := context.Background()
+	points := func(n int) string {
+		var dps []string
+		for i := 0; i < n; i++ {
+			dps = append(dps, fmt.Sprintf(`{"asInt":"1","timeUnixNano":"%d","attributes":[{"key":"route","value":{"stringValue":"/r%d"}}]}`, i+1, i))
+		}
+		return `{"resourceMetrics":[{"resource":{},"scopeMetrics":[{"scope":{"name":"s"},"metrics":[{"name":"requests","sum":{"aggregationTemporality":2,"isMonotonic":true,"dataPoints":[` + strings.Join(dps, ",") + `]}}]}]}]}`
+	}
+	base := load(t, `
+processors:
+  transform:
+    metric_statements:
+      - context: datapoint
+        statements: ['delete_key(attributes, "route")']
+service:
+  pipelines:
+    metrics: {processors: [transform]}
+`)
+	head := load(t, "service: {pipelines: {metrics: {}}}\n")
+	fx := []fixture.Named{named(t, "m.json", points(40))}
+	rep, err := Compare(ctx, base, head, fx, Options{Registry: engine.Default()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := rep.Pipelines[0]
+	if p.Base.Series != 1 || p.Head.Series != 40 {
+		t.Fatalf("series = %d -> %d", p.Base.Series, p.Head.Series)
+	}
+	if !strings.Contains(rep.Markdown(), "- **Series out:** 1 → 40 (+3900%)\n") || !strings.Contains(rep.Text(), "  series         1 -> 40 (+3900.0%)\n") {
+		t.Errorf("series lines:\n%s\n%s", rep.Markdown(), rep.Text())
+	}
+	rules, _ := ParseRules("series-up>100%,series-down>10%")
+	if got := rep.Violations(rules); len(got) != 1 || got[0] != "metrics: metric series out grew 3900.0% (more than 100%)" {
+		t.Errorf("violations = %v", got)
+	}
+	hd, _, _, err := side(ctx, head, "metrics", fixture.Metrics, fx, Options{Registry: engine.Default()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	added := Docs("metrics/new", 40, nil, hd, Cost{})
+	if !strings.Contains((&Report{Pipelines: []Pipeline{added}}).Markdown(), "- **Series out:** 40\n") {
+		t.Error("added pipeline series")
+	}
+	down := Pipeline{Name: "m", Status: StatusChanged, Base: Side{Series: 40}, Head: Side{Series: 1}}
+	if got := (&Report{Pipelines: []Pipeline{down}}).Violations(rules); len(got) != 1 || !strings.Contains(got[0], "metric series out fell") {
+		t.Errorf("down = %v", got)
 	}
 }

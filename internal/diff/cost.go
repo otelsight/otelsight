@@ -1,6 +1,9 @@
 package diff
 
 import (
+	"sort"
+
+	"github.com/paulojmdias/pipetest/internal/config"
 	"github.com/paulojmdias/pipetest/internal/fixture"
 	"github.com/paulojmdias/pipetest/internal/human"
 )
@@ -18,6 +21,9 @@ type Cost struct {
 	// When set (and VolumeFactor is not), the fixtures stand for that traffic:
 	// the factor is MonthlyInput over the fixtures' own input bytes.
 	MonthlyInput float64 `json:"monthly_input_bytes,omitempty"`
+	// Exporters prices some exporters differently from PerGB, by ID
+	// (`awss3/archive`) or type (`awss3`); the ID wins.
+	Exporters map[string]float64 `json:"exporter_prices,omitempty"`
 	// Basis says where the volume came from, for reports.
 	Basis string `json:"basis,omitempty"`
 }
@@ -89,4 +95,37 @@ func (c Cost) withBasis(fixtures []fixture.Named) Cost {
 		c.Basis = "the volume pipetest record measured where recorded, 1x the fixture elsewhere"
 	}
 	return c
+}
+
+// pricing is the price per GB of a pipeline's output, summed over the
+// exporters that ship it (each sends its own copy), and their names.
+// Connectors ship nothing: their output is priced in the pipelines they
+// feed. A pipeline with no exporters at all (a partial config) counts once.
+func (c Cost) pricing(cfg *config.Collector, p config.Pipeline) (float64, []string) {
+	if len(p.Exporters) == 0 {
+		return c.PerGB, nil
+	}
+	price := 0.0
+	var names []string
+	for _, id := range p.Exporters {
+		if _, ok := cfg.Connectors[id]; ok {
+			continue
+		}
+		names = append(names, id.String())
+		if !c.Enabled() {
+			continue
+		}
+		switch v, ok := c.Exporters[id.String()]; {
+		case ok:
+			price += v
+		default:
+			if v, ok := c.Exporters[id.Type().String()]; ok {
+				price += v
+			} else {
+				price += c.PerGB
+			}
+		}
+	}
+	sort.Strings(names)
+	return price, names
 }

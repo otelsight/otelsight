@@ -375,3 +375,15 @@ func TestTimeSpan(t *testing.T) {
 		t.Errorf("empty TimeSpan = %d", got)
 	}
 }
+
+func TestSeries(t *testing.T) {
+	logs, _ := NewDoc(Logs, []byte(`{"resourceLogs":[{"resource":{},"scopeLogs":[{"scope":{},"logRecords":[{"body":{"stringValue":"x"}}]}]}]}`))
+	if s := logs.Records()[0].Series(); s != "" {
+		t.Errorf("a log record has no series: %q", s)
+	}
+	m, _ := NewDoc(Metrics, []byte(`{"resourceMetrics":[{"resource":{},"scopeMetrics":[{"scope":{"name":"s"},"metrics":[{"name":"m","gauge":{"dataPoints":[{"asInt":"1","timeUnixNano":"1"},{"asInt":"2","timeUnixNano":"2"},{"asInt":"1","attributes":[{"key":"k","value":{"stringValue":"v"}}]}]}}]}]}]}`))
+	r := m.Records()
+	if r[0].Series() != r[1].Series() || r[0].Series() == r[2].Series() {
+		t.Errorf("series: %q %q %q", r[0].Series(), r[1].Series(), r[2].Series())
+	}
+}

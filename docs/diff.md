@@ -42,6 +42,27 @@ The volume factor is how many times a month of production traffic is larger than
 
 Amounts from $1,000 up are whole dollars with thousands separators. The report states the basis. Without `--cost-per-gb` the cost columns and rules are off.
 
+### Every exporter ships its own copy
+
+A pipeline's output is priced once per exporter that sends it: a vendor plus an archive is two
+copies. Give exporters their own price per GB with `--exporter-cost` (by ID or type; the ID wins;
+repeatable or comma-separated), and the rest cost `--cost-per-gb`:
+
+```sh
+pipetest diff ... --cost-per-gb 0.30 --exporter-cost awss3/archive=0.02 --exporter-cost debug=0
+```
+
+Connectors are not exporters here: what a pipeline passes to `routing`, `forward` or `count` is
+priced in the pipelines they feed, so nothing is counted twice. When a change adds or removes an
+exporter, the report names them (`Exported by: otlp_grpc → awss3/archive, otlp_grpc`).
+
+### Series out
+
+For metrics pipelines the report counts distinct series in the output: metric name and type,
+resource, scope and point attributes. That is what a Prometheus-compatible backend stores and
+bills by, and what `delta_to_cumulative`, `interval` and `spanmetrics` keep one entry each for, so
+`series-up>N%` catches a cardinality jump before it reaches the backend or the Collector's memory.
+
 ## Fail-on rules
 
 A comma-separated list. `diff` exits 1 when any rule triggers and lists each violation on stderr.
@@ -56,6 +77,8 @@ A comma-separated list. `diff` exits 1 when any rule triggers and lists each vio
 | `cost-up>$N` | monthly cost grew by more than $N |
 | `cost-down>N%` | monthly cost fell more than N% |
 | `cost-down>$N` | monthly cost fell by more than $N |
+| `series-up>N%` | metric series out grew more than N% (metrics pipelines) |
+| `series-down>N%` | metric series out fell more than N% |
 | `cardinality` | any cardinality warning |
 | `attrs-added` | an attribute key appeared |
 | `attrs-removed` | an attribute key disappeared |

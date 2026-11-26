@@ -108,3 +108,16 @@ func ValueString(v any) string {
 	}
 	return canonical(m)
 }
+
+// Series identifies a metric data point's time series: the metric name and
+// type, the resource, the scope and the point's attributes. A metrics
+// backend stores one series per key, and stateful components
+// (delta_to_cumulative, interval, spanmetrics) keep one entry per key. It is
+// empty for logs and spans.
+func (r Record) Series() string {
+	if r.Metric == nil {
+		return ""
+	}
+	typ, _ := metricData(r.Metric)
+	return canonical([]any{r.Metric["name"], typ, Attributes(r.Resource), r.Scope["name"], r.Scope["version"], Attributes(r.Item)})
+}

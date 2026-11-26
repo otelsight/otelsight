@@ -46,6 +46,12 @@ type Side struct {
 	Records int     `json:"records"`
 	Bytes   int     `json:"bytes"`
 	Cost    float64 `json:"cost_per_month,omitempty"`
+	// Series is the number of distinct metric series out (metrics only): what a
+	// metrics backend stores and stateful components hold in memory.
+	Series int `json:"series,omitempty"`
+	// Exporters are the exporters that ship the output; each copy is priced.
+	// Connectors are left out: what they pass on is priced downstream.
+	Exporters []string `json:"exporters,omitempty"`
 }
 
 // KeyCount is the distinct value count of one attribute key in base and head.
@@ -126,16 +132,20 @@ func Compare(ctx context.Context, base, head *config.Collector, fixtures []fixtu
 			rep.Pipelines = append(rep.Pipelines, Pipeline{Name: name, Status: StatusSkipped})
 			continue
 		}
-		bd, bc, err := side(ctx, base, name, sig, in, opts)
+		bd, bc, be, err := side(ctx, base, name, sig, in, opts)
 		if err != nil {
 			return nil, fmt.Errorf("base: %w", err)
 		}
-		hd, hc, err := side(ctx, head, name, sig, in, opts)
+		hd, hc, he, err := side(ctx, head, name, sig, in, opts)
 		if err != nil {
 			return nil, fmt.Errorf("head: %w", err)
 		}
 		p := Docs(name, recordsIn, bd, hd, opts.Cost)
-		p.Base.Cost, p.Head.Cost = bc, hc // per fixture, with each fixture's volume
+		p.Base.Cost, p.Head.Cost = bc, hc // per fixture, with each fixture's volume and the exporters' prices
+		p.Base.Exporters, p.Head.Exporters = be, he
+		if p.Status == StatusUnchanged && strings.Join(be, ",") != strings.Join(he, ",") {
+			p.Status = StatusChanged
+		}
 		rep.Pipelines = append(rep.Pipelines, p)
 	}
 	return rep, nil
@@ -178,32 +188,36 @@ func pipelines(base, head *config.Collector, sel []string) ([]string, error) {
 }
 
 // side runs the fixtures through one config, merges the outputs and sums
-// the monthly cost of each fixture's output at that fixture's volume. A
-// pipeline missing from the config yields nil.
-func side(ctx context.Context, c *config.Collector, name string, sig fixture.Signal, in []fixture.Named, opts Options) (*fixture.Doc, float64, error) {
-	if _, err := c.Pipeline(name); err != nil {
-		return nil, 0, nil
+// the monthly cost of each fixture's output at that fixture's volume, once
+// per exporter that ships it. A pipeline missing from the config yields nil.
+func side(ctx context.Context, c *config.Collector, name string, sig fixture.Signal, in []fixture.Named, opts Options) (*fixture.Doc, float64, []string, error) {
+	p, err := c.Pipeline(name)
+	if err != nil {
+		return nil, 0, nil, nil
 	}
+	price, exporters := opts.Cost.pricing(c, p)
+	priced := opts.Cost
+	priced.PerGB = price
 	var docs []fixture.Doc
 	cost := 0.0
 	for _, f := range in {
 		g, err := engine.Build(ctx, c, name, opts.Registry)
 		if err != nil {
-			return nil, 0, err
+			return nil, 0, nil, err
 		}
 		ds, err := fixture.DecodeAll(f.Payloads)
 		if err != nil {
-			return nil, 0, fmt.Errorf("fixture %s: %w", f.Name, err)
+			return nil, 0, nil, fmt.Errorf("fixture %s: %w", f.Name, err)
 		}
 		out, err := g.Run(ctx, ds, opts.Fixture)
 		if err != nil {
-			return nil, 0, fmt.Errorf("pipeline %s, fixture %s: %w", name, f.Name, err)
+			return nil, 0, nil, fmt.Errorf("pipeline %s, fixture %s: %w", name, f.Name, err)
 		}
 		docs = append(docs, out[name])
-		cost += opts.Cost.MonthlyFor(measure(out[name], Cost{}).Bytes, f.Volume)
+		cost += priced.MonthlyFor(measure(out[name], Cost{}).Bytes, f.Volume)
 	}
 	d := fixture.Concat(sig, docs...).Normalize(opts.Fixture)
-	return &d, cost, nil
+	return &d, cost, exporters, nil
 }
 
 // Docs compares two outputs. A nil side is a pipeline that does not exist there.
@@ -253,6 +267,13 @@ func measure(d fixture.Doc, cost Cost) Side {
 	data, _ := d.Data() // a normalized doc always converts
 	s := Side{Records: data.Count(), Bytes: data.ProtoSize()}
 	s.Cost = cost.Monthly(s.Bytes)
+	if d.Signal == fixture.Metrics {
+		series := map[string]bool{}
+		for _, r := range d.Records() {
+			series[r.Series()] = true
+		}
+		s.Series = len(series)
+	}
 	return s
 }
 

@@ -174,6 +174,12 @@ func TestDiff(t *testing.T) {
 	pipetest("diff", "--base-config", base, "--config", head, "--fixtures", fx, "--format", "json", "--cost-per-gb", "0.3", "--volume-factor", "1000", "--pipeline", "logs/app").
 		want(t, 0, `"cost_per_month"`, `"pipeline": "logs/app"`)
 	all := filepath.Join(dir, "fixtures", "*.otlp.json")
+	// Each exporter's copy is priced; otlp_grpc at $0.60 doubles the $0.30 default.
+	cheap := pipetest("diff", "--base-config", base, "--config", base, "--fixtures", all, "--format", "json", "--cost-per-gb", "0.30", "--monthly-input", "50TB")
+	dear := pipetest("diff", "--base-config", base, "--config", base, "--fixtures", all, "--format", "json", "--cost-per-gb", "0.30", "--monthly-input", "50TB", "--exporter-cost", "otlp_grpc=$0.60, debug=0")
+	if !strings.Contains(cheap.stdout, `"cost_per_month": 6462.6`) || !strings.Contains(dear.stdout, `"cost_per_month": 12925.2`) || !strings.Contains(dear.stdout, `"otlp_grpc": 0.6`) {
+		t.Errorf("exporter prices:\n%s", dear.stdout)
+	}
 	pipetest("diff", "--base-config", base, "--config", filepath.Join(dir, "collector.no-health-filter.yaml"), "--fixtures", all, "--format", "markdown",
 		"--cost-per-gb", "0.30", "--monthly-input", "50TB", "--fail-on", "cost-up>$1000").
 		want(t, 1, "**Monthly estimate up $4,813** ($8,772 → $13,585)", "monthly cost grew by $4,813 a month (more than $1,000)", "50.0 TB of OTLP input a month")
@@ -193,6 +199,10 @@ func TestDiff(t *testing.T) {
 		{[]string{"--config", head, "--fixtures", fx, "--base", "HEAD"}, "--base HEAD:"},
 		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--monthly-input", "50TB", "--volume-factor", "2"}, "not both"},
 		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--monthly-input", "lots"}, `--monthly-input: size "lots"`},
+		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--exporter-cost", "otlp_grpc"}, `--exporter-cost "otlp_grpc": want <exporter>=<price per GB>`},
+		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--exporter-cost", "a=cheap"}, `--exporter-cost "a=cheap"`},
+		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--exporter-cost", "=1"}, `--exporter-cost "=1"`},
+		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--exporter-cost", "a=-1"}, `--exporter-cost "a=-1"`},
 	} {
 		pipetest(append([]string{"diff"}, tc.args...)...).want(t, 2, tc.err)
 	}

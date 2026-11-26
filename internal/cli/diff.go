@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -15,7 +16,7 @@ import (
 
 type diffFlags struct {
 	config, base, baseConfig, fixtures, format, failOn string
-	pipelines, sets                                    []string
+	pipelines, sets, exporterCosts                     []string
 	costPerGB, volumeFactor                            float64
 	monthlyInput                                       string
 	ignoreObservedTime                                 bool
@@ -44,6 +45,7 @@ func newDiff() *cobra.Command {
 	fl.StringArrayVar(&f.sets, "set", nil, "override a config value in both configs, like otelcol --set, repeatable")
 	fl.Float64Var(&f.costPerGB, "cost-per-gb", 0, "price of one GB of OTLP output, enables the cost model")
 	fl.Float64Var(&f.volumeFactor, "volume-factor", 0, "how many times a month of production traffic is larger than the fixtures (0: the volume pipetest record measured for each fixture, else 1)")
+	fl.StringArrayVar(&f.exporterCosts, "exporter-cost", nil, "price per GB for one exporter, by ID or type, like awss3/archive=0.02 (repeatable; others cost --cost-per-gb)")
 	fl.StringVar(&f.monthlyInput, "monthly-input", "", "OTLP the pipelines receive a month, like 50TB: the fixtures stand for that traffic (instead of --volume-factor)")
 	fl.BoolVar(&f.ignoreObservedTime, "ignore-observed-time", true, "drop log records' observed timestamps before comparing")
 	fl.StringVar(&f.collectorVersion, "collector-version", "", "the Collector release the config runs on, or its builder manifest: a note when pipetest's differs")
@@ -65,6 +67,10 @@ func doDiff(cmd *cobra.Command, f diffFlags) error {
 		return usage(err)
 	}
 	note, err := driftNote(cmd, f.collectorVersion, ".")
+	if err != nil {
+		return usage(err)
+	}
+	exporters, err := exporterPrices(f.exporterCosts)
 	if err != nil {
 		return usage(err)
 	}
@@ -115,7 +121,7 @@ func doDiff(cmd *cobra.Command, f diffFlags) error {
 		Pipelines: f.pipelines,
 		Fixture:   fixture.Options{IgnoreObservedTime: f.ignoreObservedTime},
 		Registry:  registry(),
-		Cost:      diff.Cost{PerGB: f.costPerGB, VolumeFactor: f.volumeFactor, MonthlyInput: monthly},
+		Cost:      diff.Cost{PerGB: f.costPerGB, VolumeFactor: f.volumeFactor, MonthlyInput: monthly, Exporters: exporters},
 	})
 	if err != nil {
 		return usage(err)
@@ -143,4 +149,23 @@ func report(cmd *cobra.Command, rep *diff.Report, format string, rules []diff.Ru
 		return failed()
 	}
 	return nil
+}
+
+// exporterPrices parses --exporter-cost values: <exporter id or type>=<price per GB>.
+func exporterPrices(vals []string) (map[string]float64, error) {
+	if len(vals) == 0 {
+		return nil, nil
+	}
+	out := map[string]float64{}
+	for _, v := range vals {
+		for _, item := range strings.Split(v, ",") {
+			name, price, ok := strings.Cut(strings.TrimSpace(item), "=")
+			p, err := strconv.ParseFloat(strings.TrimPrefix(strings.TrimSpace(price), "$"), 64)
+			if !ok || strings.TrimSpace(name) == "" || err != nil || p < 0 {
+				return nil, fmt.Errorf("--exporter-cost %q: want <exporter>=<price per GB>, like awss3/archive=0.02", item)
+			}
+			out[strings.TrimSpace(name)] = p
+		}
+	}
+	return out, nil
 }

@@ -75,3 +75,10 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
     `--monthly-input 50TB` (and the Action's `monthly-input`) scales the fixtures to the traffic a
     Collector receives; amounts from $1,000 are whole dollars with separators. The demo is now a
     removed health check filter: +$4,813 a month, blocked by `cost-up>$1000`.
+  - **Exporters and series** (owner: "does it count memory, or duplicated data?"): pipetest does
+    not measure Collector memory (a synthetic run in memory says nothing about it). Two stable
+    measures instead: every exporter of a pipeline is priced (`--exporter-cost`, the Action's
+    `exporter-costs`; connectors are priced downstream), and metrics pipelines report series out
+    with `series-up` / `series-down` rules.
+  - **Messaging** (owner): pipetest's copy describes its own results; it compares itself with no
+    tool and never presents a gap as a fault of the OpenTelemetry Collector (CLAUDE.md rule 14).

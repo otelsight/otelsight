@@ -50,8 +50,9 @@ steps:
 | `fixtures` | required | glob of fixture files |
 | `pipeline` | every logs, traces and metrics pipeline | comma-separated pipelines to compare |
 | `base` | the PR base SHA | git ref of the base config |
-| `fail-on` | none | [diff rules](diff.md#fail-on-rules), both directions: `drop`, `grow`, `bytes-up`, `bytes-down`, `cost-up`, `cost-down`, `cardinality`, `attrs-added`, `attrs-removed`, `changed`, `added`, `removed` |
+| `fail-on` | none | [diff rules](diff.md#fail-on-rules), both directions: `drop`, `grow`, `bytes-up`, `bytes-down`, `cost-up`, `cost-down`, `series-up`, `series-down`, `cardinality`, `attrs-added`, `attrs-removed`, `changed`, `added`, `removed` |
 | `cost-per-gb` | off | price per GB of output; turns on the cost columns and rules |
+| `exporter-costs` | none | prices per GB for some exporters, by ID or type, comma-separated (`awss3/archive=0.02,debug=0`); each exporter of a pipeline ships and is priced, the rest at `cost-per-gb` |
 | `monthly-input` | none | OTLP the pipelines receive a month, like `50TB` or `800GiB`: the fixtures stand for that traffic, so costs come out at production scale |
 | `volume-factor` | measured | how many times a month of traffic is larger than the fixtures; empty uses the volume [`pipetest record`](record.md) measured for each fixture, else 1 |
 | `test-files` | none | test files to run, one per line |

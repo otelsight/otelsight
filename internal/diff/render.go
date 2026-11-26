@@ -93,6 +93,12 @@ func (r *Report) Text() string {
 		}
 		fmt.Fprintf(&sb, "  records out    %d -> %d%s\n", p.Base.Records, p.Head.Records, delta(p.Base.Records, p.Head.Records))
 		fmt.Fprintf(&sb, "  bytes          %d -> %d%s\n", p.Base.Bytes, p.Head.Bytes, delta(p.Base.Bytes, p.Head.Bytes))
+		if p.Base.Series+p.Head.Series > 0 {
+			fmt.Fprintf(&sb, "  series         %d -> %d%s\n", p.Base.Series, p.Head.Series, delta(p.Base.Series, p.Head.Series))
+		}
+		if line := exportersLine(p, ""); line != "" {
+			fmt.Fprintf(&sb, "  exporters      %s\n", strings.ReplaceAll(line, "→", "->"))
+		}
 		if r.Cost.Enabled() {
 			fmt.Fprintf(&sb, "  cost/month     %s -> %s%s\n", money(p.Base.Cost), money(p.Head.Cost), deltaF(p.Base.Cost, p.Head.Cost))
 		}

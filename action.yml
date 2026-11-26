@@ -37,6 +37,13 @@ inputs:
       `pipetest record` measured for each fixture (its .volume.json file), else 1.
     required: false
     default: ""
+  exporter-costs:
+    description: >-
+      Prices per GB for some exporters, by ID or type, comma-separated, like
+      awss3/archive=0.02,loki=0.50. Every exporter of a pipeline ships its own copy and is priced;
+      the others cost cost-per-gb.
+    required: false
+    default: ""
   monthly-input:
     description: >-
       OTLP the pipelines receive a month, like 50TB: the fixtures stand for that traffic, so costs
@@ -121,6 +128,7 @@ runs:
         INPUT_COST_PER_GB: ${{ inputs.cost-per-gb }}
         INPUT_VOLUME_FACTOR: ${{ inputs.volume-factor }}
         INPUT_MONTHLY_INPUT: ${{ inputs.monthly-input }}
+        INPUT_EXPORTER_COSTS: ${{ inputs.exporter-costs }}
         INPUT_TEST_FILES: ${{ inputs.test-files }}
         INPUT_PII_CHECK: ${{ inputs.pii-check }}
         INPUT_REDACT_CONFIG: ${{ inputs.redact-config }}

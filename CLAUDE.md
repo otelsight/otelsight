@@ -35,7 +35,7 @@ choices in [`docs/decisions.md`](docs/decisions.md), the log in [`docs/history.m
     (verdict, rule callout, table, details, footer). Changing the Markdown means updating
     `test/e2e/testdata/golden` (`go test ./test/e2e -update`) and the README demo.
 11. **`--fail-on` rules are two-sided** (`drop`/`grow`, `bytes-up`/`bytes-down`,
-    `cost-up`/`cost-down`); a new measure gets both and a row in `docs/diff.md`.
+    `cost-up`/`cost-down`, `series-up`/`series-down`); a new measure gets both and a row in `docs/diff.md`.
 12. **Fixtures hold no real personal data.** Redaction runs before anything is written; the PII
     scan (`lint`, the Action) is on by default. Test data uses documentation values
     (`example.com`, `192.0.2.0/24`), which the scan accepts.
