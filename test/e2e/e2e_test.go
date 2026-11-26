@@ -151,11 +151,11 @@ func TestVersion(t *testing.T) {
 func TestRunExample(t *testing.T) {
 	dir := copyDir(t, "examples/basic")
 	r := pipetest(t, dir, "run")
-	r.want(t, 0, "7 passed, 0 failed, 0 errors")
+	r.want(t, 0, "9 passed, 0 failed, 0 errors")
 	golden(t, "run.txt", mask(r.stdout, dir))
 	golden(t, "run.stderr.txt", r.stderr)
 	r = pipetest(t, dir, "run", "--format", "junit")
-	r.want(t, 0, `<testsuites name="pipetest" tests="7" failures="0" errors="0"`)
+	r.want(t, 0, `<testsuites name="pipetest" tests="9" failures="0" errors="0"`)
 	pipetest(t, filepath.Join(root, "examples", "connectors"), "run").want(t, 0, "5 passed, 0 failed, 0 errors")
 }
 
@@ -165,7 +165,7 @@ func TestRunFilterChangeFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := pipetest(t, dir, "run")
-	r.want(t, 1, "FAIL  keeps application logs", "got 2 records, want at least 10", "5 passed, 2 failed, 0 errors")
+	r.want(t, 1, "FAIL  keeps application logs", "got 2 records, want at least 10", "7 passed, 2 failed, 0 errors")
 	golden(t, "run-filter-broad.txt", mask(r.stdout, dir))
 }
 
@@ -188,7 +188,7 @@ func TestRunUpdate(t *testing.T) {
 		}
 	}
 	r := pipetest(t, dir, "run")
-	r.want(t, 0, "7 passed")
+	r.want(t, 0, "9 passed")
 	if strings.Contains(r.stdout, "wrote") {
 		t.Error("a plain run wrote files")
 	}
@@ -277,7 +277,7 @@ func TestNegative(t *testing.T) {
 		{"ottl-parse-error.yaml", 2, []string{`test "ottl-parse-error": condition "attributes[\"url.path\"] ==":`}},
 		{"signal-mismatch.yaml", 2, []string{"fixture fixtures/logs.otlp.json is logs but pipeline traces takes traces"}},
 		{"missing-golden.yaml", 1, []string{"snapshot golden/missing.json is missing"}},
-		{"bad-keys.yaml", 2, []string{`line 6: unknown key "expcet" in test (allowed: name, pipeline, input, output, expect, snapshot)`}},
+		{"bad-keys.yaml", 2, []string{`line 6: unknown key "expcet" in test (allowed: name, pipeline, input, data, output, expect, snapshot)`}},
 	} {
 		t.Run(tc.file, func(t *testing.T) {
 			r := pipetest(t, dir, "run", tc.file)

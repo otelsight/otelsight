@@ -1,0 +1,97 @@
+// Package scaffold writes a starter test file for a Collector config: one
+// snapshot test per entry pipeline, fed by a small compact fixture.
+package scaffold
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+
+	"go.opentelemetry.io/collector/pipeline"
+
+	"github.com/paulojmdias/pipetest/internal/config"
+	"github.com/paulojmdias/pipetest/internal/engine"
+)
+
+// Skipped is a pipeline init wrote no test for, and why.
+type Skipped struct {
+	Pipeline string
+	Reason   string
+}
+
+// Result is a generated test file.
+type Result struct {
+	YAML    []byte
+	Tests   int
+	Skipped []Skipped
+}
+
+// samples are the inline fixtures, per signal: a few typical records to
+// replace with your own. They use documentation values only.
+var samples = map[pipeline.Signal]string{
+	pipeline.SignalLogs: `      resource: { service.name: checkout, k8s.namespace.name: shop }
+      logs:
+        - { body: GET /api/orders 200, severity: INFO, attributes: { url.path: /api/orders, http.response.status_code: 200 } }
+        - { body: payment failed, severity: ERROR, attributes: { error.type: timeout } }
+        - { body: GET /healthz, severity: DEBUG, attributes: { url.path: /healthz } }
+`,
+	pipeline.SignalTraces: `      resource: { service.name: checkout, k8s.namespace.name: shop }
+      spans:
+        - { name: GET /api/orders, kind: server, duration: 12ms, attributes: { http.route: /api/orders, http.response.status_code: 200 } }
+        - { name: POST /api/pay, kind: server, status: error, duration: 950ms, attributes: { http.route: /api/pay, http.response.status_code: 503 } }
+        - { name: SELECT orders, kind: client, duration: 3ms, attributes: { db.system.name: postgresql } }
+`,
+	pipeline.SignalMetrics: `      resource: { service.name: checkout, k8s.namespace.name: shop }
+      metrics:
+        - { name: http.server.active_requests, type: sum, monotonic: false, value: 4 }
+        - { name: http.server.request.duration, type: histogram, unit: s, points: [ { count: 3, sum: 0.6, bounds: [0.1, 0.5], buckets: [1, 1, 1], attributes: { http.route: /api/orders } } ] }
+        - { name: process.cpu.utilization, value: 0.42 }
+`,
+}
+
+// Generate builds the test file for cfg, whose path relative to the test
+// file is configPath. Entry pipelines (with a receiver that is not a
+// connector) get a test; one pipetest cannot build is skipped with its error.
+func Generate(ctx context.Context, cfg *config.Collector, configPath string, reg engine.Registry) Result {
+	var b strings.Builder
+	fmt.Fprintf(&b, "# yaml-language-server: $schema=https://raw.githubusercontent.com/paulojmdias/pipetest/main/schema/pipetest.schema.json\n")
+	fmt.Fprintf(&b, "# Written by pipetest init. Replace each data: with records like your services send\n")
+	fmt.Fprintf(&b, "# (or capture real ones: pipetest capture / record), add expect: checks, then\n")
+	fmt.Fprintf(&b, "# pipetest run --update and review the golden files.\n")
+	fmt.Fprintf(&b, "config: %s\ntests:\n", strconv.Quote(configPath))
+	var r Result
+	names := cfg.PipelineNames()
+	sort.Strings(names)
+	for _, name := range names {
+		p, _ := cfg.Pipeline(name) // names come from the config
+		if !entry(cfg, p) {
+			continue
+		}
+		if _, err := engine.Build(ctx, cfg, name, reg); err != nil {
+			r.Skipped = append(r.Skipped, Skipped{Pipeline: name, Reason: err.Error()})
+			continue
+		}
+		golden := "golden/" + strings.ReplaceAll(name, "/", "-") + ".json"
+		fmt.Fprintf(&b, "  - name: %s\n    pipeline: %s\n    data:\n%s    snapshot: %s\n",
+			strconv.Quote(name+" output is stable"), strconv.Quote(name), samples[p.ID.Signal()], strconv.Quote(golden))
+		r.Tests++
+	}
+	r.YAML = []byte(b.String())
+	return r
+}
+
+// entry reports whether a pipeline takes data from outside: a pipeline fed
+// only by connectors is tested through the pipeline upstream of it.
+func entry(cfg *config.Collector, p config.Pipeline) bool {
+	if len(p.Receivers) == 0 {
+		return true
+	}
+	for _, id := range p.Receivers {
+		if _, ok := cfg.Connectors[id]; !ok {
+			return true
+		}
+	}
+	return false
+}

@@ -71,7 +71,7 @@ func TestRoot(t *testing.T) {
 func TestRun(t *testing.T) {
 	dir := example(t)
 	pf := filepath.Join(dir, "pipetest.yaml")
-	pipetest("run", pf).want(t, 0, "PASS  drops k8s health checks", "7 passed, 0 failed, 0 errors", "info: processor memory_limiter replaced by a passthrough")
+	pipetest("run", pf).want(t, 0, "PASS  drops k8s health checks", "9 passed, 0 failed, 0 errors", "info: processor memory_limiter replaced by a passthrough")
 
 	wd, _ := os.Getwd()
 	defer func() { _ = os.Chdir(wd) }()
@@ -89,12 +89,12 @@ func TestRun(t *testing.T) {
 		Tests   []map[string]any
 		Summary map[string]int
 	}
-	if err := json.Unmarshal([]byte(r.stdout), &js); err != nil || js.Summary["pass"] != 7 {
+	if err := json.Unmarshal([]byte(r.stdout), &js); err != nil || js.Summary["pass"] != 9 {
 		t.Errorf("json: %v %s", err, r.stdout)
 	}
 	r = pipetest("run", "--format", "junit")
 	var ju junitSuites
-	if err := xml.Unmarshal([]byte(r.stdout), &ju); err != nil || ju.Tests != 7 || ju.Failures != 0 {
+	if err := xml.Unmarshal([]byte(r.stdout), &ju); err != nil || ju.Tests != 9 || ju.Failures != 0 {
 		t.Errorf("junit: %v %s", err, r.stdout)
 	}
 }

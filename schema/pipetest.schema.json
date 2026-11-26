@@ -5,7 +5,10 @@
   "description": "Tests that replay OTLP JSON fixtures through OpenTelemetry Collector pipelines.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["config", "tests"],
+  "required": [
+    "config",
+    "tests"
+  ],
   "properties": {
     "config": {
       "type": "string",
@@ -14,28 +17,85 @@
     "set": {
       "type": "array",
       "description": "Config overrides, like otelcol --set: key.path=value or key::path=value.",
-      "items": { "type": "string", "pattern": "=" }
+      "items": {
+        "type": "string",
+        "pattern": "="
+      }
+    },
+    "collector_version": {
+      "type": "string",
+      "description": "The Collector release the config runs on (v0.166.0), or the path of its builder manifest. pipetest warns when its own release differs."
     },
     "tests": {
       "type": "array",
       "minItems": 1,
-      "items": { "$ref": "#/$defs/test" }
+      "items": {
+        "$ref": "#/$defs/test"
+      }
     }
   },
   "$defs": {
     "test": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "pipeline", "input"],
-      "anyOf": [{ "required": ["expect"] }, { "required": ["snapshot"] }],
+      "required": [
+        "name",
+        "pipeline"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "expect"
+          ]
+        },
+        {
+          "required": [
+            "snapshot"
+          ]
+        }
+      ],
       "properties": {
-        "name": { "type": "string", "minLength": 1, "description": "Unique test name." },
-        "pipeline": { "type": "string", "description": "Pipeline the fixture enters, for example logs/app." },
-        "input": { "type": "string", "description": "Fixture file (OTLP JSON lines or one OTLP JSON object), relative to this file." },
-        "output": { "type": "string", "description": "Pipeline whose output is checked, when connectors lead elsewhere. Default: pipeline." },
-        "expect": { "$ref": "#/$defs/expect" },
-        "snapshot": { "type": "string", "description": "Golden file with the normalized output, relative to this file." }
-      }
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique test name."
+        },
+        "pipeline": {
+          "type": "string",
+          "description": "Pipeline the fixture enters, for example logs/app."
+        },
+        "input": {
+          "type": "string",
+          "description": "Fixture file, relative to this file: OTLP JSON (lines or objects, optionally .gz or .zst) or compact YAML (.yaml, .yml)."
+        },
+        "data": {
+          "$ref": "#/$defs/data",
+          "description": "An inline compact fixture, instead of input."
+        },
+        "output": {
+          "type": "string",
+          "description": "Pipeline whose output is checked, when connectors lead elsewhere. Default: pipeline."
+        },
+        "expect": {
+          "$ref": "#/$defs/expect"
+        },
+        "snapshot": {
+          "type": "string",
+          "description": "Golden file with the normalized output, relative to this file."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "input"
+          ]
+        },
+        {
+          "required": [
+            "data"
+          ]
+        }
+      ]
     },
     "expect": {
       "type": "object",
@@ -44,29 +104,344 @@
         "count": {
           "description": "Number of output records: an exact int or {min, max}.",
           "oneOf": [
-            { "type": "integer", "minimum": 0 },
+            {
+              "type": "integer",
+              "minimum": 0
+            },
             {
               "type": "object",
               "additionalProperties": false,
               "minProperties": 1,
               "properties": {
-                "min": { "type": "integer", "minimum": 0 },
-                "max": { "type": "integer", "minimum": 0 }
+                "min": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "max": {
+                  "type": "integer",
+                  "minimum": 0
+                }
               }
             }
           ]
         },
-        "all": { "$ref": "#/$defs/conditions", "description": "Every record matches every condition." },
-        "any": { "$ref": "#/$defs/conditions", "description": "At least one record matches each condition." },
-        "none": { "$ref": "#/$defs/conditions", "description": "No record matches any condition." }
+        "all": {
+          "$ref": "#/$defs/conditions",
+          "description": "Every record matches every condition."
+        },
+        "any": {
+          "$ref": "#/$defs/conditions",
+          "description": "At least one record matches each condition."
+        },
+        "none": {
+          "$ref": "#/$defs/conditions",
+          "description": "No record matches any condition."
+        }
       }
     },
     "conditions": {
       "description": "OTTL boolean conditions, evaluated per log record, span or data point.",
       "oneOf": [
-        { "type": "string" },
-        { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+        {
+          "type": "string"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        }
       ]
+    },
+    "attributes": {
+      "type": "object",
+      "description": "Attributes: strings, numbers, booleans, lists and maps."
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A compact fixture: one signal; left out IDs and times are derived, so the output is stable.",
+      "oneOf": [
+        {
+          "required": [
+            "logs"
+          ]
+        },
+        {
+          "required": [
+            "spans"
+          ]
+        },
+        {
+          "required": [
+            "metrics"
+          ]
+        }
+      ],
+      "properties": {
+        "resource": {
+          "$ref": "#/$defs/attributes",
+          "description": "Resource attributes of every record."
+        },
+        "scope": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            },
+            "attributes": {
+              "$ref": "#/$defs/attributes"
+            }
+          }
+        },
+        "logs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/log"
+          }
+        },
+        "spans": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/span"
+          }
+        },
+        "metrics": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/metric"
+          }
+        }
+      }
+    },
+    "log": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "description": "A string, number, boolean, list or map."
+        },
+        "severity": {
+          "enum": [
+            "TRACE",
+            "DEBUG",
+            "INFO",
+            "WARN",
+            "ERROR",
+            "FATAL",
+            "trace",
+            "debug",
+            "info",
+            "warn",
+            "error",
+            "fatal"
+          ]
+        },
+        "severity_number": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 24
+        },
+        "severity_text": {
+          "type": "string"
+        },
+        "attributes": {
+          "$ref": "#/$defs/attributes"
+        },
+        "time": {
+          "type": "string",
+          "description": "RFC 3339 time. Default: 2025-01-01T00:00:00Z plus the record's index in seconds."
+        },
+        "trace_id": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{32}$"
+        },
+        "span_id": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{16}$"
+        },
+        "resource": {
+          "$ref": "#/$defs/attributes",
+          "description": "Merged over the default resource."
+        }
+      }
+    },
+    "span": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "server",
+            "client",
+            "internal",
+            "producer",
+            "consumer"
+          ]
+        },
+        "status": {
+          "enum": [
+            "unset",
+            "ok",
+            "error"
+          ]
+        },
+        "status_message": {
+          "type": "string"
+        },
+        "start": {
+          "type": "string",
+          "description": "RFC 3339 time. Default: 2025-01-01T00:00:00Z plus the record's index in seconds."
+        },
+        "duration": {
+          "type": "string",
+          "description": "A Go duration, like 35ms. Default: 1ms."
+        },
+        "attributes": {
+          "$ref": "#/$defs/attributes"
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/event"
+          }
+        },
+        "trace_id": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{32}$"
+        },
+        "span_id": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{16}$"
+        },
+        "parent_span_id": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{16}$"
+        },
+        "resource": {
+          "$ref": "#/$defs/attributes",
+          "description": "Merged over the default resource."
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "attributes": {
+          "$ref": "#/$defs/attributes"
+        }
+      }
+    },
+    "metric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "gauge",
+            "sum",
+            "histogram"
+          ],
+          "description": "Default: gauge."
+        },
+        "unit": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "temporality": {
+          "enum": [
+            "cumulative",
+            "delta"
+          ],
+          "description": "Sum and histogram. Default: cumulative."
+        },
+        "monotonic": {
+          "type": "boolean",
+          "description": "Sum only. Default: true."
+        },
+        "value": {
+          "type": "number",
+          "description": "Shorthand for one point."
+        },
+        "attributes": {
+          "$ref": "#/$defs/attributes",
+          "description": "Of the value point."
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/point"
+          }
+        },
+        "resource": {
+          "$ref": "#/$defs/attributes",
+          "description": "Merged over the default resource."
+        }
+      }
+    },
+    "point": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "type": "number"
+        },
+        "attributes": {
+          "$ref": "#/$defs/attributes"
+        },
+        "time": {
+          "type": "string",
+          "description": "RFC 3339 time. Default: 2025-01-01T00:00:00Z plus the record's index in seconds."
+        },
+        "start": {
+          "type": "string",
+          "description": "RFC 3339. Default: 2025-01-01T00:00:00Z."
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Histogram."
+        },
+        "sum": {
+          "type": "number"
+        },
+        "bounds": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "buckets": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
     }
   }
 }

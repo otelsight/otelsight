@@ -104,7 +104,11 @@ func ReadFile(path string) ([]Payload, error) {
 	if err != nil {
 		return nil, fmt.Errorf("fixture: %w", err)
 	}
-	p, err := Parse(b)
+	parse := Parse
+	if IsCompact(path) {
+		parse = parseCompactPayloads
+	}
+	p, err := parse(b)
 	if err != nil {
 		return nil, fmt.Errorf("fixture %s: %w", path, err)
 	}

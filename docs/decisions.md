@@ -98,4 +98,26 @@ Choices made where the spec left room, simplest option first.
     `kubectl cp`, a Service, and a fan-out on one Collector replica. Validated with a real Collector
     and telemetrygen in Docker; kind could not start pods in the build sandbox (nested runc on
     cgroup v1), so the manifests are checked with kubeconform `-strict`.
-
+28. **Releases are verifiable end to end.** release-please cuts versions from conventional commits;
+    goreleaser builds, adds SBOMs, signs `checksums.txt` and the image with cosign (keyless, the
+    workflow identity), and the workflow attests build provenance. The Action's installer checks the
+    SHA-256 and `gh attestation verify` before running a binary. Actions are pinned by SHA.
+29. **Compact YAML fixtures** for hand written cases: one signal, a default resource, only the
+    fields that matter. Left out times and IDs are derived from the record's position (times from
+    2025-01-01, IDs from a hash), so a file always gives the same data; strict keys, like test files.
+    Captured fixtures stay OTLP JSON: it is what Collectors emit and what `capture` writes.
+30. **`init` writes snapshots, not guesses.** One snapshot test per entry pipeline with a sample
+    inline fixture, run once with `--update`: it pins today's behavior so the next change shows as
+    a diff. Expectations need intent, so the user adds them. Pipelines it cannot build are named.
+31. **Collector version drift is a warning.** `collector_version` (a release or a builder manifest)
+    makes `run` warn and `diff` add a note when its minor version differs from pipetest's: results
+    may differ, but the tests still say something. Patch releases do not warn.
+32. **`k8s_attributes` is a passthrough without a factory.** Without a cluster it can only pass data
+    through, and its module would link client-go into the binary. The fixture carries the `k8s.*`
+    attributes it would add, as a real capture after the processor does. `tail_sampling` and
+    `interval` need no fake clock: they decide or flush on shutdown, which runs after the fixture.
+33. **`build` generates one registration file** (`internal/engine/zz_manifest.go`) in a copy of the
+    source, like `ocb` generates its `components.go`, and reuses `upgrade`'s rebuild. Collector
+    modules go to the manifest's release; other modules stay at their manifest versions.
+34. **Collector bumps are PRs, not pushes.** The weekly workflow attaches `pipetest upgrade` reports
+    of the examples so upstream behavior changes are read before merging.

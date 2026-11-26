@@ -1,5 +1,9 @@
 # pipetest
 
+[![CI](https://github.com/paulojmdias/pipetest/actions/workflows/ci.yml/badge.svg)](https://github.com/paulojmdias/pipetest/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/paulojmdias/pipetest/badge)](https://scorecard.dev/viewer/?uri=github.com/paulojmdias/pipetest)
+[![Docs](https://img.shields.io/badge/docs-paulojmdias.github.io%2Fpipetest-blue)](https://paulojmdias.github.io/pipetest/)
+
 Unit tests for OpenTelemetry Collector pipeline configs.
 
 `otelcol validate` checks structure. It never runs data through a pipeline, so a `where` clause
@@ -21,8 +25,10 @@ PASS  maps severity text (3ms)
 PASS  redacts email (3ms)
 PASS  application logs are stable (3ms)
 PASS  span status mapping is stable (1ms)
+PASS  maps severity text (inline data) (2ms)
+PASS  5xx spans are errors (compact fixture) (1ms)
 
-7 passed, 0 failed, 0 errors
+9 passed, 0 failed, 0 errors
 ```
 
 Someone "simplifies" the health check filter to a regex, `IsMatch(attributes["url.path"], "^/")`,
@@ -83,20 +89,27 @@ against another release.
 
 | command | what it does | docs |
 |---|---|---|
+| `init` | a starter test file for a config: one snapshot test per pipeline, with its golden files | [init](docs/init.md) |
 | `run` | run a test file: counts, OTTL `all` / `any` / `none`, snapshots | [test file](docs/test-file.md) |
 | `diff` | base vs head output: records, bytes, cost, attributes, cardinality, `--fail-on` | [diff](docs/diff.md) |
 | `capture` | `file` exporter output to sampled, deduplicated, redacted fixtures | [capture](docs/capture.md) |
 | `record` | an OTLP receiver that saves real traffic as fixtures with its measured volume, for real cost estimates | [record](docs/record.md) |
 | `lint` | conditions that never match, unknown attributes, high cardinality | [lint](docs/lint.md) |
 | `upgrade` | the same tests against another Collector release | [upgrade](docs/upgrade.md) |
+| `build` | a pipetest binary for your distribution, from its `ocb` builder manifest | [build](docs/build.md) |
 
-Start with [getting started](docs/getting-started.md); for fixtures from real traffic, PII and
-Kubernetes, read [getting real telemetry](docs/getting-real-telemetry.md).
+Start with `pipetest init --config collector.yaml` or [getting started](docs/getting-started.md).
+Fixtures are OTLP JSON or [compact YAML](docs/test-file.md#compact-fixtures), in a file or inline;
+for fixtures from real traffic, PII and Kubernetes, read
+[getting real telemetry](docs/getting-real-telemetry.md).
 
 **Signals:** logs, traces and metrics. **Processors:** `transform`, `filter`, `attributes`,
-`resource`, `redaction`, `probabilistic_sampler`, `groupbyattrs`, `logdedup`, `cumulative_to_delta`
-(alias `cumulativetodelta`), and `memory_limiter` and the deprecated `batch` as passthroughs (so
-existing configs still load; batch in the exporter instead).
+`resource`, `redaction`, `probabilistic_sampler`, `groupbyattrs`, `logdedup`, `span`,
+`tail_sampling` (decided on shutdown, after the fixture), `metrics_transform`,
+`cumulative_to_delta`, `delta_to_cumulative`, `interval` (flushed after the fixture), with their old
+type names as aliases. Passthroughs: `memory_limiter` and the deprecated `batch` (so existing configs
+still load; batch in the exporter instead), and `k8s_attributes`, which needs the Kubernetes API (put
+the `k8s.*` attributes in the fixture).
 **Connectors:** `count`, `routing`, `forward`, `spanmetrics` (driven by a fake clock, so its
 output is stable). Receivers and exporters are replaced by fixtures and
 in-memory sinks. Need another one? See [adding a processor](docs/adding-a-processor.md).

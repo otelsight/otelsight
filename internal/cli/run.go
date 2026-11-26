@@ -15,6 +15,7 @@ import (
 	"github.com/paulojmdias/pipetest/internal/fixture"
 	"github.com/paulojmdias/pipetest/internal/runner"
 	"github.com/paulojmdias/pipetest/internal/snapshot"
+	"github.com/paulojmdias/pipetest/internal/version"
 )
 
 type runFlags struct {
@@ -67,6 +68,9 @@ func doRun(cmd *cobra.Command, path string, f runFlags) error {
 	}
 	file, err := config.ReadTestFile(path)
 	if err != nil {
+		return usage(err)
+	}
+	if _, err := driftNote(cmd, file.CollectorVersion, file.Dir); err != nil {
 		return usage(err)
 	}
 	results, err := runner.Run(cmd.Context(), file, opts)
@@ -257,4 +261,22 @@ func failureSummary(r runner.Result) string {
 		parts = append(parts, "snapshot "+s.Path+" differs or is missing")
 	}
 	return strings.Join(parts, "; ")
+}
+
+// driftNote prints a warning when target, a Collector release or a builder
+// manifest path (relative to dir), differs from the release pipetest runs,
+// and returns it (empty when there is none).
+func driftNote(cmd *cobra.Command, target, dir string) (string, error) {
+	if target == "" {
+		return "", nil
+	}
+	v, err := version.Target(target, dir)
+	if err != nil {
+		return "", err
+	}
+	note := version.Drift(v)
+	if note != "" {
+		fmt.Fprintln(cmd.ErrOrStderr(), "warning:", note)
+	}
+	return note, nil
 }

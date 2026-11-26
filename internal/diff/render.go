@@ -64,6 +64,9 @@ func (r *Report) JSON() string {
 func (r *Report) Text() string {
 	var sb strings.Builder
 	sb.WriteString(r.Title + "\n")
+	for _, n := range r.Notes {
+		sb.WriteString("note: " + n + "\n")
+	}
 	for _, p := range r.Pipelines {
 		sb.WriteString("\n")
 		switch p.Status {

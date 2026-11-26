@@ -1,7 +1,7 @@
 # Adding a processor or connector
 
 pipetest builds components from a registry compiled into the binary
-([`internal/engine/registry.go`](../internal/engine/registry.go)). A pipeline that uses a type
+([`internal/engine/registry.go`](https://github.com/paulojmdias/pipetest/blob/main/internal/engine/registry.go)). A pipeline that uses a type
 outside it fails with exit code 2:
 
 ```

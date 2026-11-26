@@ -45,3 +45,16 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
     request and the examples to the `otlp_grpc` exporter (the `otlp` alias is deprecated).
   - **Numbers.** 100% statement coverage (unit and e2e merged); the e2e suite checks the CLI golden
     outputs, 5 identical runs, and the Action scripts against a fake `gh`.
+  - **Supply chain and hygiene** (owner list, items 1 to 3 and 11): the Action verifies checksums and
+    provenance; actions pinned by SHA with Dependabot; cosign signatures, SBOMs and provenance in
+    releases; release-please, issue and PR templates, CODEOWNERS, SECURITY.md, Scorecard, a semantic
+    PR title check, a SchemaStore catalog entry (submitted upstream by hand), and an mkdocs site
+    whose links `test/repo` checks.
+  - **Compact YAML fixtures and `pipetest init`** (items 6 and 7): `data:` inline or `.yaml` fixture
+    files with derived, stable IDs and times; `init` scaffolds one snapshot test per pipeline.
+  - **Version drift, more processors, `build`, and the Collector bump** (items 5, 8, 9 and 10):
+    `collector_version` (a release or an `ocb` manifest) warns in `run` and notes in `diff` and the
+    Action; `metrics_transform`, `delta_to_cumulative`, `interval`, `span`, `tail_sampling`, and
+    `k8s_attributes` as a passthrough; `pipetest build --manifest` (validated with a real build
+    that adds `unroll`, which the stock binary rejects); a weekly workflow that bumps the
+    Collector with `scripts/bump-collector.sh` and posts `pipetest upgrade` reports in its PR.

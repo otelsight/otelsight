@@ -8,10 +8,12 @@ config: ../collector.yaml          # the Collector config, relative to this file
 set:                               # optional overrides, like otelcol --set
   - processors::filter/health::error_mode=ignore
   - processors.filter/health.error_mode=silent  # dots work too
+collector_version: v0.160.0       # optional: the release the config runs on, or a builder manifest
 tests:
   - name: unique name               # required
     pipeline: logs/app              # required: where the fixture enters
-    input: fixtures/x.otlp.json     # required: the fixture
+    input: fixtures/x.otlp.json     # the fixture: OTLP JSON or compact YAML (.yaml)
+    data: { logs: [ ... ] }         # or an inline compact fixture (input or data)
     output: metrics/counts          # optional: the pipeline whose output is checked (connectors)
     expect:                         # expect and/or snapshot
       count: 0                      # an int, or {min: 1}, {max: 10}, {min: 1, max: 10}
@@ -20,6 +22,51 @@ tests:
       none: 'condition'             # no record matches
     snapshot: golden/x.json         # normalized output compared byte for byte
 ```
+
+## Collector version
+
+pipetest runs the components of one Collector release (`pipetest version`). A config that runs on
+another one can behave differently: defaults change, processors gain options. Set
+`collector_version` to that release, or to the path of the
+[builder manifest](https://opentelemetry.io/docs/collector/custom-collector/) of your distribution
+(its `dist::otelcol_version`, else its core and contrib component versions), and `run` warns when
+the minor version differs. `diff --collector-version` and the Action's `collector-version` add the
+same note to the report. To test on that release, use [`pipetest upgrade`](upgrade.md) or
+[`pipetest build`](build.md).
+
+## Compact fixtures
+
+Real fixtures come from `capture` or `record`. For small, hand written cases OTLP JSON is noisy, so
+a test can carry `data:` inline, or `input:` can name a `.yaml` / `.yml` file in the same shape:
+
+```yaml
+data:
+  resource: { service.name: checkout }        # every record's resource
+  scope: { name: app, version: "1.2" }        # optional
+  logs:                                       # exactly one of logs, spans, metrics
+    - body: payment failed
+      severity: ERROR                         # TRACE ... FATAL; or severity_number: 17
+      attributes: { http.response.status_code: 503, user: { tier: gold } }
+    - body: GET /healthz
+      resource: { k8s.pod.name: checkout-0 }  # merged over the default resource
+```
+
+```yaml
+spans:
+  - { name: POST /pay, kind: server, status: error, duration: 120ms, attributes: { http.route: /pay } }
+  - { name: SELECT, kind: client, parent_span_id: 0102030405060708, events: [ { name: retry } ] }
+metrics:
+  - { name: up, value: 1, attributes: { job: api } }                          # gauge by default
+  - { name: requests, type: sum, temporality: delta, points: [ { value: 3 }, { value: 4 } ] }
+  - name: latency
+    type: histogram
+    points: [ { count: 3, sum: 0.6, bounds: [0.1, 0.5], buckets: [1, 1, 1] } ]
+```
+
+Left out fields are derived, so the same file always gives the same data: record `i` is at
+`2025-01-01T00:00:00Z` plus `i` seconds (`time` / `start` take RFC 3339), spans last 1ms, and trace and
+span IDs are hashes of the record's position. Attribute values keep their YAML types (quote `"1.2"`
+to keep a string). Unknown keys fail, and the [schema](#editor-support) completes them.
 
 ## Conditions
 
@@ -83,7 +130,7 @@ Collector, so assert counts with `any`:
 
 ## Editor support
 
-The schema is [`schema/pipetest.schema.json`](../schema/pipetest.schema.json). With the YAML language
+The schema is [`schema/pipetest.schema.json`](https://github.com/paulojmdias/pipetest/blob/main/schema/pipetest.schema.json). With the YAML language
 server (VS Code YAML extension, Neovim `yamlls`, JetBrains), add a modeline to the file:
 
 ```yaml

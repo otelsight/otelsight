@@ -85,6 +85,7 @@ type Report struct {
 	Pipelines []Pipeline `json:"pipelines"`
 	Cost      Cost       `json:"cost"`
 	Failed    []string   `json:"failed_rules,omitempty"` // set by Apply
+	Notes     []string   `json:"notes,omitempty"`        // for the reader, like a Collector version drift
 }
 
 // Warnings lists the cardinality warnings of a pipeline, as keys.

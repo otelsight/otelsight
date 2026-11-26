@@ -21,9 +21,9 @@ where telemetry flows                    the repository               CI, on eve
 | You have | Do this | Notes |
 |---|---|---|
 | An app or Collector on your laptop | `pipetest record --out-dir fixtures` and point it at `localhost:4317` / `:4318` | the quickest start |
-| A Kubernetes cluster | run [`examples/kubernetes/pipetest-record.yaml`](../examples/kubernetes/pipetest-record.yaml) and add the [fan-out](../examples/kubernetes/collector-fanout.yaml) to one Collector replica; `kubectl cp` the results | image `ghcr.io/paulojmdias/pipetest` |
+| A Kubernetes cluster | run [`examples/kubernetes/pipetest-record.yaml`](https://github.com/paulojmdias/pipetest/blob/main/examples/kubernetes/pipetest-record.yaml) and add the [fan-out](https://github.com/paulojmdias/pipetest/blob/main/examples/kubernetes/collector-fanout.yaml) to one Collector replica; `kubectl cp` the results | image `ghcr.io/paulojmdias/pipetest` |
 | No new ports allowed | a temporary `file` exporter, then `pipetest capture` | see [capture](capture.md) |
-| Fixtures that should stay current | the [refresh workflow](../examples/workflows/refresh-fixtures.yml): record in staging, open a PR | a self-hosted runner with `kubectl` |
+| Fixtures that should stay current | the [refresh workflow](https://github.com/paulojmdias/pipetest/blob/main/examples/workflows/refresh-fixtures.yml): record in staging, open a PR | a self-hosted runner with `kubectl` |
 
 ### Kubernetes, step by step
 
@@ -42,7 +42,7 @@ git add fixtures && git commit
 
 The recorder stops at 5,000 records, 10 minutes or 2 minutes without traffic, whichever comes first,
 or on `POST /stop` to its admin port. Its readiness probe is `GET /health`.
-[`examples/kubernetes/demo`](../examples/kubernetes/demo) adds a demo Collector and telemetrygen
+[`examples/kubernetes/demo`](https://github.com/paulojmdias/pipetest/tree/main/examples/kubernetes/demo) adds a demo Collector and telemetrygen
 traffic (with fake personal data) to try it end to end.
 
 The fan-out clones every batch for each pipeline: keep it on one replica and only while recording.

@@ -12,12 +12,17 @@ import (
 	"github.com/open-telemetry/opentelemetry-collector-contrib/connector/spanmetricsconnector"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/attributesprocessor"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/cumulativetodeltaprocessor"
+	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/deltatocumulativeprocessor"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/filterprocessor"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/groupbyattrsprocessor"
+	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/intervalprocessor"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/logdedupprocessor"
+	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/metricstransformprocessor"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/probabilisticsamplerprocessor"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/redactionprocessor"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/resourceprocessor"
+	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/spanprocessor"
+	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/tailsamplingprocessor"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/transformprocessor"
 	"go.opentelemetry.io/collector/component"
 	"go.opentelemetry.io/collector/connector"
@@ -38,7 +43,15 @@ type Registry struct {
 	Connectors map[component.Type]connector.Factory
 }
 
-// Default is the built-in registry.
+// Factories a `pipetest build` binary adds from a builder manifest, in a
+// generated file of this package.
+var (
+	extraProcessors []processor.Factory
+	extraConnectors []connector.Factory
+)
+
+// Default is the built-in registry, plus the components of the builder
+// manifest the binary was built from.
 func Default() Registry {
 	r := Registry{Processors: map[component.Type]processor.Factory{}, Connectors: map[component.Type]connector.Factory{}}
 	for _, f := range []processor.Factory{
@@ -51,9 +64,17 @@ func Default() Registry {
 		groupbyattrsprocessor.NewFactory(),
 		logdedupprocessor.NewFactory(),
 		cumulativetodeltaprocessor.NewFactory(),
+		deltatocumulativeprocessor.NewFactory(),
+		metricstransformprocessor.NewFactory(),
+		intervalprocessor.NewFactory(),
+		spanprocessor.NewFactory(),
+		tailsamplingprocessor.NewFactory(),
 		batchprocessor.NewFactory(),
 		memorylimiterprocessor.NewFactory(),
 	} {
+		add(r.Processors, f)
+	}
+	for _, f := range extraProcessors {
 		add(r.Processors, f)
 	}
 	for _, f := range []connector.Factory{
@@ -62,6 +83,9 @@ func Default() Registry {
 		forwardconnector.NewFactory(),
 		spanmetricsconnector.NewFactory(),
 	} {
+		add(r.Connectors, f)
+	}
+	for _, f := range extraConnectors {
 		add(r.Connectors, f)
 	}
 	return r
@@ -100,6 +124,15 @@ func (r Registry) Names() (processors, connectors []string) {
 // passthrough processors change timing, not content: in test mode their
 // config is validated, then they are replaced by a passthrough.
 var passthrough = map[string]bool{"batch": true, "memory_limiter": true}
+
+// external processors enrich data from outside it, which a test cannot
+// reproduce. They are passthroughs without a factory (so their config is
+// not validated, and their dependencies stay out of the binary): the
+// fixture carries what they would add.
+var external = map[string]string{
+	"k8s_attributes": "it reads the Kubernetes API; put the k8s.* attributes it adds in the fixture",
+	"k8sattributes":  "it reads the Kubernetes API; put the k8s.* attributes it adds in the fixture",
+}
 
 // volatile lists, per component type, output fields derived from the wall
 // clock, which normalization masks so that snapshots stay byte-stable.

@@ -74,5 +74,5 @@ snapshots and diffs never flap.
 config is validated and they are replaced by a passthrough, with one info line. Batch in the exporter
 instead (`sending_queue: {batch: {}}`); pipetest replaces exporters, so that never affects a test.
 
-The examples: [`examples/basic`](../examples/basic) (logs and traces) and
-[`examples/connectors`](../examples/connectors) (routing, count and metrics).
+The examples: [`examples/basic`](https://github.com/paulojmdias/pipetest/tree/main/examples/basic) (logs and traces) and
+[`examples/connectors`](https://github.com/paulojmdias/pipetest/tree/main/examples/connectors) (routing, count and metrics).

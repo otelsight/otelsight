@@ -123,12 +123,22 @@ func TestRunDuration(t *testing.T) {
 	}
 }
 
+func TestRunData(t *testing.T) {
+	f := setup(t, "  - {name: t, pipeline: logs, data: {logs: [{body: ok}, {attributes: {url.path: /healthz}}]}, expect: {count: 1, all: 'body == \"ok\"'}}\n")
+	rs, err := Run(context.Background(), f, opts())
+	if err != nil || rs[0].Status != Pass {
+		t.Errorf("data: %+v, %v", rs, err)
+	}
+}
+
 func TestRunErrors(t *testing.T) {
 	for _, tc := range []struct{ name, test, err string }{
 		{"pipeline", "{name: t, pipeline: logs/none, input: logs.json, expect: {count: 0}}", `pipeline "logs/none"`},
 		{"fixture missing", "{name: t, pipeline: logs, input: nope.json, expect: {count: 0}}", "fixture:"},
 		{"signal mismatch", "{name: t, pipeline: traces, input: logs.json, expect: {count: 0}}", "fixture logs.json is logs but pipeline traces takes traces"},
 		{"pdata", "{name: t, pipeline: logs, input: bad-pdata.json, expect: {count: 0}}", "fixture bad-pdata.json"},
+		{"data", "{name: t, pipeline: logs, data: {logs: [{severity: loud}]}, expect: {count: 0}}", `data: logs[0]: severity "loud"`},
+		{"data signal", "{name: t, pipeline: logs, data: {spans: [{name: x}]}, expect: {count: 0}}", "fixture data is traces but pipeline logs takes logs"},
 		{"output", "{name: t, pipeline: logs, input: logs.json, output: traces, expect: {count: 0}}", `output pipeline "traces" is not reachable`},
 		{"condition", "{name: t, pipeline: logs, input: logs.json, expect: {all: '=='}}", `test "t": condition "=="`},
 		{"eval", `{name: t, pipeline: logs, input: logs.json, expect: {all: 'ParseJSON(body)["a"] == 1'}}`, `test "t": condition`},

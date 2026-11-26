@@ -89,5 +89,7 @@ FAIL  application logs are stable (Xms)
         -                "stringValue": "POST /api/checkout 200 for ****"
         ... 440 more lines (run with -v for the full diff)
 PASS  span status mapping is stable (Xms)
+PASS  maps severity text (inline data) (Xms)
+PASS  5xx spans are errors (compact fixture) (Xms)
 
-5 passed, 2 failed, 0 errors
+7 passed, 2 failed, 0 errors

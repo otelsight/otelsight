@@ -17,6 +17,7 @@ type diffFlags struct {
 	pipelines, sets                                    []string
 	costPerGB, volumeFactor                            float64
 	ignoreObservedTime                                 bool
+	collectorVersion                                   string
 }
 
 func newDiff() *cobra.Command {
@@ -42,6 +43,7 @@ func newDiff() *cobra.Command {
 	fl.Float64Var(&f.costPerGB, "cost-per-gb", 0, "price of one GB of OTLP output, enables the cost model")
 	fl.Float64Var(&f.volumeFactor, "volume-factor", 0, "how many times a month of production traffic is larger than the fixtures (0: the volume pipetest record measured for each fixture, else 1)")
 	fl.BoolVar(&f.ignoreObservedTime, "ignore-observed-time", true, "drop log records' observed timestamps before comparing")
+	fl.StringVar(&f.collectorVersion, "collector-version", "", "the Collector release the config runs on, or its builder manifest: a note when pipetest's differs")
 	return cmd
 }
 
@@ -56,6 +58,10 @@ func doDiff(cmd *cobra.Command, f diffFlags) error {
 		return usage(fmt.Errorf("--format %q: want text, markdown or json", f.format))
 	}
 	rules, err := diff.ParseRules(f.failOn)
+	if err != nil {
+		return usage(err)
+	}
+	note, err := driftNote(cmd, f.collectorVersion, ".")
 	if err != nil {
 		return usage(err)
 	}
@@ -96,6 +102,9 @@ func doDiff(cmd *cobra.Command, f diffFlags) error {
 	})
 	if err != nil {
 		return usage(err)
+	}
+	if note != "" {
+		rep.Notes = append(rep.Notes, note)
 	}
 	return report(cmd, rep, f.format, rules)
 }

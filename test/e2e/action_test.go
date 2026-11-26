@@ -78,7 +78,7 @@ func TestActionScripts(t *testing.T) {
 		"> [!WARNING]\n> **1 fail-on rule triggered**\n> - logs/app: records out fell 85.7% (more than 30%)",
 		"\n#### Tests\n",
 		"\n#### PII\n\n:white_check_mark: No personal or secret data found in the fixtures.",
-		"<details><summary>:x: <b>pipetest.yaml</b>: 5 passed, 2 failed, 0 errors</summary>",
+		"<details><summary>:x: <b>pipetest.yaml</b>: 7 passed, 2 failed, 0 errors</summary>",
 	} {
 		if !strings.Contains(report, want) {
 			t.Errorf("report lacks %q:\n%s", want, report)
@@ -104,6 +104,15 @@ func TestActionScripts(t *testing.T) {
 	}
 	if o, err := runScript(t, repo, "run.sh", append(bad, "INPUT_BASE=")...); err == nil || !strings.Contains(o, "no base ref") {
 		t.Errorf("no base: %v %s", err, o)
+	}
+
+	// A config that targets another Collector release gets a note.
+	drift := append(append([]string(nil), env...), "INPUT_TEST_FILES=", "INPUT_COLLECTOR_VERSION=v0.150.0")
+	if o, err := runScript(t, repo, "run.sh", drift...); err != nil {
+		t.Fatalf("run.sh: %v\n%s", err, o)
+	}
+	if r := read(t, filepath.Join(tmp, "pipetest-report.md")); !strings.Contains(r, "> [!NOTE]\n> the config targets Collector v0.150.0") {
+		t.Errorf("drift report:\n%s", r)
 	}
 
 	// PII in the fixtures: a caution in the report, and the step fails.
@@ -170,5 +179,111 @@ func TestActionScripts(t *testing.T) {
 	}
 	if o, err := runScript(t, repo, "comment.sh", append(cenv, "BEHAVIOR=bogus")...); err == nil || !strings.Contains(o, "behavior bogus") {
 		t.Errorf("bad behavior: %v %s", err, o)
+	}
+}
+
+// fakeRelease serves `gh release download` from $GH_RELEASE_DIR and answers
+// `gh attestation verify` with $GH_ATTEST_RC.
+const fakeRelease = `#!/usr/bin/env bash
+echo "$*" >>"$GH_LOG"
+case "$1 $2" in
+  "release download")
+    dir=""; prev=""
+    for a in "$@"; do [[ "$prev" == "--dir" ]] && dir="$a"; prev="$a"; done
+    cp "$GH_RELEASE_DIR"/* "$dir"/ ;;
+  "attestation verify") exit "${GH_ATTEST_RC:-0}" ;;
+esac
+`
+
+func TestInstallScript(t *testing.T) {
+	tmp := t.TempDir()
+	rel := filepath.Join(tmp, "release")
+	ghDir := filepath.Join(tmp, "gh")
+	for _, d := range []string{rel, ghDir, filepath.Join(tmp, "pkg")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(ghDir, "gh"), []byte(fakeRelease), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(tmp, "pkg", "pipetest"), []byte("#!/bin/sh\necho pipetest v9.9.9\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	osName := strings.ToLower(runtimeOS())
+	archive := "pipetest_9.9.9_" + osName + "_" + runtimeArch() + ".tar.gz"
+	tarCmd := exec.Command("tar", "-czf", filepath.Join(rel, archive), "-C", filepath.Join(tmp, "pkg"), "pipetest")
+	if out, err := tarCmd.CombinedOutput(); err != nil {
+		t.Fatalf("tar: %v %s", err, out)
+	}
+	sum := func() string {
+		out, err := exec.Command("sha256sum", filepath.Join(rel, archive)).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Fields(string(out))[0]
+	}
+	writeSums := func(line string) {
+		if err := os.WriteFile(filepath.Join(rel, "checksums.txt"), []byte(line), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	log := filepath.Join(tmp, "gh.log")
+	install := func(extra ...string) (string, string, error) {
+		out := filepath.Join(tmp, "out")
+		_ = os.Remove(out)
+		env := append([]string{"PATH=" + ghDir + ":" + os.Getenv("PATH"), "GH_LOG=" + log, "GH_RELEASE_DIR=" + rel,
+			"RUNNER_TEMP=" + t.TempDir(), "GITHUB_OUTPUT=" + out}, extra...)
+		o, err := runScript(t, tmp, "install.sh", env...)
+		b, _ := os.ReadFile(out)
+		return o, string(b), err
+	}
+
+	writeSums(sum() + "  " + archive + "\nabc  other.tar.gz\n")
+	o, outputs, err := install()
+	if err != nil || !strings.Contains(o, "verified "+archive+" against checksums.txt") || !strings.Contains(o, "verified the build provenance") ||
+		!strings.Contains(o, "pipetest v9.9.9") || !strings.Contains(outputs, "path=") {
+		t.Fatalf("install: %v\n%s\n%s", err, o, outputs)
+	}
+	if calls, _ := os.ReadFile(log); !strings.Contains(string(calls), "attestation verify") || !strings.Contains(string(calls), "--pattern checksums.txt") {
+		t.Errorf("gh calls:\n%s", calls)
+	}
+
+	if o, _, err := install("INPUT_VERSION=v9.9.9"); err != nil {
+		t.Fatalf("pinned version: %v %s", err, o)
+	}
+	if calls, _ := os.ReadFile(log); !strings.Contains(string(calls), "release download v9.9.9") {
+		t.Errorf("version not passed:\n%s", calls)
+	}
+
+	if o, _, err := install("GH_ATTEST_RC=1"); err == nil {
+		t.Errorf("failed provenance accepted:\n%s", o)
+	}
+	if o, _, err := install("GH_ATTEST_RC=1", "INPUT_VERIFY_PROVENANCE=false"); err != nil || strings.Contains(o, "provenance") {
+		t.Errorf("provenance off: %v\n%s", err, o)
+	}
+
+	writeSums(strings.Repeat("0", 64) + "  " + archive + "\n")
+	if o, _, err := install(); err == nil || !strings.Contains(o, "does not match checksums.txt") {
+		t.Errorf("tampered archive accepted: %v\n%s", err, o)
+	}
+	writeSums("abc  other.tar.gz\n")
+	if o, _, err := install(); err == nil || !strings.Contains(o, "want none") {
+		t.Errorf("archive missing from checksums accepted: %v\n%s", err, o)
+	}
+}
+
+func runtimeOS() string {
+	out, _ := exec.Command("uname", "-s").Output()
+	return strings.TrimSpace(string(out))
+}
+
+func runtimeArch() string {
+	out, _ := exec.Command("uname", "-m").Output()
+	switch m := strings.TrimSpace(string(out)); m {
+	case "x86_64", "amd64":
+		return "amd64"
+	default:
+		return "arm64"
 	}
 }

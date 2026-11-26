@@ -5,5 +5,7 @@ PASS  maps severity text (Xms)
 PASS  redacts email (Xms)
 PASS  application logs are stable (Xms)
 PASS  span status mapping is stable (Xms)
+PASS  maps severity text (inline data) (Xms)
+PASS  5xx spans are errors (compact fixture) (Xms)
 
-7 passed, 0 failed, 0 errors
+9 passed, 0 failed, 0 errors

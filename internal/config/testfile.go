@@ -6,10 +6,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"github.com/paulojmdias/pipetest/internal/fixture"
 )
 
 // DefaultTestFile is the test file `pipetest run` reads without an argument.
@@ -20,17 +23,21 @@ type File struct {
 	Dir    string   `yaml:"-"` // directory of the file; relative paths start here
 	Config string   `yaml:"config"`
 	Set    []string `yaml:"set"`
-	Tests  []Test   `yaml:"tests"`
+	// CollectorVersion is the release the config runs on: a version, or a
+	// builder manifest path. pipetest warns when its own release differs.
+	CollectorVersion string `yaml:"collector_version"`
+	Tests            []Test `yaml:"tests"`
 }
 
 // Test is one test: a fixture through a pipeline, then expectations and/or a snapshot.
 type Test struct {
-	Name     string  `yaml:"name"`
-	Pipeline string  `yaml:"pipeline"`
-	Input    string  `yaml:"input"`
-	Output   string  `yaml:"output"`
-	Expect   *Expect `yaml:"expect"`
-	Snapshot string  `yaml:"snapshot"`
+	Name     string           `yaml:"name"`
+	Pipeline string           `yaml:"pipeline"`
+	Input    string           `yaml:"input"`
+	Data     *fixture.Compact `yaml:"data"` // an inline compact fixture, instead of input
+	Output   string           `yaml:"output"`
+	Expect   *Expect          `yaml:"expect"`
+	Snapshot string           `yaml:"snapshot"`
 }
 
 // Expect holds the assertions of a test.
@@ -117,14 +124,36 @@ func (c Count) Allows(n int) bool {
 	return (c.Min == nil || n >= *c.Min) && (c.Max == nil || n <= *c.Max)
 }
 
-// allowedKeys names the keys of each test file type, for unknown key errors.
-var allowedKeys = map[string]string{
-	"File":   "config, set, tests",
-	"Test":   "name, pipeline, input, output, expect, snapshot",
-	"Expect": "count, all, any, none",
+// keyed are the test file types, for unknown key errors.
+var keyed = map[string]reflect.Type{
+	"config.File": reflect.TypeFor[File](), "config.Test": reflect.TypeFor[Test](), "config.Expect": reflect.TypeFor[Expect](),
+	"fixture.Compact": reflect.TypeFor[fixture.Compact](), "fixture.CompactScope": reflect.TypeFor[fixture.CompactScope](),
+	"fixture.CompactLog": reflect.TypeFor[fixture.CompactLog](), "fixture.CompactSpan": reflect.TypeFor[fixture.CompactSpan](),
+	"fixture.CompactEvent": reflect.TypeFor[fixture.CompactEvent](), "fixture.CompactMetric": reflect.TypeFor[fixture.CompactMetric](),
+	"fixture.CompactPoint": reflect.TypeFor[fixture.CompactPoint](),
 }
 
-var unknownField = regexp.MustCompile(`^line (\d+): field (\S+) not found in type config\.(\w+)$`)
+// allowed lists the YAML keys of a type, in field order.
+func allowed(t reflect.Type) string {
+	var keys []string
+	for f := range t.Fields() {
+		if k := strings.Split(f.Tag.Get("yaml"), ",")[0]; k != "-" {
+			keys = append(keys, k)
+		}
+	}
+	return strings.Join(keys, ", ")
+}
+
+// names a type for people: config.Test is "test", fixture.CompactLog is "data log".
+func typeName(t string) string {
+	t = strings.ToLower(t[strings.Index(t, ".")+1:])
+	if rest, ok := strings.CutPrefix(t, "compact"); ok {
+		return strings.TrimSpace("data " + rest)
+	}
+	return t
+}
+
+var unknownField = regexp.MustCompile(`^line (\d+): field (\S+) not found in type (\w+\.\w+)$`)
 
 // ReadTestFile reads and validates a test file. Unknown keys fail.
 func ReadTestFile(path string) (*File, error) {
@@ -165,8 +194,8 @@ func friendly(err error) error {
 	}
 	msgs := make([]string, len(te.Errors))
 	for i, e := range te.Errors {
-		if m := unknownField.FindStringSubmatch(e); m != nil {
-			e = fmt.Sprintf("line %s: unknown key %q in %s (allowed: %s)", m[1], m[2], strings.ToLower(m[3]), allowedKeys[m[3]])
+		if m := unknownField.FindStringSubmatch(e); m != nil && keyed[m[3]] != nil {
+			e = fmt.Sprintf("line %s: unknown key %q in %s (allowed: %s)", m[1], m[2], typeName(m[3]), allowed(keyed[m[3]]))
 		}
 		msgs[i] = e
 	}
@@ -192,8 +221,10 @@ func (f *File) validate() error {
 		switch {
 		case t.Pipeline == "":
 			return fmt.Errorf("test %q: pipeline is required", t.Name)
-		case t.Input == "":
-			return fmt.Errorf("test %q: input is required", t.Name)
+		case t.Input == "" && t.Data == nil:
+			return fmt.Errorf("test %q: input or data is required", t.Name)
+		case t.Input != "" && t.Data != nil:
+			return fmt.Errorf("test %q: set input or data, not both", t.Name)
 		case t.Expect == nil && t.Snapshot == "":
 			return fmt.Errorf("test %q: needs expect and/or snapshot", t.Name)
 		}

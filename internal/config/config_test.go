@@ -182,8 +182,8 @@ func TestParseTestFileErrors(t *testing.T) {
 		return "config: c.yaml\ntests:\n  - name: t\n    pipeline: logs\n    input: f.json\n" + extra
 	}
 	for _, tc := range []struct{ name, in, err string }{
-		{"unknown top key", "config: c\nbogus: 1\ntests: []\n", `line 2: unknown key "bogus" in file (allowed: config, set, tests)`},
-		{"unknown test key", test("    inptu: x\n    snapshot: s\n"), `unknown key "inptu" in test (allowed: name, pipeline, input, output, expect, snapshot)`},
+		{"unknown top key", "config: c\nbogus: 1\ntests: []\n", `line 2: unknown key "bogus" in file (allowed: config, set, collector_version, tests)`},
+		{"unknown test key", test("    inptu: x\n    snapshot: s\n"), `unknown key "inptu" in test (allowed: name, pipeline, input, data, output, expect, snapshot)`},
 		{"unknown expect key", test("    expect:\n      alll: x\n"), `unknown key "alll" in expect (allowed: count, all, any, none)`},
 		{"other type error", "config: [1]\ntests: []\n", "cannot unmarshal"},
 		{"syntax", "config: [", "yaml"},
@@ -192,7 +192,10 @@ func TestParseTestFileErrors(t *testing.T) {
 		{"no name", "config: c\ntests:\n  - pipeline: logs\n", "tests[0]: name is required"},
 		{"duplicate", test("    snapshot: s\n  - name: t\n    pipeline: logs\n    input: f\n    snapshot: s\n"), `test "t": name is used twice`},
 		{"no pipeline", "config: c\ntests:\n  - name: t\n", `test "t": pipeline is required`},
-		{"no input", "config: c\ntests:\n  - name: t\n    pipeline: logs\n", `test "t": input is required`},
+		{"no input", "config: c\ntests:\n  - name: t\n    pipeline: logs\n", `test "t": input or data is required`},
+		{"input and data", "config: c\ntests:\n  - name: t\n    pipeline: logs\n    input: f\n    data: {logs: [{}]}\n    snapshot: s\n", `test "t": set input or data, not both`},
+		{"unknown data key", "config: c\ntests:\n  - name: t\n    pipeline: logs\n    data: {logs: [{bdy: x}]}\n    snapshot: s\n", `line 5: unknown key "bdy" in data log (allowed: body, severity, severity_number, severity_text, attributes, time, trace_id, span_id, resource)`},
+		{"unknown data root key", "config: c\ntests:\n  - name: t\n    pipeline: logs\n    data: {log: []}\n    snapshot: s\n", `unknown key "log" in data (allowed: resource, scope, logs, spans, metrics)`},
 		{"no checks", test(""), `test "t": needs expect and/or snapshot`},
 		{"condition map", test("    expect:\n      all: {a: 1}\n"), "a condition is a string or a list of strings"},
 		{"count string", test("    expect:\n      count: many\n"), "count is an int or {min, max}"},

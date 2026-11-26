@@ -8,7 +8,7 @@ durable rule here (or in `docs/decisions.md`) only if it is short.
 An open source Go CLI that unit tests OpenTelemetry Collector pipeline configs in CI. It
 replays OTLP JSON fixtures through the processors and connectors of a pipeline, built in
 memory from upstream factories, and checks the output: `run` (counts, OTTL `all`/`any`/`none`,
-snapshots), `diff` (base vs head, `--fail-on`, cost model), `capture`, `lint`, `upgrade`, plus
+snapshots), `diff` (base vs head, `--fail-on`, cost model), `init`, `capture`, `lint`, `upgrade`, plus
 a composite GitHub Action that keeps one PR comment. User docs in `README.md` and `docs/`, the
 choices in [`docs/decisions.md`](docs/decisions.md), the log in [`docs/history.md`](docs/history.md)
 (not auto-loaded: grep it). `test/repo` keeps this file under 8 KB and its links valid.
@@ -19,14 +19,14 @@ choices in [`docs/decisions.md`](docs/decisions.md), the log in [`docs/history.m
    (`make cover`). A change below 100% is incomplete. Prefer a real test; a package level seam
    (`var absPath = filepath.Abs`) only for errors a test cannot provoke as root. No exclusions.
 2. **One Collector release for every module** (core and contrib v0.166.0 today; the stable
-   modules follow). Bump them together and update `internal/version` (a test checks `go.mod`).
+   modules follow): `scripts/bump-collector.sh` moves them and `internal/version` together.
 3. **Never import contrib `internal/` packages**; only public factories and `pkg/ottl`.
 4. **No new heavy dependencies:** Collector modules, `cobra`, `go.yaml.in/yaml/v3`, stdlib.
 5. **Output is byte-stable.** Anything that reaches a golden file or a diff goes through
    `fixture.Doc.Normalize`; wall clock fields of a component are masked via `volatile` in
    `internal/engine/registry.go`. `TestDeterminism` runs the suite 5 times.
 6. **Never skip a component silently.** Unknown types fail with `UnsupportedError` (exit 2)
-   pointing at `docs/adding-a-processor.md`; `batch` and `memory_limiter` are the only passthroughs.
+   pointing at `docs/adding-a-processor.md`; passthroughs: `batch`, `memory_limiter`, and `k8s_attributes` (no factory: `external`).
    `batch` is deprecated (exporter `sending_queue::batch` replaces it): never use it in examples.
 7. **Exit codes:** 0 ok, 1 test failure or `--fail-on`, 2 usage, config or setup error.
 8. **Errors wrap their context:** `fmt.Errorf("test %q: %w", name, err)`.
@@ -48,7 +48,7 @@ cmd/pipetest/          main: os.Exit(cli.Execute(...)); main_test re-executes it
 internal/cli/          cobra commands; seams for upgrade (executable, mkdirTemp, runCommand)
 internal/config/       Collector config via confmap (env, --set), test file (strict YAML)
 internal/engine/       registry, graph (processors, connectors, fan-out, sinks), Run
-internal/fixture/      OTLP JSON parse, pdata conversion, Doc tree, Normalize, Records
+internal/fixture/      OTLP JSON and compact YAML, pdata, Doc tree, Normalize, Records
 internal/assert/       OTTL conditions (ottllog, ottlspan, ottldatapoint), count checks
 internal/snapshot/     golden files, unified diff
 internal/runner/       a test file: fixture, engine, expect, snapshot
@@ -57,11 +57,13 @@ internal/capture/      sampling, dedup, redaction
 internal/record/       OTLP receiver (configgrpc/confighttp servers), /health, /stop, bounded stop
 internal/human/        thousands separators, kB/MB
 internal/lint/         findings over config + fixtures
-internal/upgrade/      rebuild against another Collector release, compare outputs
+internal/scaffold/     init: one snapshot test per entry pipeline
+internal/upgrade/      rebuild at another release (upgrade) or from an ocb manifest (build)
 internal/version/      pipetest and Collector versions
 action.yml, action/    composite Action: install.sh, run.sh, comment.sh
 examples/              basic, connectors (routing, count, spanmetrics), kubernetes, workflows
 Dockerfile             distroless image, built by goreleaser dockers_v2
+scripts/               bump-collector.sh (the weekly collector-bump workflow runs it)
 schema/                pipetest.schema.json (editors; kept in step by test/repo)
 test/e2e/              builds the binary; CLI goldens; Action scripts with a fake gh
 test/repo/             CLAUDE.md budget and links, dashes, schema vs Go types
@@ -93,4 +95,6 @@ test/repo/             CLAUDE.md budget and links, dashes, schema vs Go types
   that keep connections open: always pair it with a forced `Stop` after a grace.
 - **Compression codecs must be linked by the binary**, not just a test: `test/repo` checks
   `go list -deps ./cmd/pipetest`. Exporters are `otlp_grpc` (`otlp` is a deprecated alias).
+- **Releases:** release-please on `main`, then goreleaser (cosign, SBOM) and provenance. Actions are
+  pinned by SHA (`# vX` comment); resolve annotated tags to the commit (`^{}`).
 - **Fork PRs** get a read-only token: the comment fails, the job summary still has the report.

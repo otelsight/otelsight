@@ -172,6 +172,10 @@ func (b *builder) processor(id component.ID, pid pipeline.ID, sig fixture.Signal
 	if !ok {
 		return nil, fmt.Errorf("pipeline %s: processor %q is not defined under processors", pid, id)
 	}
+	if why, ok := external[id.Type().String()]; ok {
+		b.note(id, fmt.Sprintf("processor %s replaced by a passthrough in test mode: %s", id, why))
+		return next, nil
+	}
 	f, ok := b.reg.Processors[id.Type()]
 	if !ok {
 		return nil, &UnsupportedError{Kind: "processor", ID: id}
@@ -181,10 +185,7 @@ func (b *builder) processor(id component.ID, pid pipeline.ID, sig fixture.Signal
 		return nil, fmt.Errorf("processor %s: %w", id, err)
 	}
 	if passthrough[id.Type().String()] {
-		if !b.noted[id] {
-			b.noted[id] = true
-			b.g.Notes = append(b.g.Notes, fmt.Sprintf("processor %s replaced by a passthrough in test mode: it changes timing, not content", id))
-		}
+		b.note(id, fmt.Sprintf("processor %s replaced by a passthrough in test mode: it changes timing, not content", id))
 		return next, nil
 	}
 	if v, ok := volatile[id.Type().String()]; ok {
@@ -401,5 +402,13 @@ func consume(ctx context.Context, c any, d fixture.Data) error {
 		return c.(consumer.Traces).ConsumeTraces(ctx, d.Traces)
 	default:
 		return c.(consumer.Metrics).ConsumeMetrics(ctx, d.Metrics)
+	}
+}
+
+// note adds an info line once per component.
+func (b *builder) note(id component.ID, s string) {
+	if !b.noted[id] {
+		b.noted[id] = true
+		b.g.Notes = append(b.g.Notes, s)
 	}
 }

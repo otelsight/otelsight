@@ -70,7 +70,7 @@ func run(t *testing.T, yaml, entry string, sig fixture.Signal, js string, reg Re
 func TestRegistry(t *testing.T) {
 	r := Default()
 	procs, conns := r.Names()
-	for _, want := range []string{"transform", "filter", "attributes", "resource", "redaction", "probabilistic_sampler", "groupbyattrs", "logdedup", "cumulative_to_delta", "cumulativetodelta", "batch", "memory_limiter"} {
+	for _, want := range []string{"transform", "filter", "attributes", "resource", "redaction", "probabilistic_sampler", "groupbyattrs", "logdedup", "cumulative_to_delta", "cumulativetodelta", "delta_to_cumulative", "deltatocumulative", "metrics_transform", "metricstransform", "interval", "span", "tail_sampling", "batch", "memory_limiter"} {
 		if !contains(procs, want) {
 			t.Errorf("processor %s missing from %v", want, procs)
 		}

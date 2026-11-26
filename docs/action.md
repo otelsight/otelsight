@@ -50,13 +50,15 @@ steps:
 | `fixtures` | required | glob of fixture files |
 | `pipeline` | every logs, traces and metrics pipeline | comma-separated pipelines to compare |
 | `base` | the PR base SHA | git ref of the base config |
-| `fail-on` | none | [diff rules](diff.md#--fail-on), both directions: `drop`, `grow`, `bytes-up`, `bytes-down`, `cost-up`, `cost-down`, `cardinality`, `attrs-added`, `attrs-removed`, `changed`, `added`, `removed` |
+| `fail-on` | none | [diff rules](diff.md#fail-on-rules), both directions: `drop`, `grow`, `bytes-up`, `bytes-down`, `cost-up`, `cost-down`, `cardinality`, `attrs-added`, `attrs-removed`, `changed`, `added`, `removed` |
 | `cost-per-gb` | off | price per GB of output; turns on the cost columns and rules |
 | `volume-factor` | measured | how many times a month of traffic is larger than the fixtures; empty uses the volume [`pipetest record`](record.md) measured for each fixture, else 1 |
 | `test-files` | none | test files to run, one per line |
 | `pii-check` | `true` | scan the fixtures for personal or secret data (`pipetest lint --fixtures`); findings fail the step. See [personal data](getting-real-telemetry.md#personal-data) |
+| `collector-version` | none | the Collector release the config runs on (`v0.160.0`) or its builder manifest path; a release other than pipetest's adds a note to the comment |
 | `redact-config` | none | a redaction policy file whose rules the PII scan also applies |
 | `version` | `latest` | pipetest release to download |
+| `verify-provenance` | `true` | check the archive's SHA-256 against the release's `checksums.txt` (always) and its build provenance attestation with `gh attestation verify`; `false` keeps the checksum only |
 | `binary` | none | a pipetest binary to use instead (for example built in the same job) |
 | `comment` | `true` | post a PR comment |
 | `behavior` | `update` | `update` the existing pipetest comment, always post a `new` one, `delete-and-new`, or `hide-and-new` (minimize old ones as outdated) |
@@ -64,8 +66,13 @@ steps:
 
 Outputs: `report` (path of the Markdown report) and `failed` (`"true"` or `"false"`).
 
-Pull requests from forks get a read-only token, so the comment step fails there; the report is still
-in the job summary. A full example: [`examples/workflows/pipetest.yml`](../examples/workflows/pipetest.yml).
+Pin the action by commit SHA, like every action in a workflow you care about
+(`uses: paulojmdias/pipetest@<sha> # v0.1.0`), and let Dependabot bump it. The downloaded binary is
+checked against the release checksums and its signed provenance before it runs; see
+[SECURITY.md](https://github.com/paulojmdias/pipetest/blob/main/SECURITY.md) to verify releases by hand.
 
-This repository dogfoods the action: [`.github/workflows/pipetest-pr.yml`](../.github/workflows/pipetest-pr.yml)
+Pull requests from forks get a read-only token, so the comment step fails there; the report is still
+in the job summary. A full example: [`examples/workflows/pipetest.yml`](https://github.com/paulojmdias/pipetest/blob/main/examples/workflows/pipetest.yml).
+
+This repository dogfoods the action: [`.github/workflows/pipetest-pr.yml`](https://github.com/paulojmdias/pipetest/blob/main/.github/workflows/pipetest-pr.yml)
 builds pipetest from each PR, runs both example suites and diffs `examples/basic` against the PR base.

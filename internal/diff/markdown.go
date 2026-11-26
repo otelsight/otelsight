@@ -25,6 +25,9 @@ func (r *Report) Markdown() string {
 		}
 		sb.WriteString("\n")
 	}
+	for _, n := range r.Notes {
+		fmt.Fprintf(&sb, "> [!NOTE]\n> %s\n\n", n)
+	}
 	r.table(&sb)
 	if r.Cost.Enabled() {
 		fmt.Fprintf(&sb, "\n<sub>Monthly cost at %s per GB of OTLP output and %s.</sub>\n", money(r.Cost.PerGB), r.Cost.basis())

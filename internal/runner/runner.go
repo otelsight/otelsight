@@ -121,16 +121,12 @@ func Output(ctx context.Context, cfg *config.Collector, f *config.File, t config
 	for _, n := range g.Notes {
 		note(n)
 	}
-	ps, err := fixture.ReadFile(f.Path(t.Input))
+	data, label, err := input(f, t)
 	if err != nil {
 		return fixture.Doc{}, 0, err
 	}
-	if ps[0].Signal != g.Signal {
-		return fixture.Doc{}, 0, fmt.Errorf("fixture %s is %s but pipeline %s takes %s", t.Input, ps[0].Signal, t.Pipeline, g.Signal)
-	}
-	data, err := fixture.DecodeAll(ps)
-	if err != nil {
-		return fixture.Doc{}, 0, fmt.Errorf("fixture %s: %w", t.Input, err)
+	if data[0].Signal != g.Signal {
+		return fixture.Doc{}, 0, fmt.Errorf("fixture %s is %s but pipeline %s takes %s", label, data[0].Signal, t.Pipeline, g.Signal)
 	}
 	in := 0
 	for _, d := range data {
@@ -149,4 +145,24 @@ func Output(ctx context.Context, cfg *config.Collector, f *config.File, t config
 		return fixture.Doc{}, 0, fmt.Errorf("output pipeline %q is not reachable from pipeline %s through connectors", name, t.Pipeline)
 	}
 	return doc, in, nil
+}
+
+// input reads a test's fixture: the inline data, or the input file.
+func input(f *config.File, t config.Test) ([]fixture.Data, string, error) {
+	if t.Data != nil {
+		d, err := t.Data.Data()
+		if err != nil {
+			return nil, "", fmt.Errorf("data: %w", err)
+		}
+		return []fixture.Data{d}, "data", nil
+	}
+	ps, err := fixture.ReadFile(f.Path(t.Input))
+	if err != nil {
+		return nil, "", err
+	}
+	data, err := fixture.DecodeAll(ps)
+	if err != nil {
+		return nil, "", fmt.Errorf("fixture %s: %w", t.Input, err)
+	}
+	return data, t.Input, nil
 }

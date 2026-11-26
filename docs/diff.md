@@ -38,7 +38,7 @@ The volume factor is how many times a month of production traffic is larger than
 
 The report states the basis. Without `--cost-per-gb` the cost columns and rules are off.
 
-## --fail-on
+## Fail-on rules
 
 A comma-separated list. `diff` exits 1 when any rule triggers and lists each violation on stderr.
 

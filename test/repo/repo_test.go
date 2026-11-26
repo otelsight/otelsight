@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/paulojmdias/pipetest/internal/config"
+	"github.com/paulojmdias/pipetest/internal/fixture"
 )
 
 const root = "../.."
@@ -116,6 +117,13 @@ func TestSchemaMatchesTestFile(t *testing.T) {
 		{"file", s, config.File{}},
 		{"test", defs["test"].(map[string]any), config.Test{}},
 		{"expect", defs["expect"].(map[string]any), config.Expect{}},
+		{"data", defs["data"].(map[string]any), fixture.Compact{}},
+		{"scope", defs["data"].(map[string]any)["properties"].(map[string]any)["scope"].(map[string]any), fixture.CompactScope{}},
+		{"log", defs["log"].(map[string]any), fixture.CompactLog{}},
+		{"span", defs["span"].(map[string]any), fixture.CompactSpan{}},
+		{"event", defs["event"].(map[string]any), fixture.CompactEvent{}},
+		{"metric", defs["metric"].(map[string]any), fixture.CompactMetric{}},
+		{"point", defs["point"].(map[string]any), fixture.CompactPoint{}},
 	} {
 		if got, want := schemaKeys(t, tc.schema), yamlKeys(tc.goType); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: schema keys %v, Go keys %v", tc.name, got, want)
@@ -142,6 +150,41 @@ func TestBinaryLinksCodecs(t *testing.T) {
 	} {
 		if !deps[pkg] {
 			t.Errorf("cmd/pipetest does not link %s", pkg)
+		}
+	}
+}
+
+// TestDocsLinks checks every docs link: relative ones resolve inside docs/,
+// and GitHub links to this repository's main branch name existing paths.
+func TestDocsLinks(t *testing.T) {
+	files, _ := filepath.Glob(filepath.Join(root, "docs", "*.md"))
+	link := regexp.MustCompile(`\]\(([^)\s]+)\)`)
+	gh := regexp.MustCompile(`^https://github\.com/paulojmdias/pipetest/(?:blob|tree)/main/(.+)$`)
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range link.FindAllStringSubmatch(string(b), -1) {
+			target := strings.SplitN(m[1], "#", 2)[0]
+			var p string
+			switch {
+			case target == "":
+				continue
+			case gh.MatchString(target):
+				p = filepath.Join(root, gh.FindStringSubmatch(target)[1])
+			case regexp.MustCompile(`^[a-z]+:`).MatchString(target):
+				continue
+			default:
+				p = filepath.Join(filepath.Dir(f), target)
+				if rel, _ := filepath.Rel(filepath.Join(root, "docs"), p); strings.HasPrefix(rel, "..") {
+					t.Errorf("%s: %s leaves docs/ (the site would break it): link to GitHub instead", f, m[1])
+					continue
+				}
+			}
+			if _, err := os.Stat(p); err != nil {
+				t.Errorf("%s links to missing %s", f, m[1])
+			}
 		}
 	}
 }

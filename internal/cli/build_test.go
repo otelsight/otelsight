@@ -1,0 +1,84 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/paulojmdias/pipetest/internal/upgrade"
+)
+
+// fakeBuild answers go commands and writes the binary go build names.
+func fakeBuild(fail string) upgrade.Runner {
+	return func(_ context.Context, _, name string, args ...string) ([]byte, error) {
+		call := name + " " + strings.Join(args, " ")
+		if fail != "" && strings.HasPrefix(call, fail) {
+			return nil, errors.New(fail + " failed")
+		}
+		switch {
+		case strings.HasPrefix(call, "go mod edit"):
+			return []byte(`{"Require":[{"Path":"go.opentelemetry.io/collector/processor/batchprocessor","Version":"v0.166.0"}]}`), nil
+		case strings.HasPrefix(call, "go build") && fail != "no binary":
+			return nil, os.WriteFile(args[len(args)-2], []byte("#!/bin/sh\n"), 0o755)
+		}
+		return nil, nil
+	}
+}
+
+func TestBuild(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "src")
+	write(t, filepath.Join(src, "internal", "engine", "x.go"), "package engine\n")
+	manifest := write(t, filepath.Join(dir, "builder.yaml"), `
+dist: {name: otelcol-shop, otelcol_version: 0.167.0}
+processors: [{gomod: example.com/shop/tagger v1.0.0}]
+receivers: [{gomod: go.opentelemetry.io/collector/receiver/otlpreceiver v0.167.0}]
+`)
+	defer func() { runCommand, mkdirTemp = upgrade.Exec, os.MkdirTemp }()
+	runCommand = fakeBuild("")
+	out := filepath.Join(dir, "bin", "pt")
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	pipetest("build", "--manifest", manifest, "--source", src, "-o", out, "--keep").want(t, 0,
+		"info: scratch directory", "against Collector v0.167.0 with 1 processors and connectors", "(1 receivers, exporters and extensions are replaced in tests)", "wrote "+out)
+	if fi, err := os.Stat(out); err != nil || fi.Mode()&0o111 == 0 {
+		t.Errorf("binary: %v %v", fi, err)
+	}
+
+	wd, _ := os.Getwd()
+	defer func() { _ = os.Chdir(wd) }()
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	pipetest("build", "--manifest", manifest, "--source", src).want(t, 0, "wrote pipetest-otelcol-shop")
+	write(t, filepath.Join(dir, "release.yaml"), "dist: {otelcol_version: 0.150.0}\n")
+	pipetest("build", "--manifest", "release.yaml", "--source", src).want(t, 0, "wrote pipetest-v0.150.0")
+
+	boom := errors.New("boom")
+	for _, tc := range []struct {
+		name string
+		args []string
+		set  func()
+		want string
+	}{
+		{"no manifest", nil, nil, "--manifest is required"},
+		{"missing", []string{"--manifest", "nope.yaml"}, nil, "nope.yaml"},
+		{"bad", []string{"--manifest", write(t, filepath.Join(dir, "bad.yaml"), "dist: {}\n")}, nil, "bad.yaml: builder manifest"},
+		{"tempdir", []string{"--manifest", manifest}, func() { mkdirTemp = func(string, string) (string, error) { return "", boom } }, "boom"},
+		{"go build", []string{"--manifest", manifest, "--source", src}, func() { runCommand = fakeBuild("go build") }, "go build failed"},
+		{"no binary", []string{"--manifest", manifest, "--source", src}, func() { runCommand = fakeBuild("no binary") }, "pipetest-otelcol-shop: no such file"},
+		{"write", []string{"--manifest", manifest, "--source", src, "-o", filepath.Join(dir, "missing", "pt")}, nil, "missing/pt"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			runCommand, mkdirTemp = fakeBuild(""), os.MkdirTemp
+			if tc.set != nil {
+				tc.set()
+			}
+			pipetest(append([]string{"build"}, tc.args...)...).want(t, 2, tc.want)
+		})
+	}
+}

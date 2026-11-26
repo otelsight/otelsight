@@ -15,3 +15,7 @@ Upgrade answers "what changes in my output if we move to Collector vX?":
 
 This is the one command that needs the network and a Go toolchain (Go 1.26 or newer). A dev build
 needs `--source`. `--keep` keeps the scratch directory for inspection.
+
+This repository uses `upgrade` on itself: a weekly workflow opens a PR for each new Collector release
+with the upgrade report of every example suite, so behavior changes in upstream components are
+reviewed before pipetest moves to them.

@@ -1,0 +1,33 @@
+# init
+
+```
+pipetest init --config <collector.yaml> [-o pipetest.yaml] [--force] [--no-run]
+```
+
+Init starts a test suite for an existing Collector config in one step:
+
+1. It writes a test file with one snapshot test per pipeline that takes data from a receiver
+   (pipelines fed only by connectors are reached through the pipeline upstream of them).
+2. Each test carries a small inline [compact fixture](test-file.md#compact-fixtures) for its
+   signal: a few typical logs, spans or metrics, with documentation values only.
+3. It runs the file with `--update`, so the golden files of the current output exist.
+
+```
+$ pipetest init --config otel/collector.yaml
+skipped traces/sampled: processor "servicegraph" (type servicegraph) is not supported by pipetest; to add it, see .../docs/adding-a-processor.md
+wrote pipetest.yaml: 3 tests
+wrote golden/logs-app.json
+wrote golden/metrics.json
+wrote golden/traces.json
+```
+
+A pipeline pipetest cannot build is skipped and named on stderr, never silently. An existing test
+file is kept unless `--force`; `--no-run` writes only the test file.
+
+The snapshots pin what the config does today, so the next config change shows up as a snapshot
+diff. Then make the suite yours:
+
+- replace the sample `data:` with records like your services send, or with real ones from
+  [`capture`](capture.md) or [`record`](record.md);
+- add `expect:` checks for what each pipeline must do (drop health checks, redact emails);
+- `pipetest run --update`, and review the golden files before committing them.

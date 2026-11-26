@@ -40,11 +40,16 @@ func Exec(ctx context.Context, dir, name string, args ...string) ([]byte, error)
 
 // Options control a build.
 type Options struct {
-	To     string // the target Collector release, for example v0.167.0
-	Source string // a pipetest source tree; empty: the running release from the module cache
-	Work   string // scratch directory
-	Run    Runner
+	To         string // the target Collector release, for example v0.167.0
+	Source     string // a pipetest source tree; empty: the running release from the module cache
+	Work       string // scratch directory
+	Run        Runner
+	Components []Component // processors and connectors to add, from a builder manifest
+	Label      string      // appended to the version, default To
 }
+
+// GeneratedFile is where Build registers Components in the source copy.
+const GeneratedFile = "internal/engine/zz_manifest.go"
 
 // Build compiles pipetest with every Collector module at opts.To and returns
 // the binary's path. It needs the network to download modules.
@@ -94,8 +99,19 @@ func Build(ctx context.Context, opts Options) (string, error) {
 	if len(args) == 1 {
 		return "", errors.New("go.mod requires no v0 Collector module")
 	}
-	bin := filepath.Join(opts.Work, "pipetest-"+opts.To)
-	ldflags := fmt.Sprintf("-X %s/internal/version.Collector=%s -X %s/internal/version.Version=%s+%s", Module, opts.To, Module, version.Version, opts.To)
+	if len(opts.Components) > 0 {
+		mods, err := register(dir, opts.Components, opts.To)
+		if err != nil {
+			return "", err
+		}
+		args = append(args, mods...)
+	}
+	label := opts.Label
+	if label == "" {
+		label = opts.To
+	}
+	bin := filepath.Join(opts.Work, "pipetest-"+label)
+	ldflags := fmt.Sprintf("-X %s/internal/version.Collector=%s -X %s/internal/version.Version=%s+%s", Module, opts.To, Module, version.Version, label)
 	for _, step := range [][]string{args, {"mod", "tidy"}, {"build", "-ldflags", ldflags, "-o", bin, "./cmd/pipetest"}} {
 		if _, err := opts.Run(ctx, dir, "go", step...); err != nil {
 			return "", err
