@@ -96,6 +96,7 @@ test/repo/             CLAUDE.md budget and links, dashes, schema vs Go types
   that keep connections open: always pair it with a forced `Stop` after a grace.
 - **Compression codecs must be linked by the binary**, not just a test: `test/repo` checks
   `go list -deps ./cmd/pipetest`. Exporters are `otlp_grpc` (`otlp` is a deprecated alias).
+- **actionlint runs shellcheck** on `run:` scripts in CI: have `shellcheck` on PATH locally too.
 - **Releases:** release-please on `main`, then goreleaser (cosign, SBOM) and provenance. Actions are
   pinned by SHA (`# vX` comment); resolve annotated tags to the commit (`^{}`).
 - **Fork PRs** get a read-only token: the comment fails, the job summary still has the report.
