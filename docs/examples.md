@@ -1,0 +1,124 @@
+# Examples
+
+Every example is a directory in
+[`examples/`](https://github.com/paulojmdias/pipetest/tree/main/examples) that runs in CI
+(`make examples` and the PR workflow). The files below are included from the repository as they
+are, so what you read is what runs. To try one:
+
+```sh
+git clone https://github.com/paulojmdias/pipetest && cd pipetest/examples/operator
+pipetest run
+```
+
+| Example | Config | Shows |
+|---|---|---|
+| [basic](#basic) | a Collector config | logs and traces, fixtures, snapshots, a cost diff |
+| [connectors](#connectors) | a Collector config | `routing`, `count`, `spanmetrics` |
+| [Helm: collector chart](#helm-the-opentelemetry-collector-chart) | Helm values | the chart's `config` block, the `fanout` values file |
+| [Helm: kube-stack chart](#helm-the-opentelemetry-kube-stack-chart) | Helm values | one of several collectors, `values.yaml#daemon` |
+| [Operator](#the-opentelemetry-operator) | an `OpenTelemetryCollector` manifest | one of two resources, `collector.yaml#gateway` |
+| [Kubernetes recording](#recording-in-kubernetes) | manifests | `pipetest record` in a cluster |
+| [Workflows](#workflows) | GitHub Actions | the PR check and a fixture refresh |
+
+## basic
+
+Logs and traces through `filter`, `transform`, `redaction` and `attributes`, with OTLP JSON
+fixtures, compact `data:` fixtures and snapshots. `collector.no-health-filter.yaml` is the change
+the [README](https://github.com/paulojmdias/pipetest#readme) diffs.
+
+```yaml title="examples/basic/pipetest.yaml"
+--8<-- "examples/basic/pipetest.yaml"
+```
+
+## connectors
+
+A `routing` connector splits logs by namespace, `count` turns logs into metrics and
+`spanmetrics` turns spans into RED metrics; `output:` checks the pipeline a connector feeds.
+
+```yaml title="examples/connectors/pipetest.yaml"
+--8<-- "examples/connectors/pipetest.yaml"
+```
+
+## Helm: the opentelemetry-collector chart
+
+The values file you pass to `helm install` is the config. pipetest reads its `config` block,
+merged over the chart's default `memory_limiter` and `batch`.
+
+```yaml title="examples/helm/values.yaml"
+--8<-- "examples/helm/values.yaml"
+```
+
+```yaml title="examples/helm/pipetest.yaml"
+--8<-- "examples/helm/pipetest.yaml"
+```
+
+To record real traffic, [`fanout`](fanout.md) writes a second values file; yours stays as it is:
+
+```sh
+pipetest fanout --config values.yaml --endpoint pipetest-record.observability.svc:4317 --insecure -o pipetest-fanout.yaml
+helm upgrade <release> open-telemetry/opentelemetry-collector -f values.yaml -f pipetest-fanout.yaml
+```
+
+## Helm: the opentelemetry-kube-stack chart
+
+The kube-stack chart deploys several Collectors, each under `collectors.<name>.config`;
+`#daemon` picks one.
+
+```yaml title="examples/kube-stack/values.yaml"
+--8<-- "examples/kube-stack/values.yaml"
+```
+
+```yaml title="examples/kube-stack/pipetest.yaml"
+--8<-- "examples/kube-stack/pipetest.yaml"
+```
+
+The `fanout` values file has the same `collectors.daemon.config` path, so Helm merges it over yours:
+
+```sh
+pipetest fanout --config values.yaml#daemon --endpoint pipetest-record.observability.svc:4317 --insecure -o pipetest-fanout.yaml
+helm upgrade <release> open-telemetry/opentelemetry-kube-stack -f values.yaml -f pipetest-fanout.yaml
+```
+
+## The OpenTelemetry Operator
+
+Two `OpenTelemetryCollector` resources in one file, as kept in git; `#gateway` picks the one to
+test. No cluster or Operator is needed.
+
+```yaml title="examples/operator/collector.yaml"
+--8<-- "examples/operator/collector.yaml"
+```
+
+```yaml title="examples/operator/pipetest.yaml"
+--8<-- "examples/operator/pipetest.yaml"
+```
+
+A manifest has no overlay file, so `fanout` prints a snippet to merge into `spec.config`; apply it,
+record, then revert the commit:
+
+```sh
+pipetest fanout --config collector.yaml#gateway --endpoint pipetest-record.observability.svc:4317 --insecure
+```
+
+## Recording in Kubernetes
+
+`pipetest record` as a Job next to the Collector, and the overlay that sends it a copy of the
+traffic. The steps are in [getting real telemetry](getting-real-telemetry.md).
+
+```yaml title="examples/kubernetes/collector-fanout.yaml"
+--8<-- "examples/kubernetes/collector-fanout.yaml"
+```
+
+## Workflows
+
+The PR check, with the config, fixtures, prices and rules in a [settings file](settings.md):
+
+```yaml title="examples/workflows/pipetest.yml"
+--8<-- "examples/workflows/pipetest.yml"
+```
+
+```yaml title="examples/workflows/pipetest.settings.yaml"
+--8<-- "examples/workflows/pipetest.settings.yaml"
+```
+
+`refresh-fixtures.yml` records in staging on a schedule and opens a PR with the new fixtures:
+see [getting real telemetry](getting-real-telemetry.md).

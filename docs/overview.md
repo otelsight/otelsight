@@ -11,6 +11,7 @@ comment with the cost impact.
 - Collectors deployed with Helm or the Operator: [Helm and Kubernetes](helm.md).
 - Writing tests: [the test file](test-file.md), with fixtures as files or compact YAML.
 - In CI: [the GitHub Action](action.md).
+- Working examples for every kind of config, Helm and the Operator included: [examples](examples.md).
 - Fixtures from real traffic, PII and Kubernetes: [getting real telemetry](getting-real-telemetry.md).
 
 Install with `go install github.com/paulojmdias/pipetest/cmd/pipetest@latest`, a binary from the

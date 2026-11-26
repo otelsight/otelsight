@@ -116,3 +116,6 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
     `examples/helm`; each README shows its `fanout` step. All three run in `make examples` and the
     PR workflow, and `TestKubernetesExamples` pins each fanout overlay. Every config plus its
     overlay passes `otelcol-contrib 0.166.0 validate`.
+  - **An Examples page** (owner: "create the Examples page"): `docs/examples.md` includes each
+    example's files with `pymdownx.snippets` (`check_paths`, so a moved file fails the build), with
+    a table of what each shows and the `fanout` step for Helm, kube-stack and the Operator.
