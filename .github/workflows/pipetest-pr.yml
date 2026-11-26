@@ -35,3 +35,6 @@ jobs:
           test-files: |
             examples/basic/pipetest.yaml
             examples/connectors/pipetest.yaml
+            examples/helm/pipetest.yaml
+            examples/kube-stack/pipetest.yaml
+            examples/operator/pipetest.yaml

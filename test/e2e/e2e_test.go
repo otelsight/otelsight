@@ -159,6 +159,26 @@ func TestRunExample(t *testing.T) {
 	pipetest(t, filepath.Join(root, "examples", "connectors"), "run").want(t, 0, "5 passed, 0 failed, 0 errors")
 }
 
+// TestKubernetesExamples runs the suites whose config sits in Helm values or
+// an Operator manifest, and pins the fanout overlay each one gets.
+func TestKubernetesExamples(t *testing.T) {
+	for _, tc := range []struct {
+		dir, config, from, passed string
+	}{
+		{"helm", "values.yaml", "Helm values config", "2 passed"},
+		{"kube-stack", "values.yaml#daemon", "Helm values collectors.daemon.config", "2 passed"},
+		{"operator", "collector.yaml#gateway", "OpenTelemetryCollector gateway", "3 passed"},
+	} {
+		t.Run(tc.dir, func(t *testing.T) {
+			dir := filepath.Join(root, "examples", tc.dir)
+			pipetest(t, dir, "run").want(t, 0, tc.passed+", 0 failed, 0 errors", "info: config from "+tc.from)
+			r := pipetest(t, dir, "fanout", "--config", tc.config, "--endpoint", "pipetest-record.observability.svc:4317", "--insecure")
+			r.want(t, 0)
+			golden(t, "fanout-"+tc.dir+".yaml", r.stdout)
+		})
+	}
+}
+
 func TestRunFilterChangeFails(t *testing.T) {
 	dir := copyDir(t, "examples/basic")
 	if err := os.WriteFile(filepath.Join(dir, "collector.yaml"), []byte(read(t, filepath.Join(dir, "collector.filter-broad.yaml"))), 0o644); err != nil {

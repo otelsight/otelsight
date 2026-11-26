@@ -64,7 +64,7 @@ internal/scaffold/     init (a snapshot test per entry pipeline), fanout (the re
 internal/upgrade/      rebuild at another release (upgrade) or from an ocb manifest (build)
 internal/version/      pipetest and Collector versions
 action.yml, action/    composite Action: install.sh, run.sh, comment.sh
-examples/              basic, connectors (routing, count, spanmetrics), helm, kubernetes, workflows
+examples/              basic, connectors (routing, count, spanmetrics), helm, kube-stack, operator, kubernetes, workflows
 Dockerfile             distroless image, built by goreleaser dockers_v2
 scripts/               bump-collector.sh (the weekly collector-bump workflow runs it)
 website/               landing page (overrides/home.html) of the mkdocs site; docs/ is the rest

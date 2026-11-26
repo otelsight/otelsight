@@ -1,0 +1,27 @@
+# pipetest fanout: copies what enters the processors of collector.yaml to pipetest record at pipetest-record.observability.svc:4317.
+# Load it next to the config, on ONE replica, only while recording:
+#   merge it into OpenTelemetryCollector gateway (a manifest has no overlay file), and take it out again after recording
+# Each pipeline below has the same receivers as yours and no processors, so the
+# recorder sees the data your processors receive. Your own pipelines are unchanged.
+# TLS is off (--insecure): for a recorder inside the cluster only.
+exporters:
+  otlp_grpc/pipetest-record:
+    endpoint: pipetest-record.observability.svc:4317
+    retry_on_failure:
+      enabled: false
+    sending_queue:
+      queue_size: 100
+    tls:
+      insecure: true
+service:
+  pipelines:
+    logs/pipetest-record:
+      exporters:
+        - otlp_grpc/pipetest-record
+      receivers:
+        - otlp
+    traces/pipetest-record:
+      exporters:
+        - otlp_grpc/pipetest-record
+      receivers:
+        - otlp

@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=../../schema/pipetest.schema.json
+# The config is the gateway's OpenTelemetryCollector manifest itself.
+config: collector.yaml#gateway
+tests:
+  - name: drops health checks and debug logs
+    pipeline: logs
+    data:
+      resource: { service.name: checkout, k8s.namespace.name: shop }
+      logs:
+        - { body: GET /healthz, severity: INFO, attributes: { url.path: /healthz } }
+        - { body: cache miss, severity: DEBUG }
+        - { body: payment failed, severity: ERROR, attributes: { url.path: /api/pay } }
+    expect:
+      count: 1
+      all: 'severity_number >= SEVERITY_NUMBER_ERROR'
+
+  - name: tags every log with the environment and redacts emails
+    pipeline: logs
+    data:
+      resource: { service.name: checkout }
+      logs:
+        - { body: order placed, severity: INFO, attributes: { user.email: jane@example.com } }
+    expect:
+      all: 'resource.attributes["deployment.environment.name"] == "production"'
+      none: 'IsMatch(attributes["user.email"], "@")'
+    snapshot: golden/logs.json
+
+  - name: 5xx server spans are errors
+    pipeline: traces
+    data:
+      resource: { service.name: checkout }
+      spans:
+        - { name: POST /pay, kind: server, attributes: { http.response.status_code: 503 } }
+        - { name: GET /cart, kind: server, attributes: { http.response.status_code: 200 } }
+    expect:
+      count: 2
+      any: 'span.status.code == STATUS_CODE_ERROR and span.name == "POST /pay"'

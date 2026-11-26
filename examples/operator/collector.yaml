@@ -1,0 +1,79 @@
+# Two OpenTelemetryCollector resources of the OpenTelemetry Operator
+# (https://github.com/open-telemetry/opentelemetry-operator), as kept in git and
+# applied with kubectl or Argo CD. pipetest reads spec.config of the one named
+# after the #: collector.yaml#gateway. No cluster or operator is needed.
+apiVersion: opentelemetry.io/v1beta1
+kind: OpenTelemetryCollector
+metadata:
+  name: agent
+  namespace: observability
+spec:
+  mode: daemonset
+  config:
+    receivers:
+      otlp:
+        protocols:
+          grpc: { endpoint: 0.0.0.0:4317 }
+    processors:
+      memory_limiter: { check_interval: 1s, limit_percentage: 80, spike_limit_percentage: 25 }
+    exporters:
+      otlp_grpc:
+        endpoint: gateway-collector.observability.svc:4317
+        tls: { insecure: true } # inside the cluster, to the gateway below
+    service:
+      pipelines:
+        logs: { receivers: [otlp], processors: [memory_limiter], exporters: [otlp_grpc] }
+        traces: { receivers: [otlp], processors: [memory_limiter], exporters: [otlp_grpc] }
+---
+apiVersion: opentelemetry.io/v1beta1
+kind: OpenTelemetryCollector
+metadata:
+  name: gateway
+  namespace: observability
+spec:
+  mode: deployment
+  replicas: 3
+  config:
+    receivers:
+      otlp:
+        protocols:
+          grpc: { endpoint: 0.0.0.0:4317 }
+    processors:
+      memory_limiter: { check_interval: 1s, limit_percentage: 80, spike_limit_percentage: 25 }
+      # Drop kubelet probes and debug noise.
+      filter/noise:
+        error_mode: ignore
+        logs:
+          log_record:
+            - 'attributes["url.path"] == "/healthz"'
+            - 'severity_number < SEVERITY_NUMBER_INFO and severity_number != SEVERITY_NUMBER_UNSPECIFIED'
+      # One deployment.environment for every signal.
+      resource/env:
+        attributes:
+          - { key: deployment.environment.name, value: production, action: upsert }
+      # Remove email addresses from attribute values.
+      redaction/email:
+        allow_all_keys: true
+        blocked_values:
+          - '[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}'
+        summary: silent
+      # Server spans that fail are errors, whatever the instrumentation set.
+      transform/status:
+        error_mode: ignore
+        trace_statements:
+          - set(span.status.code, STATUS_CODE_ERROR) where span.kind == SPAN_KIND_SERVER and span.attributes["http.response.status_code"] >= 500
+    exporters:
+      otlp_grpc:
+        endpoint: otlp.example.com:4317
+        sending_queue:
+          batch: { flush_timeout: 200ms }
+    service:
+      pipelines:
+        logs:
+          receivers: [otlp]
+          processors: [memory_limiter, filter/noise, resource/env, redaction/email]
+          exporters: [otlp_grpc]
+        traces:
+          receivers: [otlp]
+          processors: [memory_limiter, resource/env, transform/status]
+          exporters: [otlp_grpc]

@@ -7,9 +7,9 @@ already keep in git:
 
 | You deploy with | Point pipetest at | It reads |
 |---|---|---|
-| the `opentelemetry-collector` chart | your values file | `config`, merged over the chart's default `memory_limiter` and `batch`; or `alternateConfig` |
-| the `opentelemetry-kube-stack` chart | your values file, `values.yaml#<collector>` | `collectors.<collector>.config` |
-| the OpenTelemetry Operator | the manifest | `spec.config` of the `OpenTelemetryCollector` (v1beta1 map or v1alpha1 string) |
+| the `opentelemetry-collector` chart ([example](https://github.com/paulojmdias/pipetest/tree/main/examples/helm)) | your values file | `config`, merged over the chart's default `memory_limiter` and `batch`; or `alternateConfig` |
+| the `opentelemetry-kube-stack` chart ([example](https://github.com/paulojmdias/pipetest/tree/main/examples/kube-stack)) | your values file, `values.yaml#<collector>` | `collectors.<collector>.config` |
+| the OpenTelemetry Operator ([example](https://github.com/paulojmdias/pipetest/tree/main/examples/operator)) | the manifest | `spec.config` of the `OpenTelemetryCollector` (v1beta1 map or v1alpha1 string) |
 | anything that renders a ConfigMap | `helm template` / `kustomize build` output | the ConfigMap key holding a config (the chart's `relay`) |
 
 No helm, kubectl or cluster is needed. When a file holds several configs (several collectors in
@@ -22,7 +22,8 @@ info: config from Helm values config, with the chart's default memory_limiter an
 PASS  drops health checks and debug logs (3ms)
 ```
 
-A full example: [`examples/helm`](https://github.com/paulojmdias/pipetest/tree/main/examples/helm).
+Full examples, each with its `fanout` step for recording: [`examples/helm`](https://github.com/paulojmdias/pipetest/tree/main/examples/helm),
+[`examples/kube-stack`](https://github.com/paulojmdias/pipetest/tree/main/examples/kube-stack) and [`examples/operator`](https://github.com/paulojmdias/pipetest/tree/main/examples/operator).
 
 ## What the chart adds, and why it does not matter here
 

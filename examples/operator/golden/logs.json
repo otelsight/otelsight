@@ -1,0 +1,44 @@
+{
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "deployment.environment.name",
+            "value": {
+              "stringValue": "production"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "checkout"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "logRecords": [
+            {
+              "attributes": [
+                {
+                  "key": "user.email",
+                  "value": {
+                    "stringValue": "****"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "order placed"
+              },
+              "severityNumber": 9,
+              "timeUnixNano": "1735689600000000000"
+            }
+          ],
+          "scope": {}
+        }
+      ]
+    }
+  ]
+}

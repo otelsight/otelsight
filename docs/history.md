@@ -110,3 +110,9 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   - **CI lints workflows with the `kjanat/actionlint` Action** (owner's choice; pinned by SHA,
     v1.17.1): the repository's workflows, then `examples/workflows` by path (its `files` input
     takes paths, not globs). It replaces the `go install` step.
+  - **Examples for every Kubernetes deployment** (owner: "do we have examples for the Helm chart
+    and the Operator?"): `examples/operator` (two `OpenTelemetryCollector` resources, tests on
+    `collector.yaml#gateway`) and `examples/kube-stack` (`values.yaml#daemon`), next to
+    `examples/helm`; each README shows its `fanout` step. All three run in `make examples` and the
+    PR workflow, and `TestKubernetesExamples` pins each fanout overlay. Every config plus its
+    overlay passes `otelcol-contrib 0.166.0 validate`.
