@@ -115,6 +115,21 @@ func TestActionScripts(t *testing.T) {
 		t.Errorf("drift report:\n%s", r)
 	}
 
+	// Only a settings file: no config, fixtures or cost inputs.
+	settings := filepath.Join(tmp, "settings.yaml")
+	if err := os.WriteFile(settings, []byte("config: "+filepath.Join(repo, "collector.yaml")+"\nfixtures: "+filepath.Join(repo, "fixtures", "mixed.otlp.json")+
+		"\ncost-per-gb: 0.30\nmonthly-input: 50TB\ndiff:\n  fail-on: [drop>30%]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	only := append(append([]string(nil), env...), "INPUT_TEST_FILES=", "INPUT_CONFIG=", "INPUT_FIXTURES=", "INPUT_FAIL_ON=", "INPUT_COST_PER_GB=", "INPUT_VOLUME_FACTOR=", "INPUT_SETTINGS="+settings)
+	if o, err := runScript(t, repo, "run.sh", only...); err != nil {
+		t.Fatalf("run.sh: %v\n%s", err, o)
+	}
+	if r := read(t, filepath.Join(tmp, "pipetest-report.md")); !strings.Contains(r, "50.0 TB of OTLP input a month") || !strings.Contains(r, "records out fell 85.7% (more than 30%)") ||
+		!strings.Contains(r, "#### PII\n\n:white_check_mark:") || !strings.Contains(read(t, out), "failed=true") {
+		t.Errorf("settings-only report:\n%s", r)
+	}
+
 	// PII in the fixtures: a caution in the report, and the step fails.
 	raw := filepath.Join(root, "testdata", "capture", "file-exporter.jsonl")
 	policy := filepath.Join(tmp, "policy.yaml")

@@ -7,11 +7,21 @@ branding:
 
 inputs:
   config:
-    description: Path of the Collector config to diff, relative to the repository root.
-    required: true
+    description: >-
+      Path of the Collector config to diff (or Helm values, or a manifest), relative to the
+      repository root. Empty: the one pipetest.settings.yaml names.
+    required: false
+    default: ""
   fixtures:
-    description: Glob of OTLP JSON fixture files.
-    required: true
+    description: "Glob of fixture files. Empty: the one pipetest.settings.yaml names."
+    required: false
+    default: ""
+  settings:
+    description: >-
+      pipetest settings file. Empty: pipetest.settings.yaml at the repository root, when there is
+      one. Inputs win over it.
+    required: false
+    default: ""
   pipeline:
     description: Pipelines to compare, comma-separated. Default every logs, traces and metrics pipeline.
     required: false
@@ -120,6 +130,7 @@ runs:
       shell: bash
       env:
         PIPETEST: ${{ steps.install.outputs.path }}
+        INPUT_SETTINGS: ${{ inputs.settings }}
         INPUT_CONFIG: ${{ inputs.config }}
         INPUT_FIXTURES: ${{ inputs.fixtures }}
         INPUT_PIPELINE: ${{ inputs.pipeline }}

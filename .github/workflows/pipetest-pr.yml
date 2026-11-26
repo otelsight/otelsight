@@ -30,12 +30,8 @@ jobs:
         uses: ./
         with:
           binary: ${{ runner.temp }}/pipetest
-          config: examples/basic/collector.yaml
-          fixtures: examples/basic/fixtures/*.otlp.json
-          # The fixtures stand for one minute of one replica: about 43200 a month.
-          cost-per-gb: "0.30"
-          monthly-input: 50TB
-          fail-on: drop>50%,cost-up>25%,cardinality
+          # Config, fixtures, prices and rules: .github/pipetest.settings.yaml.
+          settings: .github/pipetest.settings.yaml
           test-files: |
             examples/basic/pipetest.yaml
             examples/connectors/pipetest.yaml

@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/paulojmdias/pipetest/main/schema/pipetest.settings.schema.json
+# Copy to the root of the repository that holds your Collector config, next to
+# .github/. The GitHub Action and pipetest on a laptop both read it.
+config: otel/collector.yaml            # or Helm values: deploy/otel/values.yaml
+fixtures: otel/fixtures/*.otlp.json
+
+# The cost model: price per GB of output and what your Collectors receive a month.
+cost-per-gb: 0.30
+monthly-input: 50TB
+exporter-cost: [awss3/archive=0.02]    # optional: exporters priced differently
+
+diff:
+  # drop, grow, bytes-up, bytes-down, series-up, series-down (>N%), cost-up,
+  # cost-down (>N% or >$N a month), cardinality, attrs-added, attrs-removed,
+  # changed, added, removed.
+  fail-on: [drop>30%, cost-up>$1000, cardinality, attrs-removed]

@@ -7,21 +7,33 @@ set -uo pipefail
 report="$RUNNER_TEMP/pipetest-report.md"
 failed=false
 
-args=(diff --config "$INPUT_CONFIG" --fixtures "$INPUT_FIXTURES" --base "$INPUT_BASE" --format markdown)
+# A settings file (the settings input, else pipetest.settings.yaml at the
+# repository root, found by pipetest itself) fills in every flag not passed.
+if [[ -n "${INPUT_SETTINGS:-}" ]]; then
+  export PIPETEST_SETTINGS="$INPUT_SETTINGS"
+fi
+
+args=(diff --base "$INPUT_BASE" --format markdown)
+if [[ -n "${INPUT_CONFIG:-}" ]]; then
+  args+=(--config "$INPUT_CONFIG")
+fi
+if [[ -n "${INPUT_FIXTURES:-}" ]]; then
+  args+=(--fixtures "$INPUT_FIXTURES")
+fi
 if [[ -n "$INPUT_FAIL_ON" ]]; then
   args+=(--fail-on "$INPUT_FAIL_ON")
 fi
 if [[ -n "${INPUT_COST_PER_GB:-}" ]]; then
   args+=(--cost-per-gb "$INPUT_COST_PER_GB")
-  if [[ -n "${INPUT_VOLUME_FACTOR:-}" ]]; then
-    args+=(--volume-factor "$INPUT_VOLUME_FACTOR")
-  fi
-  if [[ -n "${INPUT_MONTHLY_INPUT:-}" ]]; then
-    args+=(--monthly-input "$INPUT_MONTHLY_INPUT")
-  fi
-  if [[ -n "${INPUT_EXPORTER_COSTS:-}" ]]; then
-    args+=(--exporter-cost "$INPUT_EXPORTER_COSTS")
-  fi
+fi
+if [[ -n "${INPUT_VOLUME_FACTOR:-}" ]]; then
+  args+=(--volume-factor "$INPUT_VOLUME_FACTOR")
+fi
+if [[ -n "${INPUT_MONTHLY_INPUT:-}" ]]; then
+  args+=(--monthly-input "$INPUT_MONTHLY_INPUT")
+fi
+if [[ -n "${INPUT_EXPORTER_COSTS:-}" ]]; then
+  args+=(--exporter-cost "$INPUT_EXPORTER_COSTS")
 fi
 if [[ -n "${INPUT_COLLECTOR_VERSION:-}" ]]; then
   args+=(--collector-version "$INPUT_COLLECTOR_VERSION")
@@ -87,7 +99,10 @@ while IFS= read -r file; do
 done <<<"$INPUT_TEST_FILES"
 
 if [[ "${INPUT_PII_CHECK:-true}" == "true" ]]; then
-  pii=(lint --fixtures "$INPUT_FIXTURES")
+  pii=(lint)
+  if [[ -n "${INPUT_FIXTURES:-}" ]]; then
+    pii+=(--fixtures "$INPUT_FIXTURES")
+  fi
   if [[ -n "${INPUT_REDACT_CONFIG:-}" ]]; then
     pii+=(--redact-config "$INPUT_REDACT_CONFIG")
   fi

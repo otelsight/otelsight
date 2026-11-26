@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/paulojmdias/pipetest/internal/cli"
 	"github.com/paulojmdias/pipetest/internal/config"
 	"github.com/paulojmdias/pipetest/internal/fixture"
@@ -229,5 +231,25 @@ func TestSettingsSchemaMatchesFlags(t *testing.T) {
 	}
 	for k := range want {
 		t.Errorf("schema lacks %q", k)
+	}
+}
+
+// TestActionYAML parses action.yml (the e2e tests run its scripts, not the
+// file) and checks every input is handed to a step.
+func TestActionYAML(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(root, "action.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var a struct {
+		Inputs map[string]any `yaml:"inputs"`
+	}
+	if err := yaml.Unmarshal(b, &a); err != nil {
+		t.Fatalf("action.yml: %v", err)
+	}
+	for name := range a.Inputs {
+		if !regexp.MustCompile(`inputs\.` + regexp.QuoteMeta(name) + `[^A-Za-z0-9_-]`).Match(b) {
+			t.Errorf("input %s is not used by any step", name)
+		}
 	}
 }

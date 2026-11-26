@@ -126,6 +126,7 @@
 .pt-steps p { margin: 0; color: var(--pt-muted); font-size: 0.85rem; line-height: 1.6; }
 
 .pt-split { display: grid; grid-template-columns: 1fr 1.2fr; gap: 2.5rem; align-items: center; }
+.pt-split--even { grid-template-columns: 1fr 1fr; gap: 1.25rem; align-items: stretch; margin-bottom: 1.5rem; }
 .md-typeset .pt-code {
   margin: 0; padding: 1.1rem 1.25rem; border-radius: 0.6rem; overflow-x: auto;
   background: var(--pt-code-bg); color: var(--pt-code-ink); font-size: 0.76rem; line-height: 1.6;

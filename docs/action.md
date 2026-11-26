@@ -35,19 +35,28 @@ steps:
       fetch-depth: 0    # diff reads the base config with git show
   - uses: paulojmdias/pipetest@v0.1.0 # or a commit SHA
     with:
-      config: otel/collector.yaml
-      fixtures: otel/fixtures/*.otlp.json
-      test-files: |
-        otel/pipetest.yaml
-      cost-per-gb: "0.30"
-      monthly-input: 50TB
-      fail-on: drop>30%,cost-up>$50,cardinality,attrs-removed
+      test-files: otel/pipetest.yaml
 ```
+
+Everything else lives in the repository, in [`pipetest.settings.yaml`](settings.md) at its root,
+which pipetest on a laptop reads too:
+
+```yaml
+config: otel/collector.yaml
+fixtures: otel/fixtures/*.otlp.json
+cost-per-gb: 0.30
+monthly-input: 50TB
+diff:
+  fail-on: [drop>30%, cost-up>$1000, cardinality, attrs-removed]
+```
+
+Every setting can also be an input (below); an input wins over the file.
 
 | input | default | meaning |
 |---|---|---|
-| `config` | required | Collector config, Helm values or a manifest (`file#name` picks one; see [Helm](helm.md)), relative to the repository root |
-| `fixtures` | required | glob of fixture files |
+| `config` | from the settings | Collector config, Helm values or a manifest (`file#name` picks one; see [Helm](helm.md)), relative to the repository root |
+| `fixtures` | from the settings | glob of fixture files |
+| `settings` | `pipetest.settings.yaml` at the root | the [settings file](settings.md) with the defaults for every input below |
 | `pipeline` | every logs, traces and metrics pipeline | comma-separated pipelines to compare |
 | `base` | the PR base SHA | git ref of the base config |
 | `fail-on` | none | [diff rules](diff.md#fail-on-rules), both directions: `drop`, `grow`, `bytes-up`, `bytes-down`, `cost-up`, `cost-down`, `series-up`, `series-down`, `cardinality`, `attrs-added`, `attrs-removed`, `changed`, `added`, `removed` |

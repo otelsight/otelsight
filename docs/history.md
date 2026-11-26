@@ -87,3 +87,8 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
     `pipetest.yaml`, the test file) sets flag defaults, top level or per command, found up to the
     repository root, strict keys, paths relative to the file, and a schema `test/repo` keeps in
     step with the flags.
+  - **The Action reads the settings file** (owner: "the action should support a config file on
+    the repo"): `config` and `fixtures` are optional, only inputs that are set become flags, a
+    `settings` input names a file elsewhere, and the cost inputs no longer depend on
+    `cost-per-gb` being an input. The repository's own PR workflow uses
+    `.github/pipetest.settings.yaml`; the examples and the site show a workflow of one input.
