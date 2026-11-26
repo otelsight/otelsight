@@ -83,8 +83,11 @@ func TestActionScripts(t *testing.T) {
 			t.Errorf("report lacks %q:\n%s", want, report)
 		}
 	}
-	if !strings.HasSuffix(report, "This comment is updated on every push.</sub>\n") || strings.Index(report, "<sub>") < strings.LastIndex(report, "<b>pipetest.yaml</b>") {
+	if !strings.HasSuffix(report, "This comment is updated on every push.</sub>\n") || strings.Index(report, "<sub>pipetest ") < strings.LastIndex(report, "<b>pipetest.yaml</b>") {
 		t.Errorf("footer is not last:\n%s", report)
+	}
+	if basis := strings.Index(report, "<sub>Monthly cost at"); basis < 0 || basis > strings.Index(report, "<details>") {
+		t.Errorf("the cost basis is not under the table:\n%s", report)
 	}
 	if strings.Count(report, "<b>pipetest.yaml</b>") != 2 || strings.Count(report, "#### Tests") != 1 {
 		t.Error("test files were not each run once")

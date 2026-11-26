@@ -78,9 +78,10 @@ while IFS= read -r file; do
 done <<<"$INPUT_TEST_FILES"
 
 # Keep the footer last: move it below the test results.
-footer=$(grep '^<sub>' "$report" || true)
+pattern='^<sub>.*This comment is updated on every push.</sub>$'
+footer=$(grep "$pattern" "$report" || true)
 if [[ -n "$footer" ]]; then
-  grep -v '^<sub>' "$report" >"$report.tmp" && mv "$report.tmp" "$report"
+  grep -v "$pattern" "$report" >"$report.tmp" && mv "$report.tmp" "$report"
   printf '\n%s\n' "$footer" >>"$report"
 fi
 
