@@ -95,14 +95,16 @@ Start with [getting started](docs/getting-started.md).
 `resource`, `redaction`, `probabilistic_sampler`, `groupbyattrs`, `logdedup`, `cumulative_to_delta`
 (alias `cumulativetodelta`), and `memory_limiter` and the deprecated `batch` as passthroughs (so
 existing configs still load; batch in the exporter instead).
-**Connectors:** `count`, `routing`, `forward`. Receivers and exporters are replaced by fixtures and
+**Connectors:** `count`, `routing`, `forward`, `spanmetrics` (driven by a fake clock, so its
+output is stable). Receivers and exporters are replaced by fixtures and
 in-memory sinks. Need another one? See [adding a processor](docs/adding-a-processor.md).
 
 ## Roadmap
 
 - A hosted service that keeps diff history per repository.
 - OpAMP: pull the live config of a running Collector to test it.
-- Timer driven connectors such as `spanmetrics` (see [decisions](docs/decisions.md)).
+- Connectors that read the wall clock directly, such as `servicegraph` (see
+  [decisions](docs/decisions.md)).
 
 ## License
 

@@ -75,7 +75,7 @@ func TestRegistry(t *testing.T) {
 			t.Errorf("processor %s missing from %v", want, procs)
 		}
 	}
-	for _, want := range []string{"count", "routing", "forward"} {
+	for _, want := range []string{"count", "routing", "forward", "spanmetrics"} {
 		if !contains(conns, want) {
 			t.Errorf("connector %s missing from %v", want, conns)
 		}
@@ -162,7 +162,7 @@ func TestBuildErrors(t *testing.T) {
 		{"unknown key", "processors:\n  filter:\n    bogus: 1\nservice:\n  pipelines:\n    logs:\n      processors: [filter]\n", "logs", "processor filter:"},
 		{"invalid config", "processors:\n  memory_limiter: {}\nservice:\n  pipelines:\n    logs:\n      processors: [memory_limiter]\n", "logs", "processor memory_limiter:"},
 		{"signal not supported", "processors:\n  cumulativetodelta: {}\nservice:\n  pipelines:\n    logs:\n      processors: [cumulativetodelta]\n", "logs", "processor cumulativetodelta in pipeline logs"},
-		{"unsupported connector", "connectors:\n  spanmetrics: {}\nservice:\n  pipelines:\n    traces:\n      exporters: [spanmetrics]\n    metrics:\n      receivers: [spanmetrics]\n", "traces", `connector "spanmetrics" (type spanmetrics) is not supported`},
+		{"unsupported connector", "connectors:\n  servicegraph: {}\nservice:\n  pipelines:\n    traces:\n      exporters: [servicegraph]\n    metrics:\n      receivers: [servicegraph]\n", "traces", `connector "servicegraph" (type servicegraph) is not supported`},
 		{"connector unknown key", "connectors:\n  forward: {bogus: 1}\nservice:\n  pipelines:\n    logs:\n      exporters: [forward]\n    logs/b:\n      receivers: [forward]\n", "logs", "connector forward:"},
 		{"no downstream", "connectors:\n  forward: {}\nservice:\n  pipelines:\n    logs:\n      exporters: [forward]\n", "logs", "no pipeline lists it as a receiver"},
 		{"downstream profiles", "connectors:\n  forward: {}\nservice:\n  pipelines:\n    logs:\n      exporters: [forward]\n    profiles:\n      receivers: [forward]\n", "logs", "signal profiles is not supported"},

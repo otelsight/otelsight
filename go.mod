@@ -3,8 +3,10 @@ module github.com/paulojmdias/pipetest
 go 1.26.0
 
 require (
+	github.com/jonboulle/clockwork v0.5.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/connector/countconnector v0.166.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/connector/routingconnector v0.166.0
+	github.com/open-telemetry/opentelemetry-collector-contrib/connector/spanmetricsconnector v0.166.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/pkg/ottl v1.5.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/processor/attributesprocessor v0.166.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/processor/cumulativetodeltaprocessor v0.166.0

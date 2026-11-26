@@ -1,0 +1,568 @@
+{
+  "resourceMetrics": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "k8s.namespace.name",
+            "value": {
+              "stringValue": "shop"
+            }
+          },
+          {
+            "key": "k8s.pod.name",
+            "value": {
+              "stringValue": "checkout-7d9f-x2k"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "checkout"
+            }
+          }
+        ]
+      },
+      "scopeMetrics": [
+        {
+          "metrics": [
+            {
+              "histogram": {
+                "aggregationTemporality": 2,
+                "dataPoints": [
+                  {
+                    "attributes": [
+                      {
+                        "key": "collector.instance.id",
+                        "value": {
+                          "stringValue": "pipetest"
+                        }
+                      },
+                      {
+                        "key": "service.name",
+                        "value": {
+                          "stringValue": "checkout"
+                        }
+                      },
+                      {
+                        "key": "span.kind",
+                        "value": {
+                          "stringValue": "SPAN_KIND_SERVER"
+                        }
+                      },
+                      {
+                        "key": "span.name",
+                        "value": {
+                          "stringValue": "GET /api/cart"
+                        }
+                      },
+                      {
+                        "key": "status.code",
+                        "value": {
+                          "stringValue": "STATUS_CODE_UNSET"
+                        }
+                      }
+                    ],
+                    "bucketCounts": [
+                      "0",
+                      "0",
+                      "0",
+                      "0"
+                    ],
+                    "explicitBounds": [
+                      10,
+                      50,
+                      250
+                    ],
+                    "startTimeUnixNano": "1735689600000000000",
+                    "sum": 0,
+                    "timeUnixNano": "1735689660000000000"
+                  },
+                  {
+                    "attributes": [
+                      {
+                        "key": "collector.instance.id",
+                        "value": {
+                          "stringValue": "pipetest"
+                        }
+                      },
+                      {
+                        "key": "service.name",
+                        "value": {
+                          "stringValue": "checkout"
+                        }
+                      },
+                      {
+                        "key": "span.kind",
+                        "value": {
+                          "stringValue": "SPAN_KIND_SERVER"
+                        }
+                      },
+                      {
+                        "key": "span.name",
+                        "value": {
+                          "stringValue": "POST /api/checkout"
+                        }
+                      },
+                      {
+                        "key": "status.code",
+                        "value": {
+                          "stringValue": "STATUS_CODE_ERROR"
+                        }
+                      }
+                    ],
+                    "bucketCounts": [
+                      "0",
+                      "0",
+                      "0",
+                      "0"
+                    ],
+                    "explicitBounds": [
+                      10,
+                      50,
+                      250
+                    ],
+                    "startTimeUnixNano": "1735689600000000000",
+                    "sum": 0,
+                    "timeUnixNano": "1735689660000000000"
+                  },
+                  {
+                    "attributes": [
+                      {
+                        "key": "collector.instance.id",
+                        "value": {
+                          "stringValue": "pipetest"
+                        }
+                      },
+                      {
+                        "key": "service.name",
+                        "value": {
+                          "stringValue": "checkout"
+                        }
+                      },
+                      {
+                        "key": "span.kind",
+                        "value": {
+                          "stringValue": "SPAN_KIND_SERVER"
+                        }
+                      },
+                      {
+                        "key": "span.name",
+                        "value": {
+                          "stringValue": "POST /api/checkout"
+                        }
+                      },
+                      {
+                        "key": "status.code",
+                        "value": {
+                          "stringValue": "STATUS_CODE_UNSET"
+                        }
+                      }
+                    ],
+                    "bucketCounts": [
+                      "0",
+                      "0",
+                      "0",
+                      "0"
+                    ],
+                    "explicitBounds": [
+                      10,
+                      50,
+                      250
+                    ],
+                    "startTimeUnixNano": "1735689600000000000",
+                    "sum": 0,
+                    "timeUnixNano": "1735689660000000000"
+                  },
+                  {
+                    "attributes": [
+                      {
+                        "key": "collector.instance.id",
+                        "value": {
+                          "stringValue": "pipetest"
+                        }
+                      },
+                      {
+                        "key": "service.name",
+                        "value": {
+                          "stringValue": "checkout"
+                        }
+                      },
+                      {
+                        "key": "span.kind",
+                        "value": {
+                          "stringValue": "SPAN_KIND_SERVER"
+                        }
+                      },
+                      {
+                        "key": "span.name",
+                        "value": {
+                          "stringValue": "GET /api/cart"
+                        }
+                      },
+                      {
+                        "key": "status.code",
+                        "value": {
+                          "stringValue": "STATUS_CODE_UNSET"
+                        }
+                      }
+                    ],
+                    "bucketCounts": [
+                      "1",
+                      "1",
+                      "0",
+                      "0"
+                    ],
+                    "count": "2",
+                    "explicitBounds": [
+                      10,
+                      50,
+                      250
+                    ],
+                    "startTimeUnixNano": "1735689600000000000",
+                    "sum": 21,
+                    "timeUnixNano": "1735689720000000000"
+                  },
+                  {
+                    "attributes": [
+                      {
+                        "key": "collector.instance.id",
+                        "value": {
+                          "stringValue": "pipetest"
+                        }
+                      },
+                      {
+                        "key": "service.name",
+                        "value": {
+                          "stringValue": "checkout"
+                        }
+                      },
+                      {
+                        "key": "span.kind",
+                        "value": {
+                          "stringValue": "SPAN_KIND_SERVER"
+                        }
+                      },
+                      {
+                        "key": "span.name",
+                        "value": {
+                          "stringValue": "POST /api/checkout"
+                        }
+                      },
+                      {
+                        "key": "status.code",
+                        "value": {
+                          "stringValue": "STATUS_CODE_ERROR"
+                        }
+                      }
+                    ],
+                    "bucketCounts": [
+                      "0",
+                      "0",
+                      "1",
+                      "0"
+                    ],
+                    "count": "1",
+                    "explicitBounds": [
+                      10,
+                      50,
+                      250
+                    ],
+                    "startTimeUnixNano": "1735689600000000000",
+                    "sum": 210,
+                    "timeUnixNano": "1735689720000000000"
+                  },
+                  {
+                    "attributes": [
+                      {
+                        "key": "collector.instance.id",
+                        "value": {
+                          "stringValue": "pipetest"
+                        }
+                      },
+                      {
+                        "key": "service.name",
+                        "value": {
+                          "stringValue": "checkout"
+                        }
+                      },
+                      {
+                        "key": "span.kind",
+                        "value": {
+                          "stringValue": "SPAN_KIND_SERVER"
+                        }
+                      },
+                      {
+                        "key": "span.name",
+                        "value": {
+                          "stringValue": "POST /api/checkout"
+                        }
+                      },
+                      {
+                        "key": "status.code",
+                        "value": {
+                          "stringValue": "STATUS_CODE_UNSET"
+                        }
+                      }
+                    ],
+                    "bucketCounts": [
+                      "0",
+                      "2",
+                      "0",
+                      "0"
+                    ],
+                    "count": "2",
+                    "explicitBounds": [
+                      10,
+                      50,
+                      250
+                    ],
+                    "startTimeUnixNano": "1735689600000000000",
+                    "sum": 83,
+                    "timeUnixNano": "1735689720000000000"
+                  }
+                ]
+              },
+              "name": "red.duration",
+              "unit": "ms"
+            },
+            {
+              "name": "red.calls",
+              "sum": {
+                "aggregationTemporality": 2,
+                "dataPoints": [
+                  {
+                    "asInt": "0",
+                    "attributes": [
+                      {
+                        "key": "collector.instance.id",
+                        "value": {
+                          "stringValue": "pipetest"
+                        }
+                      },
+                      {
+                        "key": "service.name",
+                        "value": {
+                          "stringValue": "checkout"
+                        }
+                      },
+                      {
+                        "key": "span.kind",
+                        "value": {
+                          "stringValue": "SPAN_KIND_SERVER"
+                        }
+                      },
+                      {
+                        "key": "span.name",
+                        "value": {
+                          "stringValue": "GET /api/cart"
+                        }
+                      },
+                      {
+                        "key": "status.code",
+                        "value": {
+                          "stringValue": "STATUS_CODE_UNSET"
+                        }
+                      }
+                    ],
+                    "startTimeUnixNano": "1735689600000000000",
+                    "timeUnixNano": "1735689660000000000"
+                  },
+                  {
+                    "asInt": "0",
+                    "attributes": [
+                      {
+                        "key": "collector.instance.id",
+                        "value": {
+                          "stringValue": "pipetest"
+                        }
+                      },
+                      {
+                        "key": "service.name",
+                        "value": {
+                          "stringValue": "checkout"
+                        }
+                      },
+                      {
+                        "key": "span.kind",
+                        "value": {
+                          "stringValue": "SPAN_KIND_SERVER"
+                        }
+                      },
+                      {
+                        "key": "span.name",
+                        "value": {
+                          "stringValue": "POST /api/checkout"
+                        }
+                      },
+                      {
+                        "key": "status.code",
+                        "value": {
+                          "stringValue": "STATUS_CODE_ERROR"
+                        }
+                      }
+                    ],
+                    "startTimeUnixNano": "1735689600000000000",
+                    "timeUnixNano": "1735689660000000000"
+                  },
+                  {
+                    "asInt": "0",
+                    "attributes": [
+                      {
+                        "key": "collector.instance.id",
+                        "value": {
+                          "stringValue": "pipetest"
+                        }
+                      },
+                      {
+                        "key": "service.name",
+                        "value": {
+                          "stringValue": "checkout"
+                        }
+                      },
+                      {
+                        "key": "span.kind",
+                        "value": {
+                          "stringValue": "SPAN_KIND_SERVER"
+                        }
+                      },
+                      {
+                        "key": "span.name",
+                        "value": {
+                          "stringValue": "POST /api/checkout"
+                        }
+                      },
+                      {
+                        "key": "status.code",
+                        "value": {
+                          "stringValue": "STATUS_CODE_UNSET"
+                        }
+                      }
+                    ],
+                    "startTimeUnixNano": "1735689600000000000",
+                    "timeUnixNano": "1735689660000000000"
+                  },
+                  {
+                    "asInt": "1",
+                    "attributes": [
+                      {
+                        "key": "collector.instance.id",
+                        "value": {
+                          "stringValue": "pipetest"
+                        }
+                      },
+                      {
+                        "key": "service.name",
+                        "value": {
+                          "stringValue": "checkout"
+                        }
+                      },
+                      {
+                        "key": "span.kind",
+                        "value": {
+                          "stringValue": "SPAN_KIND_SERVER"
+                        }
+                      },
+                      {
+                        "key": "span.name",
+                        "value": {
+                          "stringValue": "POST /api/checkout"
+                        }
+                      },
+                      {
+                        "key": "status.code",
+                        "value": {
+                          "stringValue": "STATUS_CODE_ERROR"
+                        }
+                      }
+                    ],
+                    "startTimeUnixNano": "1735689600000000000",
+                    "timeUnixNano": "1735689720000000000"
+                  },
+                  {
+                    "asInt": "2",
+                    "attributes": [
+                      {
+                        "key": "collector.instance.id",
+                        "value": {
+                          "stringValue": "pipetest"
+                        }
+                      },
+                      {
+                        "key": "service.name",
+                        "value": {
+                          "stringValue": "checkout"
+                        }
+                      },
+                      {
+                        "key": "span.kind",
+                        "value": {
+                          "stringValue": "SPAN_KIND_SERVER"
+                        }
+                      },
+                      {
+                        "key": "span.name",
+                        "value": {
+                          "stringValue": "GET /api/cart"
+                        }
+                      },
+                      {
+                        "key": "status.code",
+                        "value": {
+                          "stringValue": "STATUS_CODE_UNSET"
+                        }
+                      }
+                    ],
+                    "startTimeUnixNano": "1735689600000000000",
+                    "timeUnixNano": "1735689720000000000"
+                  },
+                  {
+                    "asInt": "2",
+                    "attributes": [
+                      {
+                        "key": "collector.instance.id",
+                        "value": {
+                          "stringValue": "pipetest"
+                        }
+                      },
+                      {
+                        "key": "service.name",
+                        "value": {
+                          "stringValue": "checkout"
+                        }
+                      },
+                      {
+                        "key": "span.kind",
+                        "value": {
+                          "stringValue": "SPAN_KIND_SERVER"
+                        }
+                      },
+                      {
+                        "key": "span.name",
+                        "value": {
+                          "stringValue": "POST /api/checkout"
+                        }
+                      },
+                      {
+                        "key": "status.code",
+                        "value": {
+                          "stringValue": "STATUS_CODE_UNSET"
+                        }
+                      }
+                    ],
+                    "startTimeUnixNano": "1735689600000000000",
+                    "timeUnixNano": "1735689720000000000"
+                  }
+                ],
+                "isMonotonic": true
+              }
+            }
+          ],
+          "scope": {
+            "name": "spanmetricsconnector"
+          }
+        }
+      ]
+    }
+  ]
+}

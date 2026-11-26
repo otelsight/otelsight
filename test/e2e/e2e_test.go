@@ -156,7 +156,7 @@ func TestRunExample(t *testing.T) {
 	golden(t, "run.stderr.txt", r.stderr)
 	r = pipetest(t, dir, "run", "--format", "junit")
 	r.want(t, 0, `<testsuites name="pipetest" tests="7" failures="0" errors="0"`)
-	pipetest(t, filepath.Join(root, "examples", "connectors"), "run").want(t, 0, "4 passed, 0 failed, 0 errors")
+	pipetest(t, filepath.Join(root, "examples", "connectors"), "run").want(t, 0, "5 passed, 0 failed, 0 errors")
 }
 
 func TestRunFilterChangeFails(t *testing.T) {

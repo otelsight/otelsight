@@ -13,6 +13,13 @@ connectors:
       - context: resource
         condition: 'attributes["k8s.namespace.name"] == "payments"'
         pipelines: [logs/payments]
+  # RED metrics from spans. pipetest drives its flush ticker with a fake
+  # clock, so the output is the same on every run.
+  spanmetrics:
+    namespace: red
+    histogram:
+      explicit:
+        buckets: [10ms, 50ms, 250ms]
   count:
     logs:
       app.log.count:
@@ -65,6 +72,12 @@ service:
       exporters: [otlp]
     metrics/logcounts:
       receivers: [count]
+      exporters: [otlp]
+    traces/in:
+      receivers: [otlp]
+      exporters: [spanmetrics, otlp]
+    metrics/red:
+      receivers: [spanmetrics]
       exporters: [otlp]
     metrics/app:
       receivers: [otlp]

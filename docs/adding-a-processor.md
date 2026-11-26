@@ -21,8 +21,10 @@ pipetest never skips a component silently: the output would not be what the Coll
 2. Add its `NewFactory()` to the processor or connector list in `Default()`. Deprecated type aliases
    (like `cumulativetodelta` for `cumulative_to_delta`) register themselves.
 3. Check that it is deterministic. If it reads the wall clock, add its output fields to `volatile`
-   in the same file so normalization masks them. If it only emits on a timer, it cannot be tested
-   in-process yet (see `spanmetrics` in [decisions](decisions.md)).
+   in the same file so normalization masks them. If it only emits on a ticker, check whether its
+   factory takes the clock from the context (`clockwork.FromContext(ctx)`): then add it to `timed`
+   with its flush interval and how many flushes show its output, like `spanmetrics` (see
+   [decisions](decisions.md) 9). If it reads `time.Now` directly, it cannot be tested in-process.
 4. Add a test in `internal/engine/engine_test.go` that feeds a fixture through it, and keep coverage
    at 100% (`make cover`).
 5. List it in the README and in `docs/history.md`.

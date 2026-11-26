@@ -26,8 +26,15 @@ Choices made where the spec left room, simplest option first.
    pipelines that use it, normalization removes record timestamps and masks its four `*_timestamp`
    attributes. The `count` connector uses record timestamps when present, so fixtures with timestamps
    are deterministic.
-9. **`spanmetrics` is not registered.** It only emits on a flush timer and stamps the wall clock;
-   testing it would need waits. On the roadmap.
+9. **Timed components run on a fake clock.** `spanmetrics` only emits on a flush ticker and stamps
+   the clock, but its factory takes the clock from the create context (`clockwork.FromContext`).
+   pipetest passes a `clockwork.FakeClock` starting at `engine.FlushEpoch` (2025-01-01T00:00:00Z),
+   and after the fixture advances it one interval per flush, waiting for each export (readiness
+   with `BlockUntilContext`, a bounded wait, no sleeps). Flushes run upstream first. Cumulative
+   `spanmetrics` gets two flushes, because the Collector exports a new series first as a zero start
+   point; delta gets one. Connectors also see a fixed `collector.instance.id` (`pipetest`), which
+   `spanmetrics` would otherwise replace with a random UUID. Components that read `time.Now`
+   directly (for example `servicegraph`) cannot be driven this way and stay unsupported.
 10. **Connectors.** A connector in a pipeline's exporters is built with every pipeline that lists it
     as a receiver, recursively, one instance per (connector, input signal) like the Collector. Every
     pipeline ends in a fan-out to its own sink and its connectors; the fan-out copies batches so a

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/jonboulle/clockwork"
 	"go.opentelemetry.io/collector/component"
 	"go.opentelemetry.io/collector/component/componenttest"
 	"go.opentelemetry.io/collector/confmap"
@@ -33,6 +34,7 @@ type Graph struct {
 	sinks      map[pipeline.ID]*sink
 	components []component.Component // creation order: downstream first
 	volatile   fixture.Options
+	flushers   []*flusher // timed components, creation order: downstream first
 }
 
 type sink struct {
@@ -247,13 +249,28 @@ func (b *builder) connector(id component.ID, pid pipeline.ID, in fixture.Signal)
 	}
 	set := connectortest.NewNopSettings(id.Type())
 	set.ID = id
+	// The Collector names each instance with collector.instance.id; without
+	// it some connectors (spanmetrics) fall back to a random UUID.
+	set.Resource.Attributes().PutStr("collector.instance.id", InstanceID)
+	ctx := b.ctx
+	var fl *flusher
+	if sched, ok := timed[id.Type().String()]; ok {
+		fl = &flusher{id: id, clock: clockwork.NewFakeClockAt(FlushEpoch), schedule: sched(cfg), done: make(chan struct{}, len(downstream))}
+		ctx = clockwork.AddToContext(ctx, fl.clock)
+		b.g.flushers = append(b.g.flushers, fl)
+	}
 	var next []any
 	for _, out := range []fixture.Signal{fixture.Logs, fixture.Traces, fixture.Metrics} {
 		pipes, ok := downstream[out]
 		if !ok {
 			continue
 		}
-		c, err := createConnector(b.ctx, f, set, cfg, in, out, router(out, pipes))
+		to := router(out, pipes)
+		if fl != nil {
+			to = &notifier{next: to, done: fl.done}
+			fl.n++
+		}
+		c, err := createConnector(ctx, f, set, cfg, in, out, to)
 		if err != nil {
 			return nil, fmt.Errorf("connector %s from %s to %s: %w", id, in, out, err)
 		}
@@ -342,6 +359,13 @@ func (g *Graph) Run(ctx context.Context, in []fixture.Data, opts fixture.Options
 	for i, d := range in {
 		if err := consume(ctx, g.head, d); err != nil {
 			errs = append(errs, fmt.Errorf("fixture object %d: %w", i+1, err))
+		}
+	}
+	// Upstream first, so a flush reaches downstream timed components before
+	// they flush in turn.
+	for i := len(g.flushers) - 1; i >= 0; i-- {
+		if err := g.flushers[i].flush(ctx); err != nil {
+			errs = append(errs, err)
 		}
 	}
 	if err := shutdown(ctx, g.components); err != nil {

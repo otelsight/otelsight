@@ -35,3 +35,14 @@ tests:
     expect:
       none: 'metric.aggregation_temporality == AGGREGATION_TEMPORALITY_CUMULATIVE'
     snapshot: golden/deltas.json
+
+  - name: spans become RED metrics
+    pipeline: traces/in
+    input: fixtures/spans.otlp.json
+    output: metrics/red
+    expect:
+      any:
+        - 'metric.name == "red.calls" and attributes["span.name"] == "POST /api/checkout" and attributes["status.code"] == "STATUS_CODE_ERROR" and value_int == 1'
+        - 'metric.name == "red.calls" and attributes["span.name"] == "POST /api/checkout" and attributes["status.code"] == "STATUS_CODE_UNSET" and value_int == 2'
+        - 'metric.name == "red.calls" and attributes["span.name"] == "GET /api/cart" and value_int == 2'
+    snapshot: golden/red.json

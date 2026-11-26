@@ -64,6 +64,23 @@ expectations and snapshot read:
       any: 'metric.name == "app.log.errors" and value_int == 1'
 ```
 
+### Timed connectors
+
+`spanmetrics` only exports on its flush ticker. pipetest runs it on a fake clock that starts at
+2025-01-01T00:00:00Z and, after the fixture, fires its flushes itself: timestamps are that epoch
+plus the flush interval, the same on every run. With cumulative temporality (the default) a new
+series is exported first as a zero start point and its counts arrive on the next flush, as in the
+Collector, so assert counts with `any`:
+
+```yaml
+  - name: spans become RED metrics
+    pipeline: traces/in
+    input: fixtures/spans.otlp.json
+    output: metrics/red
+    expect:
+      any: 'metric.name == "red.calls" and attributes["span.name"] == "GET /api/cart" and value_int == 2'
+```
+
 ## Editor support
 
 The schema is [`schema/pipetest.schema.json`](../schema/pipetest.schema.json). With the YAML language
