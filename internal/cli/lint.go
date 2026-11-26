@@ -31,6 +31,7 @@ func newLint() *cobra.Command {
 			"  ottl-always-matches    a filter condition that matches every record: it drops everything\n" +
 			"  unknown-attribute      a condition reads an attribute no fixture has, with semconv rename hints\n" +
 			"  high-cardinality       an output attribute with more than --max-distinct values\n" +
+			"  fixture-processed      every fixture record already holds a value a processor writes: output, not input\n" +
 			"  ottl-unparsed          a condition pipetest could not evaluate\n" +
 			"  pii                    a fixture value the redaction rules would still redact (error; on by default)\n" +
 			"Exit codes: 0 ok, 1 an error finding (or any finding with --strict), 2 usage or config error.",

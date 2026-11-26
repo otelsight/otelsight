@@ -95,6 +95,11 @@ func lintPipeline(ctx context.Context, cfg *config.Collector, p config.Pipeline,
 	if len(out) > 0 {
 		return out, nil // nothing else can run
 	}
+	raw, err := run(ctx, cfg, p, nil, sig, in, opts)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, processedFixtures(name, cfg, p, sig, raw)...)
 	for i, id := range p.Processors {
 		conds := conditions(id, cfg.Processors[id], sig)
 		if len(conds) == 0 {
@@ -346,4 +351,82 @@ func Failed(fs []Finding, strict bool) bool {
 		}
 	}
 	return false
+}
+
+// write is an attribute value a processor writes, as configured.
+type write struct {
+	level fixture.Level
+	key   string
+	value string
+}
+
+var setLiteral = regexp.MustCompile(`^\s*set\(\s*(resource\.)?attributes\["([^"]+)"\]\s*,\s*"((?:[^"\\]|\\.)*)"\s*\)`)
+
+// writes lists the literal string values a processor sets: attributes and
+// resource insert or upsert actions, and transform set() statements.
+func writes(id component.ID, raw map[string]any, sig fixture.Signal) []write {
+	var out []write
+	switch id.Type().String() {
+	case "attributes", "resource":
+		level := fixture.RecordLevel
+		if id.Type().String() == "resource" {
+			level = fixture.ResourceLevel
+		}
+		actions, _ := raw["attributes"].([]any)
+		if level == fixture.RecordLevel {
+			actions, _ = raw["actions"].([]any)
+		}
+		for _, a := range actions {
+			m, _ := a.(map[string]any)
+			key, _ := m["key"].(string)
+			value, ok := m["value"].(string)
+			if act := m["action"]; ok && key != "" && (act == "insert" || act == "upsert") {
+				out = append(out, write{level, key, value})
+			}
+		}
+	case "transform":
+		stmtKey := map[fixture.Signal]string{fixture.Logs: "log_statements", fixture.Traces: "trace_statements", fixture.Metrics: "metric_statements"}[sig]
+		for _, ctxName := range []string{recordContexts[sig], "resource"} {
+			for _, st := range contextual(raw[stmtKey], ctxName, "statements") {
+				m := setLiteral.FindStringSubmatch(st)
+				if m == nil {
+					continue
+				}
+				level := fixture.RecordLevel
+				if m[1] != "" || ctxName == "resource" {
+					level = fixture.ResourceLevel
+				}
+				out = append(out, write{level, m[2], strings.ReplaceAll(m[3], `\"`, `"`)})
+			}
+		}
+	}
+	return out
+}
+
+// processedFixtures warns when every fixture record already holds a value a
+// processor of the pipeline writes: the fixtures were likely recorded after
+// the processors (the pipeline's output), so the tests would not see what
+// the processors do.
+func processedFixtures(pipe string, cfg *config.Collector, p config.Pipeline, sig fixture.Signal, in fixture.Doc) []Finding {
+	recs := in.Records()
+	if len(recs) == 0 {
+		return nil
+	}
+	var out []Finding
+	for _, id := range p.Processors {
+		for _, w := range writes(id, cfg.Processors[id], sig) {
+			all := true
+			for _, r := range recs {
+				if v, ok := r.Attrs(w.level)[w.key]; !ok || v != w.value {
+					all = false
+					break
+				}
+			}
+			if all {
+				out = append(out, Finding{Rule: "fixture-processed", Severity: Warning, Pipeline: pipe, Component: id.String(),
+					Message: fmt.Sprintf("every fixture record already has %s attribute %s=%q, the value %s writes: the fixtures look like this pipeline's output, not its input; record what enters the processors (docs/getting-real-telemetry.md)", w.level, w.key, w.value, id)})
+			}
+		}
+	}
+	return out
 }

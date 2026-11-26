@@ -218,3 +218,146 @@ func TestPII(t *testing.T) {
 		t.Errorf("String = %q", got)
 	}
 }
+
+func TestProcessedFixtures(t *testing.T) {
+	// Fixtures recorded after the processors: every record already has the values they write.
+	processed := `{"resourceLogs":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"checkout"}},{"key":"env","value":{"stringValue":"prod"}},{"key":"region","value":{"stringValue":"eu"}},{"key":"tier","value":{"stringValue":"gold"}}]},"scopeLogs":[{"scope":{},"logRecords":[` +
+		`{"body":{"stringValue":"a"},"attributes":[{"key":"team","value":{"stringValue":"shop"}},{"key":"note","value":{"stringValue":"say \"hi\""}},{"key":"partial","value":{"stringValue":"x"}}]},` +
+		`{"body":{"stringValue":"b"},"attributes":[{"key":"team","value":{"stringValue":"shop"}},{"key":"note","value":{"stringValue":"say \"hi\""}}]}]}]}]}`
+	c := load(t, `
+processors:
+  attributes:
+    actions:
+      - {key: team, value: shop, action: insert}
+      - {key: partial, value: x, action: upsert}
+      - {key: count, value: 3, action: insert}
+      - {key: gone, action: delete}
+  resource:
+    attributes: [{key: env, value: prod, action: upsert}]
+  transform:
+    log_statements:
+      - context: log
+        statements:
+          - 'set(attributes["note"], "say \"hi\"")'
+          - 'set(resource.attributes["region"], "eu")'
+          - 'set(attributes["other"], attributes["team"])'
+      - context: resource
+        statements: ['set(attributes["tier"], "gold")']
+service:
+  pipelines:
+    logs: {processors: [attributes, resource, transform]}
+`)
+	fs, err := Run(context.Background(), c, []fixture.Named{named(t, processed)}, Options{Registry: engine.Default()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, f := range fs {
+		if f.Rule == "fixture-processed" {
+			head, _, _ := strings.Cut(f.Message, ",")
+			got = append(got, f.Component+" "+head)
+		}
+	}
+	want := []string{
+		`attributes every fixture record already has record attribute team="shop"`,
+		`resource every fixture record already has resource attribute env="prod"`,
+		`transform every fixture record already has record attribute note="say \"hi\""`,
+		`transform every fixture record already has resource attribute region="eu"`,
+		`transform every fixture record already has resource attribute tier="gold"`,
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	// Input as recorded before the processors: nothing to report.
+	fs, _ = Run(context.Background(), c, []fixture.Named{named(t, logs(2))}, Options{Registry: engine.Default()})
+	for _, f := range fs {
+		if f.Rule == "fixture-processed" {
+			t.Errorf("raw input reported: %v", f)
+		}
+	}
+	p, _ := c.Pipeline("logs")
+	if got := processedFixtures("logs", c, p, fixture.Logs, fixture.Empty(fixture.Logs)); got != nil {
+		t.Errorf("no records: %v", got)
+	}
+}
+
+func TestCovers(t *testing.T) {
+	c := load(t, `
+processors:
+  filter/health:
+    logs: {log_record: ['attributes["url.path"] == "/healthz"', 'attributes["url.path"] == "/p0"']}
+  transform:
+    error_mode: ignore
+    log_statements:
+      - context: log
+        statements: ['set(attributes["x"], "y") where ParseJSON(body)["a"] == 1']
+connectors:
+  routing:
+    default_pipelines: [logs/default]
+    table:
+      - statement: route() where attributes["url.path"] == "/nope"
+        pipelines: [logs/never]
+service:
+  pipelines:
+    logs: {processors: [filter/health, transform], exporters: [routing]}
+    logs/default: {receivers: [routing]}
+    logs/never: {receivers: [routing]}
+    traces: {}
+`)
+	cov, err := Covers(context.Background(), c, []fixture.Named{named(t, logs(3))}, Options{Registry: engine.Default(), Pipelines: []string{"logs", "traces"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cov) != 1 {
+		t.Fatalf("coverage = %+v", cov)
+	}
+	got := cov[0]
+	if got.RecordsIn != 3 || got.Fixtures != 1 || len(got.Steps) != 2 || got.Steps[0].In != 3 || got.Steps[0].Out != 2 {
+		t.Errorf("steps = %+v", got.Steps)
+	}
+	if conds := got.Steps[0].Conditions; len(conds) != 2 || conds[0].Matched != 0 || conds[1].Matched != 1 || conds[1].Of != 3 {
+		t.Errorf("filter conditions = %+v", conds)
+	}
+	if conds := got.Steps[1].Conditions; len(conds) != 1 || conds[0].Error == "" {
+		t.Errorf("transform conditions = %+v", conds)
+	}
+	d, _ := fixture.NewDoc(fixture.Logs, []byte(logs(1)))
+	if m := match(context.Background(), "attributes[ == 1", d); m.Error == "" || m.Of != 1 {
+		t.Errorf("unparsable condition: %+v", m)
+	}
+	if fmt.Sprint(got.Routes) != "[{logs/default 2} {logs/never 0}]" {
+		t.Errorf("routes = %v", got.Routes)
+	}
+	want := []string{`filter/health: no record matches "attributes[\"url.path\"] == \"/healthz\""`, "no record reaches logs/never"}
+	if strings.Join(got.Gaps, "\n") != strings.Join(want, "\n") {
+		t.Errorf("gaps = %q", got.Gaps)
+	}
+
+	if _, err := Covers(context.Background(), c, nil, Options{Registry: engine.Default(), Pipelines: []string{"logs/x"}}); err == nil {
+		t.Error("unknown pipeline accepted")
+	}
+	bad := fixture.Named{Name: "bad.json", Signal: fixture.Logs, Payloads: []fixture.Payload{{Signal: fixture.Logs, JSON: []byte(`{"resourceLogs":"x"}`)}}}
+	if _, err := Covers(context.Background(), c, []fixture.Named{bad}, Options{Registry: engine.Default()}); err == nil || !strings.Contains(err.Error(), "pipeline logs: fixture bad.json") {
+		t.Errorf("bad fixture: %v", err)
+	}
+	// A connector whose own pipeline fails only when the whole graph runs.
+	failing := load(t, `
+processors:
+  filter/boom: {error_mode: propagate, logs: {log_record: ['ParseJSON(body)["a"] == 1']}}
+connectors: {forward: {}}
+service:
+  pipelines:
+    logs: {exporters: [forward]}
+    logs/after: {receivers: [forward], processors: [filter/boom]}
+`)
+	if _, err := Covers(context.Background(), failing, []fixture.Named{named(t, logs(1))}, Options{Registry: engine.Default(), Pipelines: []string{"logs"}}); err == nil || !strings.Contains(err.Error(), "fixture f.json") {
+		t.Errorf("graph error: %v", err)
+	}
+	unsupported := load(t, "connectors: {forward: {}}\nprocessors: {servicegraph: {}}\nservice:\n  pipelines:\n    logs: {exporters: [forward]}\n    logs/after: {receivers: [forward], processors: [servicegraph]}\n")
+	if _, err := Covers(context.Background(), unsupported, []fixture.Named{named(t, logs(1))}, Options{Registry: engine.Default(), Pipelines: []string{"logs"}}); err == nil || !strings.Contains(err.Error(), "not supported") {
+		t.Errorf("build error: %v", err)
+	}
+	if _, err := Covers(context.Background(), unsupported, []fixture.Named{named(t, logs(1))}, Options{Registry: engine.Default(), Pipelines: []string{"logs/after"}}); err == nil {
+		t.Error("unsupported processor in the pipeline itself")
+	}
+}

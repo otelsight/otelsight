@@ -16,6 +16,7 @@ before it).
 | `ottl-never-matches` | warning | a condition or `where` clause that matches no record reaching it |
 | `ottl-always-matches` | warning | a filter condition that matches every record: the filter drops everything |
 | `unknown-attribute` | warning | a condition reads an attribute no fixture has; deprecated semantic convention names get a hint (`http.method` was renamed to `http.request.method`) |
+| `fixture-processed` | warning | every fixture record already holds a value one of the pipeline's processors writes (an `attributes` or `resource` insert or upsert, a transform `set` of a literal): the fixtures were likely recorded after the processors, so the tests would not see what they do. Record what enters the processors; see [getting real telemetry](getting-real-telemetry.md) |
 | `high-cardinality` | warning | an output attribute with more than `--max-distinct` (default 100) values |
 | `ottl-unparsed` | warning | a condition pipetest could not evaluate |
 
