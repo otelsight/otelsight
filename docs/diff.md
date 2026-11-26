@@ -3,7 +3,7 @@
 ```
 pipetest diff --config <head> --fixtures <glob> (--base <git-ref> | --base-config <path>)
   [--pipeline <id>]... [--format text|markdown|json] [--fail-on <rules>]
-  [--cost-per-gb <usd> --volume-factor <n>] [--set key=value]...
+  [--cost-per-gb <usd> [--monthly-input <size> | --volume-factor <n>]] [--set key=value]...
 ```
 
 Every fixture matching `--fixtures` runs through the base config and the head config, one fresh chain
@@ -31,12 +31,16 @@ added. A pipeline that exists in one version only is reported as added or remove
 `--cost-per-gb 0.30` prices the output: cost a month = output bytes x volume factor / 10^9 x price.
 The volume factor is how many times a month of production traffic is larger than the fixtures:
 
-- `--volume-factor N` sets it for every fixture (fixtures of one minute of one replica:
+- `--monthly-input 50TB` is the simplest: how much OTLP your Collectors receive a month (decimal
+  `kB` to `PB`, or `KiB` to `PiB`; your vendor's bill or the receivers' `otelcol_receiver_accepted_*`
+  metrics tell you). The fixtures stand for that traffic: the factor is that size over their input
+  bytes, and the report says "at $0.30 per GB of OTLP output and 50.0 TB of OTLP input a month";
+- `--volume-factor N` sets the factor itself for every fixture (fixtures of one minute of one replica:
   60 x 24 x 30 = 43200);
 - without it, each fixture recorded by [`pipetest record`](record.md) uses its measured volume (its
   `.volume.json` file), and other fixtures count once.
 
-The report states the basis. Without `--cost-per-gb` the cost columns and rules are off.
+Amounts from $1,000 up are whole dollars with thousands separators. The report states the basis. Without `--cost-per-gb` the cost columns and rules are off.
 
 ## Fail-on rules
 

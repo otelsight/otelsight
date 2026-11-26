@@ -1,6 +1,9 @@
 package diff
 
-import "github.com/paulojmdias/pipetest/internal/fixture"
+import (
+	"github.com/paulojmdias/pipetest/internal/fixture"
+	"github.com/paulojmdias/pipetest/internal/human"
+)
 
 // Cost estimates what a pipeline's output costs to ship and store.
 type Cost struct {
@@ -11,6 +14,10 @@ type Cost struct {
 	// than the fixtures. Zero means: the volume `pipetest record` measured
 	// for each fixture, or 1 for fixtures without one.
 	VolumeFactor float64 `json:"volume_factor"`
+	// MonthlyInput is how many bytes of OTLP the pipelines receive a month.
+	// When set (and VolumeFactor is not), the fixtures stand for that traffic:
+	// the factor is MonthlyInput over the fixtures' own input bytes.
+	MonthlyInput float64 `json:"monthly_input_bytes,omitempty"`
 	// Basis says where the volume came from, for reports.
 	Basis string `json:"basis,omitempty"`
 }
@@ -53,6 +60,20 @@ func (c Cost) basis() string {
 func (c Cost) withBasis(fixtures []fixture.Named) Cost {
 	if c.VolumeFactor > 0 {
 		return c
+	}
+	if c.MonthlyInput > 0 {
+		in := 0
+		for _, f := range fixtures {
+			ds, _ := fixture.DecodeAll(f.Payloads) // payloads came from Parse, so they decode
+			for _, d := range ds {
+				in += d.ProtoSize()
+			}
+		}
+		if in > 0 {
+			c.VolumeFactor = c.MonthlyInput / float64(in)
+			c.Basis = human.Bytes(c.MonthlyInput) + " of OTLP input a month"
+			return c
+		}
 	}
 	measured := 0
 	for _, f := range fixtures {

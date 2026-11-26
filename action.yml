@@ -37,6 +37,12 @@ inputs:
       `pipetest record` measured for each fixture (its .volume.json file), else 1.
     required: false
     default: ""
+  monthly-input:
+    description: >-
+      OTLP the pipelines receive a month, like 50TB: the fixtures stand for that traffic, so costs
+      come out at production scale. Instead of volume-factor.
+    required: false
+    default: ""
   test-files:
     description: pipetest test files to run, one per line. Their results join the comment, and a failing test fails the step.
     required: false
@@ -114,6 +120,7 @@ runs:
         INPUT_FAIL_ON: ${{ inputs.fail-on }}
         INPUT_COST_PER_GB: ${{ inputs.cost-per-gb }}
         INPUT_VOLUME_FACTOR: ${{ inputs.volume-factor }}
+        INPUT_MONTHLY_INPUT: ${{ inputs.monthly-input }}
         INPUT_TEST_FILES: ${{ inputs.test-files }}
         INPUT_PII_CHECK: ${{ inputs.pii-check }}
         INPUT_REDACT_CONFIG: ${{ inputs.redact-config }}

@@ -122,3 +122,10 @@ Choices made where the spec left room, simplest option first.
     modules go to the manifest's release; other modules stay at their manifest versions.
 34. **Collector bumps are PRs, not pushes.** The weekly workflow attaches `pipetest upgrade` reports
     of the examples so upstream behavior changes are read before merging.
+35. **A Helm values file is a config.** The chart merges `config` over defaults and presets; of
+    those, only the default `memory_limiter` and `batch` reach processors (presets add receivers
+    and `k8s_attributes`, both replaced in tests), so pipetest fills in those two and needs no
+    helm binary. A rendered ConfigMap stays the exact alternative.
+36. **`--monthly-input` beats a raw factor.** People know their monthly volume from the bill; a
+    "volume factor" asks them to divide it by fixture bytes. The fixtures' input bytes stand for
+    that volume; `--volume-factor` and measured volumes remain for those who have them.

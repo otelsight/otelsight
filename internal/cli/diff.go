@@ -10,12 +10,14 @@ import (
 	"github.com/paulojmdias/pipetest/internal/config"
 	"github.com/paulojmdias/pipetest/internal/diff"
 	"github.com/paulojmdias/pipetest/internal/fixture"
+	"github.com/paulojmdias/pipetest/internal/human"
 )
 
 type diffFlags struct {
 	config, base, baseConfig, fixtures, format, failOn string
 	pipelines, sets                                    []string
 	costPerGB, volumeFactor                            float64
+	monthlyInput                                       string
 	ignoreObservedTime                                 bool
 	collectorVersion                                   string
 }
@@ -42,6 +44,7 @@ func newDiff() *cobra.Command {
 	fl.StringArrayVar(&f.sets, "set", nil, "override a config value in both configs, like otelcol --set, repeatable")
 	fl.Float64Var(&f.costPerGB, "cost-per-gb", 0, "price of one GB of OTLP output, enables the cost model")
 	fl.Float64Var(&f.volumeFactor, "volume-factor", 0, "how many times a month of production traffic is larger than the fixtures (0: the volume pipetest record measured for each fixture, else 1)")
+	fl.StringVar(&f.monthlyInput, "monthly-input", "", "OTLP the pipelines receive a month, like 50TB: the fixtures stand for that traffic (instead of --volume-factor)")
 	fl.BoolVar(&f.ignoreObservedTime, "ignore-observed-time", true, "drop log records' observed timestamps before comparing")
 	fl.StringVar(&f.collectorVersion, "collector-version", "", "the Collector release the config runs on, or its builder manifest: a note when pipetest's differs")
 	return cmd
@@ -64,6 +67,15 @@ func doDiff(cmd *cobra.Command, f diffFlags) error {
 	note, err := driftNote(cmd, f.collectorVersion, ".")
 	if err != nil {
 		return usage(err)
+	}
+	var monthly float64
+	if f.monthlyInput != "" {
+		if f.volumeFactor > 0 {
+			return usage(errors.New("pass --monthly-input or --volume-factor, not both"))
+		}
+		if monthly, err = human.ParseBytes(f.monthlyInput); err != nil {
+			return usage(fmt.Errorf("--monthly-input: %w", err))
+		}
 	}
 	basePath := f.baseConfig
 	var base *config.Collector
@@ -103,7 +115,7 @@ func doDiff(cmd *cobra.Command, f diffFlags) error {
 		Pipelines: f.pipelines,
 		Fixture:   fixture.Options{IgnoreObservedTime: f.ignoreObservedTime},
 		Registry:  registry(),
-		Cost:      diff.Cost{PerGB: f.costPerGB, VolumeFactor: f.volumeFactor},
+		Cost:      diff.Cost{PerGB: f.costPerGB, VolumeFactor: f.volumeFactor, MonthlyInput: monthly},
 	})
 	if err != nil {
 		return usage(err)

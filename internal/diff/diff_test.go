@@ -218,9 +218,34 @@ func TestCost(t *testing.T) {
 		{auto, []fixture.Named{one, one}, "the traffic volume pipetest record measured"},
 		{auto, []fixture.Named{one, none}, "the volume pipetest record measured where recorded, 1x the fixture elsewhere"},
 		{Cost{PerGB: 1, VolumeFactor: 43200}, []fixture.Named{one}, "43,200x the fixture volume"},
+		{Cost{PerGB: 1, VolumeFactor: 2, MonthlyInput: 5e13}, []fixture.Named{one}, "2x the fixture volume"},      // explicit wins
+		{Cost{PerGB: 1, MonthlyInput: 5e13}, []fixture.Named{none}, "1x the fixture volume"},                      // no input bytes
+		{Cost{PerGB: 1, MonthlyInput: 5e13}, []fixture.Named{one}, "the traffic volume pipetest record measured"}, // no input bytes
 	} {
 		if got := tc.c.withBasis(tc.fx).basis(); got != tc.want {
 			t.Errorf("basis = %q, want %q", got, tc.want)
+		}
+	}
+	// --monthly-input: the fixtures stand for that traffic.
+	f := named(t, "f.json", logRecords(3, 3, ""))
+	fx := []fixture.Named{f, f}
+	ds, _ := fixture.DecodeAll(f.Payloads)
+	in := float64(2 * ds[0].ProtoSize())
+	c := Cost{PerGB: 0.3, MonthlyInput: 5e13}.withBasis(fx)
+	if c.basis() != "50.0 TB of OTLP input a month" || math.Abs(c.VolumeFactor-5e13/in) > 1e-6 {
+		t.Errorf("monthly input: %+v %q", c, c.basis())
+	}
+	if got := c.Monthly(int(in)); math.Abs(got-50000*0.3) > 1e-6 {
+		t.Errorf("all input as output = %v, want $15,000", got)
+	}
+	for v, want := range map[float64]string{0.07: "$0.07", 999.994: "$999.99", 1000: "$1,000", 4813.4: "$4,813", -5326.6: "-$5,327"} {
+		if got := money(v); got != want {
+			t.Errorf("money(%v) = %q, want %q", v, got, want)
+		}
+	}
+	for v, want := range map[float64]string{50: "$50", 0.5: "$0.5", 1000: "$1,000", 1500.5: "$1500.5"} {
+		if got := threshold(v); got != want {
+			t.Errorf("threshold(%v) = %q, want %q", v, got, want)
 		}
 	}
 }
@@ -491,5 +516,15 @@ func TestBaseConfig(t *testing.T) {
 	entries, _ := os.ReadDir(sub)
 	if len(entries) != 2 {
 		t.Errorf("temp files left behind: %v", entries)
+	}
+}
+
+func TestNotes(t *testing.T) {
+	r := &Report{Title: "pipetest diff", Notes: []string{"the config targets Collector v0.150.0"}}
+	if md := r.Markdown(); !strings.Contains(md, "> [!NOTE]\n> the config targets Collector v0.150.0\n") {
+		t.Errorf("markdown:\n%s", md)
+	}
+	if txt := r.Text(); !strings.Contains(txt, "note: the config targets Collector v0.150.0\n") {
+		t.Errorf("text:\n%s", txt)
 	}
 }

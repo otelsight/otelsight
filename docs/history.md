@@ -66,3 +66,12 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
     release, which blocks Pages and every install path; the steps are in CONTRIBUTING.md's launch
     checklist. The site gained Open Graph and Twitter cards (`website/overrides/main.html`,
     `docs/assets/og.png`) and a manual Docs deploy.
+  - **Helm and the Operator** (owner: "how can this be used by those who only deploy the
+    Collector with Helm charts?"): `config` also reads chart values (`config`, `alternateConfig`,
+    kube-stack `collectors.<name>.config`), `OpenTelemetryCollector` resources and rendered
+    ConfigMaps, with `file#name`; `examples/helm`, `docs/helm.md`. A live `helm template` render
+    was not run here (downloading helm was refused); the chart's ConfigMap shape is unit tested.
+  - **Costs at production scale** (owner: examples should show thousands of dollars):
+    `--monthly-input 50TB` (and the Action's `monthly-input`) scales the fixtures to the traffic a
+    Collector receives; amounts from $1,000 are whole dollars with separators. The demo is now a
+    removed health check filter: +$4,813 a month, blocked by `cost-up>$1000`.

@@ -16,6 +16,9 @@ if [[ -n "${INPUT_COST_PER_GB:-}" ]]; then
   if [[ -n "${INPUT_VOLUME_FACTOR:-}" ]]; then
     args+=(--volume-factor "$INPUT_VOLUME_FACTOR")
   fi
+  if [[ -n "${INPUT_MONTHLY_INPUT:-}" ]]; then
+    args+=(--monthly-input "$INPUT_MONTHLY_INPUT")
+  fi
 fi
 if [[ -n "${INPUT_COLLECTOR_VERSION:-}" ]]; then
   args+=(--collector-version "$INPUT_COLLECTOR_VERSION")

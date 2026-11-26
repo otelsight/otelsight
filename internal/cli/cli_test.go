@@ -173,6 +173,10 @@ func TestDiff(t *testing.T) {
 		want(t, 1, "<!-- pipetest-diff -->", "| logs/app | 14 → 2 (-86%) |", "fail-on:\n  logs/app: records out fell 85.7%")
 	pipetest("diff", "--base-config", base, "--config", head, "--fixtures", fx, "--format", "json", "--cost-per-gb", "0.3", "--volume-factor", "1000", "--pipeline", "logs/app").
 		want(t, 0, `"cost_per_month"`, `"pipeline": "logs/app"`)
+	all := filepath.Join(dir, "fixtures", "*.otlp.json")
+	pipetest("diff", "--base-config", base, "--config", filepath.Join(dir, "collector.no-health-filter.yaml"), "--fixtures", all, "--format", "markdown",
+		"--cost-per-gb", "0.30", "--monthly-input", "50TB", "--fail-on", "cost-up>$1000").
+		want(t, 1, "**Monthly estimate up $4,813** ($8,772 → $13,585)", "monthly cost grew by $4,813 a month (more than $1,000)", "50.0 TB of OTLP input a month")
 
 	for _, tc := range []struct {
 		args []string
@@ -187,6 +191,8 @@ func TestDiff(t *testing.T) {
 		{[]string{"--config", head, "--fixtures", filepath.Join(dir, "none*"), "--base-config", base}, "no file matches"},
 		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--pipeline", "logs/x"}, `pipeline "logs/x" is in neither config`},
 		{[]string{"--config", head, "--fixtures", fx, "--base", "HEAD"}, "--base HEAD:"},
+		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--monthly-input", "50TB", "--volume-factor", "2"}, "not both"},
+		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--monthly-input", "lots"}, `--monthly-input: size "lots"`},
 	} {
 		pipetest(append([]string{"diff"}, tc.args...)...).want(t, 2, tc.err)
 	}

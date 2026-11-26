@@ -26,22 +26,22 @@
       </header>
       <div class="pt-comment__body">
         <h3>pipetest diff</h3>
-        <p><span aria-hidden="true">&#128201;</span> <strong>Monthly estimate down $0.07</strong> ($0.11 &rarr; $0.04)<br>
-          1 of 2 pipelines changed. Records out: 39 &rarr; 15 (-62%).</p>
+        <p><span aria-hidden="true">&#128200;</span> <strong>Monthly estimate up $4,813</strong> ($8,772 &rarr; $13,585)<br>
+          1 of 2 pipelines changed. Records out: 39 &rarr; 67 (+72%).</p>
         <div class="pt-callout">
           <strong>1 fail-on rule triggered</strong>
-          <ul><li>logs/app: records out fell 85.7% (more than 30%)</li></ul>
+          <ul><li>logs/app: monthly cost grew by $4,813 a month (more than $1,000)</li></ul>
         </div>
         <div class="pt-table">
           <table>
             <thead><tr><th>Pipeline</th><th>Records out</th><th>Monthly cost</th></tr></thead>
             <tbody>
-              <tr><td>logs/app</td><td>28 &rarr; 4 <em class="pt-down">(-86%)</em></td><td>$0.08 &rarr; $0.01</td></tr>
-              <tr><td>traces</td><td>11</td><td>$0.03</td></tr>
+              <tr><td>logs/app</td><td>28 &rarr; 56 <em class="pt-down">(+100%)</em></td><td>$6,463 &rarr; $11,276</td></tr>
+              <tr><td>traces</td><td>11</td><td>$2,309</td></tr>
             </tbody>
           </table>
         </div>
-        <p class="pt-details">&#9656; <strong>logs/app</strong>: 24 records dropped, 5 attributes removed</p>
+        <p class="pt-details">&#9656; <strong>logs/app</strong>: 28 new records, at 50 TB of OTLP input a month</p>
         <p class="pt-foot">pipetest v0.1.0 on Collector v0.166.0. This comment is updated on every push.</p>
       </div>
     </figure>
@@ -60,7 +60,7 @@
     <div class="pt-grid pt-grid--3">
       <div class="pt-card"><h3>A filter that drops too much</h3><p><code>IsMatch(attributes["url.path"], "^/")</code> was meant for health checks. It matches every request.</p></div>
       <div class="pt-card"><h3>A renamed attribute</h3><p>Your condition reads <code>http.method</code>; your services send <code>http.request.method</code>. The <code>where</code> clause never matches.</p></div>
-      <div class="pt-card"><h3>A cost surprise</h3><p>A new attribute or a removed sampler doubles the bytes you ship, and the bill shows it a month later.</p></div>
+      <div class="pt-card"><h3>A cost surprise</h3><p>A filter removed to debug a probe ships every health check: $4,813 more a month, and the bill shows it weeks later.</p></div>
     </div>
   </div>
 </section>
@@ -113,7 +113,7 @@
       <a class="pt-card pt-card--link" href="{{ 'diff/' | url }}"><h3>Base vs head diff</h3><p>Records, bytes, attributes, cardinality and monthly cost, with two-sided <code>--fail-on</code> rules.</p></a>
       <a class="pt-card pt-card--link" href="{{ 'getting-real-telemetry/' | url }}"><h3>Real traffic, no flaky CI</h3><p>Record once where telemetry flows, commit the fixtures; CI only replays them.</p></a>
       <a class="pt-card pt-card--link" href="{{ 'capture/' | url }}"><h3>PII safe by default</h3><p>Keyed hashes, allowlists and a team policy; a scan fails a PR that commits raw data.</p></a>
-      <a class="pt-card pt-card--link" href="{{ 'lint/' | url }}"><h3>Lint</h3><p>Conditions that never match, attributes no fixture has, semantic convention renames.</p></a>
+      <a class="pt-card pt-card--link" href="{{ 'helm/' | url }}"><h3>Helm and the Operator</h3><p>Point it at your values file or <code>OpenTelemetryCollector</code> manifest. No cluster needed.</p></a>
       <a class="pt-card pt-card--link" href="{{ 'upgrade/' | url }}"><h3>Collector upgrades</h3><p>Run the same suite on the next release and see what upstream changed.</p></a>
       <a class="pt-card pt-card--link" href="{{ 'build/' | url }}"><h3>Your distribution</h3><p><code>pipetest build</code> reads your <code>ocb</code> manifest, custom processors included.</p></a>
       <a class="pt-card pt-card--link" href="{{ 'action/' | url }}"><h3>GitHub Action</h3><p>One comment per PR, updated on every push, readable on a phone.</p></a>
@@ -139,7 +139,8 @@
           <span class="k">fixtures</span>: otel/fixtures/*.otlp.json
           <span class="k">test-files</span>: otel/pipetest.yaml
           <span class="k">cost-per-gb</span>: <span class="s">"0.30"</span>
-          <span class="k">fail-on</span>: drop&gt;30%,cost-up&gt;$50,attrs-removed
+          <span class="k">monthly-input</span>: 50TB
+          <span class="k">fail-on</span>: drop&gt;30%,cost-up&gt;$1000,attrs-removed
 </code></pre>
     <p class="pt-sub">
       Binaries for Linux and macOS, a container image (<code>ghcr.io/paulojmdias/pipetest</code>), signed

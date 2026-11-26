@@ -107,11 +107,11 @@ func TestActionScripts(t *testing.T) {
 	}
 
 	// A config that targets another Collector release gets a note.
-	drift := append(append([]string(nil), env...), "INPUT_TEST_FILES=", "INPUT_COLLECTOR_VERSION=v0.150.0")
+	drift := append(append([]string(nil), env...), "INPUT_TEST_FILES=", "INPUT_COLLECTOR_VERSION=v0.150.0", "INPUT_VOLUME_FACTOR=", "INPUT_MONTHLY_INPUT=50TB")
 	if o, err := runScript(t, repo, "run.sh", drift...); err != nil {
 		t.Fatalf("run.sh: %v\n%s", err, o)
 	}
-	if r := read(t, filepath.Join(tmp, "pipetest-report.md")); !strings.Contains(r, "> [!NOTE]\n> the config targets Collector v0.150.0") {
+	if r := read(t, filepath.Join(tmp, "pipetest-report.md")); !strings.Contains(r, "> [!NOTE]\n> the config targets Collector v0.150.0") || !strings.Contains(r, "50.0 TB of OTLP input a month") {
 		t.Errorf("drift report:\n%s", r)
 	}
 

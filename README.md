@@ -32,36 +32,41 @@ PASS  5xx spans are errors (compact fixture) (1ms)
 ```
 
 Someone "simplifies" the health check filter to a regex, `IsMatch(attributes["url.path"], "^/")`,
-which matches every path. The tests catch it, and `diff` shows what the change does to the output
-and the bill:
+which matches every path: the tests fail before it ships (`collector.filter-broad.yaml`).
+
+Someone else removes the filter to debug a probe and forgets to put it back. The tests still pass,
+but every kubelet health check now ships. `diff` prices the change at your real volume
+(`--monthly-input`: what your Collectors receive a month) and blocks the merge:
 
 ```console
-$ pipetest diff --base-config collector.yaml --config collector.filter-broad.yaml \
+$ pipetest diff --base-config collector.yaml --config collector.no-health-filter.yaml \
     --fixtures 'fixtures/*.otlp.json' --format markdown \
-    --cost-per-gb 0.30 --volume-factor 43200 --fail-on 'drop>30%'
+    --cost-per-gb 0.30 --monthly-input 50TB --fail-on 'cost-up>$1000'
 ```
 
 ### pipetest diff
 
-:chart_with_downwards_trend: **Monthly estimate down $0.07** ($0.11 → $0.04)<br>
-1 of 2 pipelines changed. Records out: 39 → 15 (-62%).
+:chart_with_upwards_trend: **Monthly estimate up $4,813** ($8,772 → $13,585)<br>
+1 of 2 pipelines changed. Records out: 39 → 67 (+72%).
 
 > [!WARNING]
 > **1 fail-on rule triggered**
-> - logs/app: records out fell 85.7% (more than 30%)
+> - logs/app: monthly cost grew by $4,813 a month (more than $1,000)
 
 | Pipeline | Records out | Output size | Monthly cost |
 |---|--:|--:|--:|
-| logs/app | 28 → 4 (-86%) | 6.1 kB → 744 B (-88%) | $0.08 → $0.01 (-$0.07) |
-| traces | 11 | 2.3 kB | $0.03 |
+| logs/app | 28 → 56 (+100%) | 6.1 kB → 10.5 kB (+73%) | $6,463 → $11,276 (+$4,813) |
+| traces | 11 | 2.3 kB | $2,309 |
 
-<details><summary><b>logs/app</b>: 24 records dropped, 5 attributes removed</summary>
+<sub>Monthly cost at $0.30 per GB of OTLP output and 50.0 TB of OTLP input a month.</sub>
 
-- **Records out:** 28 → 4 (-86%), from 56 in
-- **Output size:** 6.1 kB → 744 B (-88%)
-- **Monthly cost:** $0.08 → $0.01 (-88%), at $0.30 per GB and 43,200x the fixture volume
-- **Attributes removed:**
-  - record: `http.request.method`, `http.response.status_code`, `order.id`, `url.path`, `user.email`
+<details><summary><b>logs/app</b>: 28 new records, 2 attributes added</summary>
+
+- **Records out:** 28 → 56 (+100%), from 56 in
+- **Output size:** 6.1 kB → 10.5 kB (+73%)
+- **Monthly cost:** $6,463 → $11,276 (+74%)
+- **Attributes added:**
+  - record: `cache.name`, `user_agent.original`
 
 </details>
 

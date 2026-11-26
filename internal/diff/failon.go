@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/paulojmdias/pipetest/internal/human"
 )
 
 // Rule is one --fail-on rule.
@@ -134,7 +136,7 @@ func moved(rule Rule, p Pipeline, base, head float64, what string, up bool) stri
 	}
 	if rule.Dollars {
 		if d := sign * (head - base); d > rule.Threshold {
-			return fmt.Sprintf("%s %s by %s a month (more than $%g)", what, verb, money(d), rule.Threshold)
+			return fmt.Sprintf("%s %s by %s a month (more than %s)", what, verb, money(d), threshold(rule.Threshold))
 		}
 		return ""
 	}
@@ -188,4 +190,13 @@ func check(rule Rule, p Pipeline) string {
 		}
 	}
 	return ""
+}
+
+// threshold renders a rule's dollar threshold as written, with thousands
+// separators for whole amounts: $50, $0.5, $1,000.
+func threshold(v float64) string {
+	if v >= 1000 && v == math.Trunc(v) {
+		return "$" + human.Count(int64(v))
+	}
+	return fmt.Sprintf("$%g", v)
 }

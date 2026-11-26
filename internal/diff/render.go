@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"math"
 	"strings"
+
+	"github.com/paulojmdias/pipetest/internal/human"
 )
 
 // Marker is the first line of the Markdown report; the GitHub Action finds
@@ -45,7 +47,18 @@ func attrCount(m map[string][]string) int {
 	return n
 }
 
-func money(v float64) string { return fmt.Sprintf("$%.2f", v) }
+// money renders a monthly amount: cents below $1,000, whole dollars with
+// thousands separators above.
+func money(v float64) string {
+	if math.Abs(v) >= 1000 {
+		s := human.Count(int64(math.Round(math.Abs(v))))
+		if v < 0 {
+			return "-$" + s
+		}
+		return "$" + s
+	}
+	return fmt.Sprintf("$%.2f", v)
+}
 
 func sign(v float64) string {
 	if v < 0 {

@@ -40,7 +40,7 @@ steps:
       test-files: |
         otel/pipetest.yaml
       cost-per-gb: "0.30"
-      volume-factor: "43200"
+      monthly-input: 50TB
       fail-on: drop>30%,cost-up>$50,cardinality,attrs-removed
 ```
 
@@ -52,6 +52,7 @@ steps:
 | `base` | the PR base SHA | git ref of the base config |
 | `fail-on` | none | [diff rules](diff.md#fail-on-rules), both directions: `drop`, `grow`, `bytes-up`, `bytes-down`, `cost-up`, `cost-down`, `cardinality`, `attrs-added`, `attrs-removed`, `changed`, `added`, `removed` |
 | `cost-per-gb` | off | price per GB of output; turns on the cost columns and rules |
+| `monthly-input` | none | OTLP the pipelines receive a month, like `50TB` or `800GiB`: the fixtures stand for that traffic, so costs come out at production scale |
 | `volume-factor` | measured | how many times a month of traffic is larger than the fixtures; empty uses the volume [`pipetest record`](record.md) measured for each fixture, else 1 |
 | `test-files` | none | test files to run, one per line |
 | `pii-check` | `true` | scan the fixtures for personal or secret data (`pipetest lint --fixtures`); findings fail the step. See [personal data](getting-real-telemetry.md#personal-data) |
