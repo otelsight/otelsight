@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"sort"
+	"strings"
 )
 
 // Named is a parsed fixture file.
@@ -11,6 +12,7 @@ type Named struct {
 	Name     string
 	Signal   Signal
 	Payloads []Payload
+	Volume   *Volume // measured by pipetest record, when the fixture has a volume file
 }
 
 // Glob reads every fixture file matching pattern, sorted by path.
@@ -19,6 +21,13 @@ func Glob(pattern string) ([]Named, error) {
 	if err != nil {
 		return nil, fmt.Errorf("fixtures %q: %w", pattern, err)
 	}
+	var kept []string
+	for _, p := range paths {
+		if !strings.HasSuffix(p, VolumeSuffix) { // a fixture's volume file, not a fixture
+			kept = append(kept, p)
+		}
+	}
+	paths = kept
 	if len(paths) == 0 {
 		return nil, fmt.Errorf("fixtures %q: no file matches", pattern)
 	}
@@ -29,7 +38,11 @@ func Glob(pattern string) ([]Named, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, Named{Name: p, Signal: ps[0].Signal, Payloads: ps})
+		v, err := ReadVolume(p)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, Named{Name: p, Signal: ps[0].Signal, Payloads: ps, Volume: v})
 	}
 	return out, nil
 }

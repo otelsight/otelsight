@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/paulojmdias/pipetest/internal/human"
 	"github.com/paulojmdias/pipetest/internal/version"
 )
 
@@ -25,6 +26,9 @@ func (r *Report) Markdown() string {
 		sb.WriteString("\n")
 	}
 	r.table(&sb)
+	if r.Cost.Enabled() {
+		fmt.Fprintf(&sb, "\n<sub>Monthly cost at %s per GB of OTLP output and %s.</sub>\n", money(r.Cost.PerGB), r.Cost.basis())
+	}
 	var warns []string
 	for _, p := range r.Pipelines {
 		for _, k := range p.Cardinality {
@@ -153,7 +157,7 @@ func (r *Report) details(sb *strings.Builder, p Pipeline) {
 	fmt.Fprintf(sb, "- **Records out:** %s, from %s in\n", recs, num(float64(p.RecordsIn)))
 	fmt.Fprintf(sb, "- **Output size:** %s\n", bytes)
 	if r.Cost.Enabled() {
-		fmt.Fprintf(sb, "- **Monthly cost:** %s, at %s per GB and %s the fixture volume\n", cost, money(r.Cost.PerGB), times(r.Cost.VolumeFactor))
+		fmt.Fprintf(sb, "- **Monthly cost:** %s\n", cost)
 	}
 	attrBlock(sb, "Attributes removed", p.AttrsRemoved)
 	attrBlock(sb, "Attributes added", p.AttrsAdded)
@@ -193,38 +197,13 @@ func change(base, head float64, f func(float64) string) string {
 	return fmt.Sprintf("%s → %s (%s)", f(base), f(head), pctShort(Pct(base, head)))
 }
 
-func num(v float64) string { return group(int64(v)) }
+func num(v float64) string { return human.Count(int64(v)) }
 
-// group writes an integer with thousands separators: 43200 is 43,200.
-func group(n int64) string {
-	s := fmt.Sprint(n)
-	var out []byte
-	for i := range s {
-		if i > 0 && (len(s)-i)%3 == 0 {
-			out = append(out, ',')
-		}
-		out = append(out, s[i])
-	}
-	return string(out)
-}
-
-// size renders bytes in decimal units: 744 B, 6.1 kB, 2.3 MB.
-func size(v float64) string {
-	units := []string{"B", "kB", "MB", "GB", "TB"}
-	i := 0
-	for v >= 1000 && i < len(units)-1 {
-		v /= 1000
-		i++
-	}
-	if i == 0 {
-		return fmt.Sprintf("%.0f B", v)
-	}
-	return fmt.Sprintf("%.1f %s", v, units[i])
-}
+func size(v float64) string { return human.Bytes(v) }
 
 func times(f float64) string {
 	if f == math.Trunc(f) && f < 1e15 {
-		return group(int64(f)) + "x"
+		return human.Count(int64(f)) + "x"
 	}
 	return fmt.Sprintf("%gx", f)
 }

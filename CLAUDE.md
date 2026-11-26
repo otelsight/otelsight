@@ -51,6 +51,8 @@ internal/snapshot/     golden files, unified diff
 internal/runner/       a test file: fixture, engine, expect, snapshot
 internal/diff/         base vs head, cost, fail-on rules, text/markdown/json, git show
 internal/capture/      sampling, dedup, redaction
+internal/record/       OTLP gRPC/HTTP receiver, admin /health and /stop, bounded stop
+internal/human/        thousands separators, kB/MB
 internal/lint/         findings over config + fixtures
 internal/upgrade/      rebuild against another Collector release, compare outputs
 internal/version/      pipetest and Collector versions
@@ -82,4 +84,7 @@ test/repo/             CLAUDE.md budget and links, dashes, schema vs Go types
   and review the diff.
 - **Coverage gate:** `go test -cover -coverpkg=./... ./... -args -test.gocoverdir=...` plus
   `PIPETEST_E2E_COVERDIR` for the e2e binary, merged with `go tool covdata`.
+- **`record` in CI: never.** Recordings are committed (fixture plus `.volume.json`); tests bind
+  `127.0.0.1:0`, stop by record count, inject the clock. `grpc` `GracefulStop` waits for clients
+  that keep connections open: always pair it with a forced `Stop` after a grace.
 - **Fork PRs** get a read-only token: the comment fails, the job summary still has the report.

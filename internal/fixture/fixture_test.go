@@ -330,3 +330,35 @@ func TestReadDoc(t *testing.T) {
 		t.Errorf("ReadDoc = %d records, %v", len(d.Records()), err)
 	}
 }
+
+func TestVolume(t *testing.T) {
+	v := Volume{WindowSeconds: Month.Seconds() / 2, RecordsReceived: 100, RecordsKept: 10, BytesReceived: 1000}
+	if v.Factor() != 20 || v.MonthlyBytes() != 2000 {
+		t.Errorf("Factor = %v, MonthlyBytes = %v", v.Factor(), v.MonthlyBytes())
+	}
+	if (Volume{RecordsKept: 1}).Factor() != 0 || (Volume{WindowSeconds: 1}).Factor() != 0 || (Volume{}).MonthlyBytes() != 0 {
+		t.Error("unknown volume is not zero")
+	}
+	dir := t.TempDir()
+	p := write(t, dir, "a.json", logsLine)
+	if got, err := ReadVolume(p); got != nil || err != nil {
+		t.Errorf("no volume file: %v %v", got, err)
+	}
+	if err := WriteVolume(p, v); err != nil {
+		t.Fatal(err)
+	}
+	fs, err := Glob(filepath.Join(dir, "*.json"))
+	if err != nil || len(fs) != 1 || fs[0].Volume == nil || fs[0].Volume.RecordsReceived != 100 {
+		t.Fatalf("Glob with volume: %+v %v", fs, err)
+	}
+	write(t, dir, "a.json"+VolumeSuffix, "{")
+	if _, err := Glob(filepath.Join(dir, "*.json")); err == nil {
+		t.Error("bad volume file accepted")
+	}
+	if err := os.Mkdir(filepath.Join(dir, "b.json"+VolumeSuffix), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadVolume(filepath.Join(dir, "b.json")); err == nil || !strings.Contains(err.Error(), "volume:") {
+		t.Errorf("unreadable volume file: %v", err)
+	}
+}

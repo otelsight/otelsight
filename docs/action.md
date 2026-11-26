@@ -52,7 +52,7 @@ steps:
 | `base` | the PR base SHA | git ref of the base config |
 | `fail-on` | none | [diff rules](diff.md#--fail-on), both directions: `drop`, `grow`, `bytes-up`, `bytes-down`, `cost-up`, `cost-down`, `cardinality`, `attrs-added`, `attrs-removed`, `changed`, `added`, `removed` |
 | `cost-per-gb` | off | price per GB of output; turns on the cost columns and rules |
-| `volume-factor` | `1` | how many times a month of traffic is larger than the fixtures |
+| `volume-factor` | measured | how many times a month of traffic is larger than the fixtures; empty uses the volume [`pipetest record`](record.md) measured for each fixture, else 1 |
 | `test-files` | none | test files to run, one per line |
 | `version` | `latest` | pipetest release to download |
 | `binary` | none | a pipetest binary to use instead (for example built in the same job) |

@@ -104,6 +104,7 @@ func Compare(ctx context.Context, base, head *config.Collector, fixtures []fixtu
 	if err != nil {
 		return nil, err
 	}
+	opts.Cost = opts.Cost.withBasis(fixtures)
 	rep := &Report{Title: "pipetest diff", Cost: opts.Cost}
 	for _, name := range names {
 		var sig fixture.Signal
@@ -124,15 +125,17 @@ func Compare(ctx context.Context, base, head *config.Collector, fixtures []fixtu
 			rep.Pipelines = append(rep.Pipelines, Pipeline{Name: name, Status: StatusSkipped})
 			continue
 		}
-		bd, err := side(ctx, base, name, sig, in, opts)
+		bd, bc, err := side(ctx, base, name, sig, in, opts)
 		if err != nil {
 			return nil, fmt.Errorf("base: %w", err)
 		}
-		hd, err := side(ctx, head, name, sig, in, opts)
+		hd, hc, err := side(ctx, head, name, sig, in, opts)
 		if err != nil {
 			return nil, fmt.Errorf("head: %w", err)
 		}
-		rep.Pipelines = append(rep.Pipelines, Docs(name, recordsIn, bd, hd, opts.Cost))
+		p := Docs(name, recordsIn, bd, hd, opts.Cost)
+		p.Base.Cost, p.Head.Cost = bc, hc // per fixture, with each fixture's volume
+		rep.Pipelines = append(rep.Pipelines, p)
 	}
 	return rep, nil
 }
@@ -173,30 +176,33 @@ func pipelines(base, head *config.Collector, sel []string) ([]string, error) {
 	return out, nil
 }
 
-// side runs the fixtures through one config and merges the outputs. A
+// side runs the fixtures through one config, merges the outputs and sums
+// the monthly cost of each fixture's output at that fixture's volume. A
 // pipeline missing from the config yields nil.
-func side(ctx context.Context, c *config.Collector, name string, sig fixture.Signal, in []fixture.Named, opts Options) (*fixture.Doc, error) {
+func side(ctx context.Context, c *config.Collector, name string, sig fixture.Signal, in []fixture.Named, opts Options) (*fixture.Doc, float64, error) {
 	if _, err := c.Pipeline(name); err != nil {
-		return nil, nil
+		return nil, 0, nil
 	}
 	var docs []fixture.Doc
+	cost := 0.0
 	for _, f := range in {
 		g, err := engine.Build(ctx, c, name, opts.Registry)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		ds, err := fixture.DecodeAll(f.Payloads)
 		if err != nil {
-			return nil, fmt.Errorf("fixture %s: %w", f.Name, err)
+			return nil, 0, fmt.Errorf("fixture %s: %w", f.Name, err)
 		}
 		out, err := g.Run(ctx, ds, opts.Fixture)
 		if err != nil {
-			return nil, fmt.Errorf("pipeline %s, fixture %s: %w", name, f.Name, err)
+			return nil, 0, fmt.Errorf("pipeline %s, fixture %s: %w", name, f.Name, err)
 		}
 		docs = append(docs, out[name])
+		cost += opts.Cost.MonthlyFor(measure(out[name], Cost{}).Bytes, f.Volume)
 	}
 	d := fixture.Concat(sig, docs...).Normalize(opts.Fixture)
-	return &d, nil
+	return &d, cost, nil
 }
 
 // Docs compares two outputs. A nil side is a pipeline that does not exist there.

@@ -69,7 +69,7 @@ func newRoot() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	root.AddCommand(newRun(), newDiff(), newCapture(), newLint(), newUpgrade(), newOutputs(), newVersion())
+	root.AddCommand(newRun(), newDiff(), newCapture(), newRecord(), newLint(), newUpgrade(), newOutputs(), newVersion())
 	return root
 }
 

@@ -119,11 +119,11 @@ func TestCompare(t *testing.T) {
 		t.Errorf("head error: %v", err)
 	}
 	badData := fixture.Named{Name: "x", Signal: fixture.Logs, Payloads: []fixture.Payload{{Signal: fixture.Logs, JSON: []byte(`{"resourceLogs":"x"}`)}}}
-	if _, err := side(ctx, base, "logs", fixture.Logs, []fixture.Named{badData}, Options{Registry: engine.Default()}); !errContains(err, "fixture x") {
+	if _, _, err := side(ctx, base, "logs", fixture.Logs, []fixture.Named{badData}, Options{Registry: engine.Default()}); !errContains(err, "fixture x") {
 		t.Errorf("bad data: %v", err)
 	}
 	failing := load(t, "processors:\n  filter:\n    error_mode: propagate\n    logs:\n      log_record: ['ParseJSON(body)[\"a\"] == 1']\nservice:\n  pipelines:\n    logs: {processors: [filter]}\n")
-	if _, err := side(ctx, failing, "logs", fixture.Logs, fx, Options{Registry: engine.Default()}); !errContains(err, "pipeline logs, fixture a.json") {
+	if _, _, err := side(ctx, failing, "logs", fixture.Logs, fx, Options{Registry: engine.Default()}); !errContains(err, "pipeline logs, fixture a.json") {
 		t.Errorf("run error: %v", err)
 	}
 }
@@ -191,6 +191,57 @@ func TestCost(t *testing.T) {
 	}
 	if got := (Cost{PerGB: 2, VolumeFactor: 10}).Monthly(1e8); got != 2 {
 		t.Errorf("Monthly = %v", got)
+	}
+	measured := &fixture.Volume{WindowSeconds: fixture.Month.Seconds(), RecordsReceived: 50, RecordsKept: 5} // factor 10
+	auto := Cost{PerGB: 2}
+	for _, tc := range []struct {
+		c    Cost
+		v    *fixture.Volume
+		want float64
+	}{
+		{auto, nil, 0.2},                                 // 1x
+		{auto, measured, 2},                              // measured 10x
+		{auto, &fixture.Volume{}, 0.2},                   // unknown volume: 1x
+		{Cost{PerGB: 2, VolumeFactor: 3}, measured, 0.6}, // explicit wins
+	} {
+		if got := tc.c.MonthlyFor(1e8, tc.v); math.Abs(got-tc.want) > 1e-9 {
+			t.Errorf("MonthlyFor(%+v, %+v) = %v, want %v", tc.c, tc.v, got, tc.want)
+		}
+	}
+	none, one := fixture.Named{}, fixture.Named{Volume: measured}
+	for _, tc := range []struct {
+		c    Cost
+		fx   []fixture.Named
+		want string
+	}{
+		{auto, []fixture.Named{none}, "1x the fixture volume"},
+		{auto, []fixture.Named{one, one}, "the traffic volume pipetest record measured"},
+		{auto, []fixture.Named{one, none}, "the volume pipetest record measured where recorded, 1x the fixture elsewhere"},
+		{Cost{PerGB: 1, VolumeFactor: 43200}, []fixture.Named{one}, "43,200x the fixture volume"},
+	} {
+		if got := tc.c.withBasis(tc.fx).basis(); got != tc.want {
+			t.Errorf("basis = %q, want %q", got, tc.want)
+		}
+	}
+}
+
+func TestCompareMeasuredVolume(t *testing.T) {
+	ctx := context.Background()
+	c := load(t, "service:\n  pipelines:\n    logs: {}\n")
+	f := named(t, "a.json", logRecords(10, 10, ""))
+	f.Volume = &fixture.Volume{WindowSeconds: fixture.Month.Seconds(), RecordsReceived: 1000, RecordsKept: 10} // 100x
+	plain := named(t, "b.json", logRecords(10, 10, ""))
+	rep, err := Compare(ctx, c, c, []fixture.Named{f}, Options{Registry: engine.Default(), Cost: Cost{PerGB: 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref, _ := Compare(ctx, c, c, []fixture.Named{plain}, Options{Registry: engine.Default(), Cost: Cost{PerGB: 1}})
+	got, one := rep.Pipelines[0].Head.Cost, ref.Pipelines[0].Head.Cost
+	if math.Abs(got-100*one) > 1e-12 || rep.Cost.Basis == "" || ref.Cost.Basis != "" {
+		t.Errorf("measured %v, 1x %v, basis %q / %q", got, one, rep.Cost.Basis, ref.Cost.Basis)
+	}
+	if md := rep.Markdown(); !strings.Contains(md, "at $1.00 per GB of OTLP output and the traffic volume pipetest record measured") {
+		t.Errorf("markdown:\n%s", md)
 	}
 }
 
@@ -314,10 +365,11 @@ func TestMarkdown(t *testing.T) {
 		"- :warning: **High cardinality** in logs/app: `user.id` (record) went from 10 to 90 distinct values",
 		"<details><summary><b>logs/app</b>: 12 records dropped, 1 record changed, 2 attributes removed, 1 attribute added</summary>",
 		"- **Records out:** 14 → 2 (-86%), from 28 in",
-		"- **Monthly cost:** $1.00 → $0.20 (-80%), at $0.30 per GB and 1,000x the fixture volume",
+		"<sub>Monthly cost at $0.30 per GB of OTLP output and 1,000x the fixture volume.</sub>",
+		"- **Monthly cost:** $1.00 → $0.20 (-80%)\n",
 		"- **Attributes removed:**\n  - record: `user.email`, `order.id`\n- **Attributes added:**\n  - resource: `team`\n",
 		"**Changed records** (before, after):\n\n```diff\n- {\"a\":1}\n+ {\"a\":2}\n```",
-		"<details><summary><b>logs/new</b>: new pipeline, 1 record out</summary>\n\n- **Records out:** 1, from 1 in\n- **Output size:** 5 B\n- **Monthly cost:** $0.00,",
+		"<details><summary><b>logs/new</b>: new pipeline, 1 record out</summary>\n\n- **Records out:** 1, from 1 in\n- **Output size:** 5 B\n- **Monthly cost:** $0.00\n",
 		"<details><summary><b>logs/old</b>: pipeline removed, it had 2 records out</summary>",
 		"<details><summary><b>logs/same</b>: output changed</summary>",
 		"<sub>pipetest dev on Collector v0.166.0. This comment is updated on every push.</sub>",
@@ -342,7 +394,7 @@ func TestMarkdown(t *testing.T) {
 	}
 	one.Pipelines[0].Status = StatusChanged
 	one.Pipelines[0].Head.Cost = 3
-	if md := one.Markdown(); !strings.Contains(md, "at $1.00 per GB and 1.5x the fixture volume") || !strings.Contains(md, "Monthly estimate up $1.00") {
+	if md := one.Markdown(); !strings.Contains(md, "at $1.00 per GB of OTLP output and 1.5x the fixture volume") || !strings.Contains(md, "Monthly estimate up $1.00") {
 		t.Errorf("up:\n%s", md)
 	}
 	if (&Report{Title: "pipetest upgrade"}).Marker() != "<!-- pipetest-upgrade -->" {
@@ -353,19 +405,9 @@ func TestMarkdown(t *testing.T) {
 	}
 }
 
-func TestUnits(t *testing.T) {
-	for in, want := range map[float64]string{0: "0 B", 999: "999 B", 1000: "1.0 kB", 6100: "6.1 kB", 2.5e6: "2.5 MB", 7e9: "7.0 GB", 3e12: "3.0 TB", 4e15: "4000.0 TB"} {
-		if got := size(in); got != want {
-			t.Errorf("size(%g) = %q, want %q", in, got, want)
-		}
-	}
-	for in, want := range map[int64]string{0: "0", 999: "999", 1000: "1,000", 43200: "43,200", 1234567: "1,234,567"} {
-		if got := group(in); got != want {
-			t.Errorf("group(%d) = %q, want %q", in, got, want)
-		}
-	}
-	if times(1e16) != "1e+16x" || times(2) != "2x" {
-		t.Errorf("times: %s %s", times(1e16), times(2))
+func TestTimes(t *testing.T) {
+	if times(1e16) != "1e+16x" || times(2) != "2x" || times(43200) != "43,200x" {
+		t.Errorf("times: %s %s %s", times(1e16), times(2), times(43200))
 	}
 }
 

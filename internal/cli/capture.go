@@ -47,16 +47,9 @@ func doCapture(cmd *cobra.Command, f captureFlags) error {
 	if f.samples < 0 {
 		return usage(fmt.Errorf("--samples %d: must be 0 or more", f.samples))
 	}
-	var rules []capture.Rule
-	for _, r := range f.redact {
-		rule, err := capture.ParseRule(r)
-		if err != nil {
-			return usage(err)
-		}
-		rules = append(rules, rule)
-	}
-	if !f.noDefault {
-		rules = append(rules, capture.DefaultRules()...)
+	rules, err := redactRules(f.redact, f.noDefault)
+	if err != nil {
+		return usage(err)
 	}
 	in, err := fixture.ReadDoc(f.input)
 	if err != nil {

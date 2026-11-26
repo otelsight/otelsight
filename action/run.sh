@@ -12,7 +12,10 @@ if [[ -n "$INPUT_FAIL_ON" ]]; then
   args+=(--fail-on "$INPUT_FAIL_ON")
 fi
 if [[ -n "${INPUT_COST_PER_GB:-}" ]]; then
-  args+=(--cost-per-gb "$INPUT_COST_PER_GB" --volume-factor "${INPUT_VOLUME_FACTOR:-1}")
+  args+=(--cost-per-gb "$INPUT_COST_PER_GB")
+  if [[ -n "${INPUT_VOLUME_FACTOR:-}" ]]; then
+    args+=(--volume-factor "$INPUT_VOLUME_FACTOR")
+  fi
 fi
 IFS=',' read -ra pipelines <<<"$INPUT_PIPELINE"
 for p in "${pipelines[@]}"; do

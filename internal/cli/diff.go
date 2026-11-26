@@ -40,7 +40,7 @@ func newDiff() *cobra.Command {
 	fl.StringVar(&f.failOn, "fail-on", "", "comma-separated rules that make diff exit 1, for example drop>30%,cost-up>$100,cardinality (see the list above)")
 	fl.StringArrayVar(&f.sets, "set", nil, "override a config value in both configs, like otelcol --set, repeatable")
 	fl.Float64Var(&f.costPerGB, "cost-per-gb", 0, "price of one GB of OTLP output, enables the cost model")
-	fl.Float64Var(&f.volumeFactor, "volume-factor", 1, "how many times a month of production traffic is larger than the fixtures")
+	fl.Float64Var(&f.volumeFactor, "volume-factor", 0, "how many times a month of production traffic is larger than the fixtures (0: the volume pipetest record measured for each fixture, else 1)")
 	fl.BoolVar(&f.ignoreObservedTime, "ignore-observed-time", true, "drop log records' observed timestamps before comparing")
 	return cmd
 }

@@ -26,5 +26,9 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
     most, human units, a verdict sentence, details that say what happened.
   - **No `batch` processor in examples** (owner): it is deprecated; the examples batch in the
     exporter (`sending_queue::batch`). pipetest still accepts it as a passthrough.
+  - **`pipetest record`** (owner: real OTLP for costs, not flaky): OTLP gRPC and HTTP receiver,
+    fixtures plus `.volume.json`, measured volume in `diff` and the Action. Its tests caught a real
+    hang: a client's open gRPC connection blocked `GracefulStop`; stops are now bounded.
+  - **Weaver** (owner question): complementary; borrowed its admin controls, no built-in hook yet.
   - **Numbers.** 100% statement coverage (unit and e2e merged); the e2e suite checks the CLI golden
     outputs, 5 identical runs, and the Action scripts against a fake `gh`.

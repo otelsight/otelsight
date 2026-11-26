@@ -28,10 +28,15 @@ added. A pipeline that exists in one version only is reported as added or remove
 
 ## Cost model
 
-`--cost-per-gb 0.30 --volume-factor 43200` prices the output: cost a month = output bytes x volume
-factor / 10^9 x price. The volume factor says how many times a month of production traffic is larger
-than your fixtures (fixtures of one minute of one replica: 60 x 24 x 30 = 43200). Without
-`--cost-per-gb` the cost columns and rules are off.
+`--cost-per-gb 0.30` prices the output: cost a month = output bytes x volume factor / 10^9 x price.
+The volume factor is how many times a month of production traffic is larger than the fixtures:
+
+- `--volume-factor N` sets it for every fixture (fixtures of one minute of one replica:
+  60 x 24 x 30 = 43200);
+- without it, each fixture recorded by [`pipetest record`](record.md) uses its measured volume (its
+  `.volume.json` file), and other fixtures count once.
+
+The report states the basis. Without `--cost-per-gb` the cost columns and rules are off.
 
 ## --fail-on
 

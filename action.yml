@@ -32,9 +32,11 @@ inputs:
     required: false
     default: ""
   volume-factor:
-    description: How many times a month of production traffic is larger than the fixtures.
+    description: >-
+      How many times a month of production traffic is larger than the fixtures. Empty: the volume
+      `pipetest record` measured for each fixture (its .volume.json file), else 1.
     required: false
-    default: "1"
+    default: ""
   test-files:
     description: pipetest test files to run, one per line. Their results join the comment, and a failing test fails the step.
     required: false

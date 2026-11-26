@@ -62,3 +62,13 @@ Choices made where the spec left room, simplest option first.
     (`Report.Failed`), so every format shows them.
 20. **The Action is a composite of three scripts** in `action/`, so the e2e tests run them against a
     fake `gh` and check that a second run patches the marked comment instead of posting another.
+21. **`record` measures volume, CI never listens** (owner request: real OTLP for costs, not flaky). An
+    in-process OTLP receiver (pdata's gRPC services and an HTTP handler, no receiver factory, so the
+    caller owns the listeners and tests bind `127.0.0.1:0`) writes fixtures and a `.volume.json`
+    file; `diff` turns it into a per-fixture volume factor. Stops are count, time, inactivity,
+    signal or `POST /stop`, and are bounded: a client's open gRPC connection is closed after a grace.
+22. **Weaver is complementary, not built in.** Its live-check validates semantic conventions; pipetest
+    does not require them. `record` borrows its run controls (`GET /health`, `POST /stop`,
+    inactivity timeout); the docs show running both. A `lint --weaver-registry` hook can come later,
+    verified against the real binary.
+
