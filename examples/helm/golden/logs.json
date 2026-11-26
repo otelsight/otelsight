@@ -1,0 +1,29 @@
+{
+  "resourceLogs": [
+    {
+      "resource": {},
+      "scopeLogs": [
+        {
+          "logRecords": [
+            {
+              "attributes": [
+                {
+                  "key": "user.email",
+                  "value": {
+                    "stringValue": "****"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "order placed"
+              },
+              "severityNumber": 9,
+              "timeUnixNano": "1735689600000000000"
+            }
+          ],
+          "scope": {}
+        }
+      ]
+    }
+  ]
+}

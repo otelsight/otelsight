@@ -1,0 +1,141 @@
+package config
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const pipes = `service: {pipelines: {logs: {processors: [batch]}}}`
+
+func TestSplit(t *testing.T) {
+	dir := t.TempDir()
+	odd := filepath.Join(dir, "a#b.yaml")
+	if err := os.WriteFile(odd, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for in, want := range map[string][2]string{
+		odd:                   {odd, ""},
+		"values.yaml#gateway": {"values.yaml", "gateway"},
+		"values.yaml":         {"values.yaml", ""},
+		"#x":                  {"#x", ""},
+	} {
+		if f, s := Split(in); f != want[0] || s != want[1] {
+			t.Errorf("Split(%q) = %q, %q", in, f, s)
+		}
+	}
+}
+
+func TestExtract(t *testing.T) {
+	manifests := `
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: otel-agent}
+data:
+  relay: |
+    processors: {filter: {}}
+    ` + pipes + `
+  other: "not: [a, config"
+  notes: "just text"
+---
+apiVersion: opentelemetry.io/v1beta1
+kind: OpenTelemetryCollector
+metadata: {name: gateway}
+spec:
+  config:
+    ` + pipes + `
+---
+apiVersion: opentelemetry.io/v1alpha1
+kind: OpenTelemetryCollector
+metadata: {name: legacy}
+spec:
+  config: |
+    ` + pipes + `
+---
+kind: OpenTelemetryCollector
+metadata: {name: empty}
+spec: {config: {}}
+---
+kind: Service
+metadata: {name: svc}
+---
+`
+	for _, tc := range []struct{ in, sel, source, err string }{
+		{pipes, "", "", ""},
+		{"processors: {}", "", "", ""}, // a partial config: parse reports what is missing
+		{manifests, "otel-agent", "ConfigMap otel-agent, key relay", ""},
+		{manifests, "gateway", "OpenTelemetryCollector gateway", ""},
+		{manifests, "legacy", "OpenTelemetryCollector legacy", ""},
+		{manifests, "", "", "3 Collector configs (gateway, legacy, otel-agent): pick one with <file>#<name>"},
+		{manifests, "nope", "", `no Collector config named "nope" (have gateway, legacy, otel-agent)`},
+		{"mode: deployment\nconfig:\n  " + pipes, "", "Helm values config, with the chart's default memory_limiter and batch", ""},
+		{"alternateConfig:\n  " + pipes + "\nconfig:\n  " + pipes, "", "Helm values alternateConfig", ""},
+		{"collectors:\n  daemon: {config: {" + pipes + "}}\n  cluster: {enabled: true}", "", "Helm values collectors.daemon.config", ""},
+		{pipes, "x", "", "no Collector config found"},
+		{"mode: deployment", "", "", "no Collector config found"},
+		{"", "", "", "no Collector config found"},
+		{"a: [", "", "", "yaml"},
+	} {
+		cfg, source, err := extract([]byte(tc.in), tc.sel)
+		switch {
+		case tc.err != "":
+			if err == nil || !strings.Contains(err.Error(), tc.err) {
+				t.Errorf("%q#%s: err %v, want %q", tc.in, tc.sel, err, tc.err)
+			}
+		case err != nil || source != tc.source || (tc.source != "" && cfg == nil):
+			t.Errorf("%q#%s: %v %q %v", tc.in, tc.sel, cfg, source, err)
+		}
+	}
+	// The chart's default processors fill in, a values file's own win.
+	cfg, _, _ := extract([]byte("config:\n  processors: {batch: {timeout: 1s}}\n  "+pipes), "")
+	procs := cfg["processors"].(map[string]any)
+	if procs["batch"].(map[string]any)["timeout"] != "1s" || procs["memory_limiter"] == nil {
+		t.Errorf("processors = %v", procs)
+	}
+}
+
+func TestLoadExtracted(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "values.yaml")
+	values := `
+collectors:
+  daemon:
+    config:
+      processors: {attributes: {actions: [{key: a, value: "${env:PIPETEST_TEST_VALUE}", action: insert}]}}
+      service: {pipelines: {logs: {processors: [attributes]}}}
+  cluster:
+    config:
+      service: {pipelines: {metrics: {}}}
+`
+	if err := os.WriteFile(p, []byte(values), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PIPETEST_TEST_VALUE", "x")
+	c, err := Load(context.Background(), p+"#daemon", []string{"processors::attributes::actions::0::value=y"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Source != "Helm values collectors.daemon.config" || len(c.Pipelines) != 1 || len(c.Processors) != 1 {
+		t.Errorf("collector = %+v", c)
+	}
+	for _, id := range c.PipelineNames() {
+		if id != "logs" {
+			t.Errorf("pipeline %s", id)
+		}
+	}
+	if _, err := Load(context.Background(), p, nil); err == nil || !strings.Contains(err.Error(), "pick one with") {
+		t.Errorf("ambiguous: %v", err)
+	}
+	bad := filepath.Join(dir, "bad.yaml")
+	if err := os.WriteFile(bad, []byte("processors: {a: \"${nope:x}\"}\n"+pipes), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(context.Background(), bad, nil); err == nil || !strings.Contains(err.Error(), "nope") {
+		t.Errorf("unknown provider: %v", err)
+	}
+	if _, err := Load(context.Background(), filepath.Join(dir, "missing.yaml"), nil); err == nil || !strings.Contains(err.Error(), "no such file") {
+		t.Errorf("missing: %v", err)
+	}
+}

@@ -43,6 +43,7 @@ nav:
       - Getting started: getting-started.md
       - Test file: test-file.md
       - Real telemetry: getting-real-telemetry.md
+      - Helm and Kubernetes: helm.md
       - Commands:
           - init: init.md
           - diff: diff.md

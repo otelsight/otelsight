@@ -57,6 +57,7 @@ func doInit(cmd *cobra.Command, f initFlags) error {
 	if err != nil {
 		return usage(err)
 	}
+	source(cmd, cfg)
 	rel, err := relPath(f.out, f.config)
 	if err != nil {
 		return usage(err)

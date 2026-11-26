@@ -63,6 +63,9 @@ func Run(ctx context.Context, f *config.File, opts Options) ([]Result, error) {
 			opts.Note(s)
 		}
 	}
+	if cfg.Source != "" {
+		note("config from " + cfg.Source)
+	}
 	var out []Result
 	for _, t := range f.Tests {
 		if opts.Filter != nil && !opts.Filter.MatchString(t.Name) {

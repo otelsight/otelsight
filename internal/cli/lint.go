@@ -78,6 +78,7 @@ func doLint(cmd *cobra.Command, f lintFlags) error {
 		if err != nil {
 			return usage(err)
 		}
+		source(cmd, cfg)
 		more, err := lint.Run(ctx, cfg, fixtures, lint.Options{
 			Pipelines: f.pipelines, MaxDistinct: f.maxDistinct, Registry: registry(),
 			Fixture: fixture.Options{IgnoreObservedTime: true},

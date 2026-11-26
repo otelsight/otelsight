@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/paulojmdias/pipetest/internal/config"
 	"github.com/paulojmdias/pipetest/internal/engine"
 	"github.com/paulojmdias/pipetest/internal/version"
 )
@@ -81,5 +82,13 @@ func newVersion() *cobra.Command {
 		Run: func(cmd *cobra.Command, _ []string) {
 			fmt.Fprint(cmd.OutOrStdout(), version.String())
 		},
+	}
+}
+
+// source prints where a config came from, when the file was not a
+// Collector config itself (Helm values, Kubernetes manifests).
+func source(cmd *cobra.Command, c *config.Collector) {
+	if c.Source != "" {
+		fmt.Fprintln(cmd.ErrOrStderr(), "info: config from", c.Source)
 	}
 }

@@ -68,7 +68,8 @@ func doDiff(cmd *cobra.Command, f diffFlags) error {
 	basePath := f.baseConfig
 	var base *config.Collector
 	if f.base != "" {
-		p, cleanup, err := diff.BaseConfig(ctx, f.base, f.config)
+		file, selector := config.Split(f.config)
+		p, cleanup, err := diff.BaseConfig(ctx, f.base, file)
 		switch {
 		case errors.Is(err, diff.ErrNotInBase):
 			fmt.Fprintf(cmd.ErrOrStderr(), "info: %s does not exist at %s: every pipeline is new\n", f.config, f.base)
@@ -78,6 +79,9 @@ func doDiff(cmd *cobra.Command, f diffFlags) error {
 		default:
 			defer cleanup()
 			basePath = p
+			if selector != "" {
+				basePath += "#" + selector
+			}
 		}
 	}
 	if base == nil {
@@ -90,6 +94,7 @@ func doDiff(cmd *cobra.Command, f diffFlags) error {
 	if err != nil {
 		return usage(fmt.Errorf("head: %w", err))
 	}
+	source(cmd, head)
 	fixtures, err := fixture.Glob(f.fixtures)
 	if err != nil {
 		return usage(err)

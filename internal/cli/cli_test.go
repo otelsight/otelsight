@@ -202,9 +202,19 @@ func TestDiffGitBase(t *testing.T) {
 			t.Fatalf("git %v: %v\n%s", args, err, out)
 		}
 	}
+	// Helm values of opentelemetry-kube-stack: two collectors, one picked by name.
+	stack := func(path string) string {
+		return "collectors:\n  daemon:\n    config:\n      processors: {filter: {logs: {log_record: ['attributes[\"url.path\"] == \"" + path + "\"']}}}\n      service: {pipelines: {logs/app: {processors: [filter]}}}\n  cluster:\n    config:\n      service: {pipelines: {metrics: {}}}\n"
+	}
+	values := write(t, filepath.Join(dir, "values.yaml"), stack("/healthz"))
 	git("init", "-q")
 	git("add", ".")
 	git("commit", "-q", "-m", "base")
+	write(t, values, stack("/api/orders"))
+	pipetest("diff", "--base", "HEAD", "--config", values+"#daemon", "--fixtures", filepath.Join(dir, "fixtures", "mixed.otlp.json")).
+		want(t, 0, "info: config from Helm values collectors.daemon.config", "logs/app: changed")
+	pipetest("lint", "--config", values+"#daemon", "--fixtures", filepath.Join(dir, "fixtures", "mixed.otlp.json")).
+		want(t, 0, "info: config from Helm values collectors.daemon.config")
 	b, _ := os.ReadFile(filepath.Join(dir, "collector.filter-broad.yaml"))
 	write(t, filepath.Join(dir, "collector.yaml"), string(b))
 	pipetest("diff", "--base", "HEAD", "--config", filepath.Join(dir, "collector.yaml"), "--fixtures", filepath.Join(dir, "fixtures", "mixed.otlp.json"), "--fail-on", "drop>50%").

@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=../../schema/pipetest.schema.json
+# The config is the Helm values file itself. For an exact copy of what the
+# chart deploys, point config at `helm template` output instead (a ConfigMap).
+config: values.yaml
+tests:
+  - name: drops health checks and debug logs
+    pipeline: logs
+    data:
+      resource: { service.name: checkout, k8s.namespace.name: shop }
+      logs:
+        - { body: GET /healthz, severity: INFO, attributes: { url.path: /healthz } }
+        - { body: cache miss, severity: DEBUG }
+        - { body: payment failed, severity: ERROR, attributes: { url.path: /api/pay } }
+    expect:
+      count: 1
+      all: 'severity_number >= SEVERITY_NUMBER_ERROR'
+
+  - name: redacts emails
+    pipeline: logs
+    data:
+      logs:
+        - { body: order placed, severity: INFO, attributes: { user.email: jane@example.com } }
+    expect:
+      none: 'IsMatch(attributes["user.email"], "@")'
+    snapshot: golden/logs.json

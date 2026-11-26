@@ -46,7 +46,7 @@ choices in [`docs/decisions.md`](docs/decisions.md), the log in [`docs/history.m
 ```
 cmd/pipetest/          main: os.Exit(cli.Execute(...)); main_test re-executes itself
 internal/cli/          cobra commands; seams for upgrade (executable, mkdirTemp, runCommand)
-internal/config/       Collector config via confmap (env, --set), test file (strict YAML)
+internal/config/       Collector config via confmap (env, --set; Helm values, manifests), test file
 internal/engine/       registry, graph (processors, connectors, fan-out, sinks), Run
 internal/fixture/      OTLP JSON and compact YAML, pdata, Doc tree, Normalize, Records
 internal/assert/       OTTL conditions (ottllog, ottlspan, ottldatapoint), count checks
@@ -61,7 +61,7 @@ internal/scaffold/     init: one snapshot test per entry pipeline
 internal/upgrade/      rebuild at another release (upgrade) or from an ocb manifest (build)
 internal/version/      pipetest and Collector versions
 action.yml, action/    composite Action: install.sh, run.sh, comment.sh
-examples/              basic, connectors (routing, count, spanmetrics), kubernetes, workflows
+examples/              basic, connectors (routing, count, spanmetrics), helm, kubernetes, workflows
 Dockerfile             distroless image, built by goreleaser dockers_v2
 scripts/               bump-collector.sh (the weekly collector-bump workflow runs it)
 website/               landing page (overrides/home.html) of the mkdocs site; docs/ is the rest

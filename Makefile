@@ -31,3 +31,4 @@ cover:
 examples: build
 	cd examples/basic && ../../bin/pipetest run
 	cd examples/connectors && ../../bin/pipetest run
+	cd examples/helm && ../../bin/pipetest run

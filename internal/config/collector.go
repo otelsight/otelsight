@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"go.opentelemetry.io/collector/confmap/provider/yamlprovider"
 	"go.opentelemetry.io/collector/pipeline"
 	"go.uber.org/zap"
+	"go.yaml.in/yaml/v3"
 )
 
 // Collector is the part of a Collector config that pipetest replays:
@@ -24,6 +26,7 @@ type Collector struct {
 	Processors map[component.ID]map[string]any
 	Connectors map[component.ID]map[string]any
 	Pipelines  map[pipeline.ID]Pipeline
+	Source     string // where the config came from when the file is not a Collector config itself
 }
 
 // Pipeline is one entry of service::pipelines.
@@ -52,12 +55,28 @@ func SetURI(s string) (string, error) {
 
 // Load resolves a Collector config file with ${env:VAR} expansion and --set
 // overrides, like otelcol does.
+//
+// The file may also be a Helm values file or Kubernetes manifests that hold
+// a Collector config (see extract); `path#name` picks one of several.
 func Load(ctx context.Context, path string, sets []string) (*Collector, error) {
-	abs, err := absPath(path)
+	file, selector := Split(path)
+	abs, err := absPath(file)
+	if err != nil {
+		return nil, fmt.Errorf("config %s: %w", path, err)
+	}
+	b, err := os.ReadFile(abs)
+	if err != nil {
+		return nil, fmt.Errorf("config %s: %w", path, err)
+	}
+	found, source, err := extract(b, selector)
 	if err != nil {
 		return nil, fmt.Errorf("config %s: %w", path, err)
 	}
 	uris := []string{"file:" + abs}
+	if found != nil {
+		out, _ := yaml.Marshal(found) // a decoded YAML tree always encodes
+		uris[0] = "yaml:" + string(out)
+	}
 	for _, s := range sets {
 		u, err := SetURI(s)
 		if err != nil {
@@ -82,6 +101,7 @@ func Load(ctx context.Context, path string, sets []string) (*Collector, error) {
 	if err != nil {
 		return nil, fmt.Errorf("config %s: %w", path, err)
 	}
+	c.Source = source
 	return c, nil
 }
 

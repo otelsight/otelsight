@@ -46,7 +46,7 @@ steps:
 
 | input | default | meaning |
 |---|---|---|
-| `config` | required | Collector config, relative to the repository root |
+| `config` | required | Collector config, Helm values or a manifest (`file#name` picks one; see [Helm](helm.md)), relative to the repository root |
 | `fixtures` | required | glob of fixture files |
 | `pipeline` | every logs, traces and metrics pipeline | comma-separated pipelines to compare |
 | `base` | the PR base SHA | git ref of the base config |

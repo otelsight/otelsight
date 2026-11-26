@@ -9,6 +9,7 @@ cost impact.
 
 - New here: [getting started](getting-started.md), or `pipetest init --config collector.yaml`.
 - A custom Collector distribution: [build](build.md).
+- Collectors deployed with Helm or the Operator: [Helm and Kubernetes](helm.md).
 - Writing tests: [the test file](test-file.md), with fixtures as files or compact YAML.
 - In CI: [the GitHub Action](action.md).
 - Fixtures from real traffic, PII and Kubernetes: [getting real telemetry](getting-real-telemetry.md).

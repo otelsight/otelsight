@@ -4,7 +4,7 @@ Default name `pipetest.yaml`; `pipetest run [path]` takes another. Unknown keys 
 allowed keys.
 
 ```yaml
-config: ../collector.yaml          # the Collector config, relative to this file
+config: ../collector.yaml          # the Collector config, Helm values or a manifest (see Helm)
 set:                               # optional overrides, like otelcol --set
   - processors::filter/health::error_mode=ignore
   - processors.filter/health.error_mode=silent  # dots work too

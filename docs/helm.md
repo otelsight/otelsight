@@ -1,0 +1,62 @@
+# Helm and Kubernetes
+
+Most Collectors on Kubernetes are deployed with a Helm chart or the OpenTelemetry Operator, so the
+config is not a file of its own: it sits inside Helm values or a manifest. pipetest reads it from
+there. Point `config` (in a test file, `--config`, or the Action's `config` input) at the file you
+already keep in git:
+
+| You deploy with | Point pipetest at | It reads |
+|---|---|---|
+| the `opentelemetry-collector` chart | your values file | `config`, merged over the chart's default `memory_limiter` and `batch`; or `alternateConfig` |
+| the `opentelemetry-kube-stack` chart | your values file, `values.yaml#<collector>` | `collectors.<collector>.config` |
+| the OpenTelemetry Operator | the manifest | `spec.config` of the `OpenTelemetryCollector` (v1beta1 map or v1alpha1 string) |
+| anything that renders a ConfigMap | `helm template` / `kustomize build` output | the ConfigMap key holding a config (the chart's `relay`) |
+
+No helm, kubectl or cluster is needed. When a file holds several configs (several collectors in
+one values file, several manifests), pick one with `#<name>`: the collector key, or the resource's
+`metadata.name`. pipetest prints where it found the config:
+
+```
+$ pipetest run
+info: config from Helm values config, with the chart's default memory_limiter and batch
+PASS  drops health checks and debug logs (3ms)
+```
+
+A full example: [`examples/helm`](https://github.com/paulojmdias/pipetest/tree/main/examples/helm).
+
+## What the chart adds, and why it does not matter here
+
+The chart merges your `config` over its defaults and its `presets`. pipetest tests processors and
+connectors, so only what touches them counts:
+
+- The default processors `memory_limiter` and `batch` are filled in, so your pipelines can name
+  them without defining them (both run as passthroughs in tests).
+- The presets add receivers (`filelog`, `kubeletstats`, `k8s_cluster`...), which tests replace with
+  fixtures, and `k8s_attributes`, a passthrough: put the `k8s.*` attributes it would add in the
+  fixture.
+- The chart's default pipelines you did not write (with only `memory_limiter` and `batch`) are left
+  out.
+
+For a byte-exact copy of what the chart deploys, test the rendered manifest instead:
+
+```sh
+helm template otel open-telemetry/opentelemetry-collector -f values.yaml > rendered.yaml
+pipetest run   # with config: rendered.yaml
+```
+
+## In CI
+
+`diff --base` reads the base version of the values file with `git show`, like any config, so the
+[GitHub Action](action.md) needs nothing more:
+
+```yaml
+- uses: paulojmdias/pipetest@v0.1.0
+  with:
+    config: deploy/otel/values.yaml#daemon
+    fixtures: deploy/otel/fixtures/*.otlp.json
+    test-files: deploy/otel/pipetest.yaml
+```
+
+Templated values (`{{ .Values... }}` inside the config, or values split over several files)
+need rendering first: run `helm template` in the job, before the Action, and point `config` at
+its output.
