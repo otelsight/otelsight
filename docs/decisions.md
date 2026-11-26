@@ -140,3 +140,7 @@ Choices made where the spec left room, simplest option first.
 39. **`fixture-processed` needs every record to match.** A processor that sets a value some input
     already has is normal; every record already holding the exact literal it writes is the sign of
     recorded output. Only literal string writes count, to keep false alarms out.
+40. **The CLI owns the report and the comment** (`pipetest report`, `pipetest comment github|gitlab`),
+    like Infracost: every CI is a few lines of YAML around two commands, and one Go implementation
+    (tested against fake APIs) replaces shell glue per platform. The GitHub Action and the GitLab
+    template are thin wrappers. The token only comes from the environment, never a flag.

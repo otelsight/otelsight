@@ -11,6 +11,13 @@
         "number"
       ]
     },
+    "api-url": {
+      "description": "REST API base URL (default: $GITHUB_API_URL or $CI_API_V4_URL, else the public service)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
     "base": {
       "description": "git ref of the base config: `git show \u003cref\u003e:\u003cconfig\u003e`",
       "type": [
@@ -20,6 +27,13 @@
     },
     "base-config": {
       "description": "path of the base config",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "behavior": {
+      "description": "update, new, delete-and-new or hide-and-new (github)",
       "type": [
         "string",
         "number"
@@ -145,6 +159,63 @@
         "string",
         "number"
       ]
+    },
+    "comment": {
+      "additionalProperties": false,
+      "description": "Settings for pipetest comment only; they win over the top level.",
+      "properties": {
+        "api-url": {
+          "description": "REST API base URL (default: $GITHUB_API_URL or $CI_API_V4_URL, else the public service)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "behavior": {
+          "description": "update, new, delete-and-new or hide-and-new (github)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "graphql-url": {
+          "description": "github: GraphQL URL, for hide-and-new (default: $GITHUB_GRAPHQL_URL, else from --api-url)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "merge-request": {
+          "description": "gitlab: merge request IID (default: $CI_MERGE_REQUEST_IID)",
+          "type": "number"
+        },
+        "path": {
+          "description": "the report to post (required)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "pr": {
+          "description": "github: pull request number (default: from $GITHUB_EVENT_PATH)",
+          "type": "number"
+        },
+        "project": {
+          "description": "gitlab: project ID or path (default: $CI_PROJECT_ID)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "repo": {
+          "description": "github: owner/name (default: $GITHUB_REPOSITORY)",
+          "type": [
+            "string",
+            "number"
+          ]
+        }
+      },
+      "type": "object"
     },
     "config": {
       "description": "Collector config, Helm values or a manifest (required)",
@@ -451,6 +522,13 @@
         "number"
       ]
     },
+    "graphql-url": {
+      "description": "github: GraphQL URL, for hide-and-new (default: $GITHUB_GRAPHQL_URL, else from --api-url)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
     "grpc": {
       "description": "OTLP/gRPC listen address (\"\" turns it off)",
       "type": [
@@ -631,6 +709,10 @@
       "description": "stop after this many records (0: no limit)",
       "type": "number"
     },
+    "merge-request": {
+      "description": "gitlab: merge request IID (default: $CI_MERGE_REQUEST_IID)",
+      "type": "number"
+    },
     "monthly-input": {
       "description": "OTLP the pipelines receive a month, like 50TB, or per signal, like logs=40TB,traces=8TB,metrics=2TB: the fixtures stand for that traffic (instead of --volume-factor)",
       "type": [
@@ -671,6 +753,17 @@
         "number"
       ]
     },
+    "path": {
+      "description": "the report to post (required)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "pii-check": {
+      "description": "scan the fixtures for personal or secret data",
+      "type": "boolean"
+    },
     "pipeline": {
       "description": "pipeline to report, repeatable (default: every pipeline with fixtures)",
       "oneOf": [
@@ -685,8 +778,19 @@
         }
       ]
     },
+    "pr": {
+      "description": "github: pull request number (default: from $GITHUB_EVENT_PATH)",
+      "type": "number"
+    },
     "prefix": {
       "description": "fixture file name prefix",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "project": {
+      "description": "gitlab: project ID or path (default: $CI_PROJECT_ID)",
       "type": [
         "string",
         "number"
@@ -831,6 +935,130 @@
         "number"
       ]
     },
+    "repo": {
+      "description": "github: owner/name (default: $GITHUB_REPOSITORY)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "report": {
+      "additionalProperties": false,
+      "description": "Settings for pipetest report only; they win over the top level.",
+      "properties": {
+        "base": {
+          "description": "git ref of the base config, like the target branch's commit (required)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "collector-version": {
+          "description": "the Collector release the config runs on: a note when pipetest's differs",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "config": {
+          "description": "head Collector config (default: the settings file's)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "cost-per-gb": {
+          "description": "price of one GB of OTLP output, enables the cost model",
+          "type": "number"
+        },
+        "exporter-cost": {
+          "description": "price per GB for one exporter, by ID or type, repeatable",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "fail-on": {
+          "description": "rules that make the report fail, like pipetest diff --fail-on",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "fixtures": {
+          "description": "glob of fixture files (default: the settings file's)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "monthly-input": {
+          "description": "OTLP the pipelines receive a month, like 50TB, or per signal",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "out": {
+          "description": "file to write (default: stdout)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "pii-check": {
+          "description": "scan the fixtures for personal or secret data",
+          "type": "boolean"
+        },
+        "pipeline": {
+          "description": "pipeline to compare, repeatable",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "redact-config": {
+          "description": "redaction policy file whose rules the PII scan also applies",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "test-file": {
+          "description": "test file to run and report, repeatable",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "volume-factor": {
+          "description": "how many times a month of production traffic is larger than the fixtures",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
     "run": {
       "additionalProperties": false,
       "description": "Settings for pipetest run only; they win over the top level.",
@@ -892,6 +1120,20 @@
     "strict": {
       "description": "exit 1 when there are gaps",
       "type": "boolean"
+    },
+    "test-file": {
+      "description": "test file to run and report, repeatable",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      ]
     },
     "to": {
       "description": "target Collector release, for example v0.167.0 (required)",

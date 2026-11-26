@@ -1,0 +1,100 @@
+# pipetest for GitLab merge requests: runs the diff against the target
+# branch, the test files and the PII scan, and keeps one merge request note
+# up to date. Include it from your .gitlab-ci.yml:
+#
+#   include:
+#     - remote: https://raw.githubusercontent.com/paulojmdias/pipetest/v0.1.0/ci/gitlab/pipetest.yml
+#       inputs:
+#         test-files: otel/pipetest.yaml
+#
+# The note needs a GITLAB_TOKEN CI/CD variable (masked): a project access
+# token with the api scope and at least the Reporter role. The config,
+# fixtures, prices and rules come from pipetest.settings.yaml, or the inputs.
+# Docs: https://paulojmdias.github.io/pipetest/gitlab/
+spec:
+  inputs:
+    version:
+      description: pipetest release to download (the job skips the download when pipetest is on PATH)
+      default: "0.1.0"
+    stage:
+      description: stage of the pipetest job
+      default: test
+    settings:
+      description: settings file (default pipetest.settings.yaml found by pipetest)
+      default: ""
+    config:
+      description: Collector config, Helm values or manifest (default from the settings file)
+      default: ""
+    fixtures:
+      description: glob of fixture files (default from the settings file)
+      default: ""
+    test-files:
+      description: test files to run, one per line
+      default: ""
+    fail-on:
+      description: --fail-on rules, like drop>30%,cost-up>$1000
+      default: ""
+    behavior:
+      description: update, new or delete-and-new
+      default: update
+      options: [update, new, delete-and-new]
+    comment:
+      description: post the report as a merge request note
+      type: boolean
+      default: true
+---
+pipetest:
+  stage: $[[ inputs.stage ]]
+  image: alpine:3.22
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  variables:
+    GIT_DEPTH: "0" # the diff reads the base config with git show
+    PIPETEST_VERSION: $[[ inputs.version ]]
+    PIPETEST_SETTINGS_FILE: $[[ inputs.settings ]]
+    PIPETEST_CONFIG: $[[ inputs.config ]]
+    PIPETEST_FIXTURES: $[[ inputs.fixtures ]]
+    PIPETEST_TEST_FILES: $[[ inputs.test-files ]]
+    PIPETEST_FAIL_ON: $[[ inputs.fail-on ]]
+    PIPETEST_BEHAVIOR: $[[ inputs.behavior ]]
+    PIPETEST_COMMENT: "$[[ inputs.comment ]]"
+  script:
+    - |
+      set -eu
+      if ! command -v pipetest >/dev/null; then
+        apk add --no-cache git >/dev/null
+        case "$(uname -m)" in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; *) echo "unsupported architecture $(uname -m)"; exit 2 ;; esac
+        v="${PIPETEST_VERSION#v}"
+        archive="pipetest_${v}_linux_${arch}.tar.gz"
+        url="${PIPETEST_DOWNLOAD_URL:-https://github.com/paulojmdias/pipetest/releases/download}/v${v}"
+        mkdir -p /tmp/pipetest && cd /tmp/pipetest
+        wget -q "$url/$archive" && wget -q "$url/checksums.txt"
+        grep " ${archive}\$" checksums.txt | sha256sum -c -
+        tar -xzf "$archive" pipetest && mv pipetest /usr/local/bin/
+        cd "$CI_PROJECT_DIR"
+      fi
+      pipetest version
+      [ -n "$PIPETEST_SETTINGS_FILE" ] && export PIPETEST_SETTINGS="$PIPETEST_SETTINGS_FILE"
+      set -- report --base "$CI_MERGE_REQUEST_DIFF_BASE_SHA" -o pipetest-report.md
+      [ -n "$PIPETEST_CONFIG" ] && set -- "$@" --config "$PIPETEST_CONFIG"
+      [ -n "$PIPETEST_FIXTURES" ] && set -- "$@" --fixtures "$PIPETEST_FIXTURES"
+      [ -n "$PIPETEST_FAIL_ON" ] && set -- "$@" --fail-on "$PIPETEST_FAIL_ON"
+      old_ifs="$IFS"
+      IFS='
+      '
+      for f in $PIPETEST_TEST_FILES; do
+        f="$(echo "$f" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+        [ -n "$f" ] && set -- "$@" --test-file "$f"
+      done
+      IFS="$old_ifs"
+      rc=0
+      pipetest "$@" || rc=$?
+      [ "$rc" -ge 2 ] && exit "$rc"
+      if [ "$PIPETEST_COMMENT" = "true" ]; then
+        pipetest comment gitlab --path pipetest-report.md --behavior "$PIPETEST_BEHAVIOR"
+      fi
+      exit "$rc"
+  artifacts:
+    when: always
+    expose_as: pipetest report
+    paths: [pipetest-report.md]

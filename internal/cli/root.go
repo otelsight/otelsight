@@ -86,7 +86,7 @@ func newRoot() *cobra.Command {
 		},
 	}
 	root.PersistentFlags().String("settings", "", "CLI settings file (default: the nearest "+SettingsFile+" up to the repository root, or $"+SettingsEnv+")")
-	root.AddCommand(newInit(), newRun(), newBuild(), newFanout(), newCoverage(), newDiff(), newCapture(), newRecord(), newLint(), newUpgrade(), newOutputs(), newVersion())
+	root.AddCommand(newInit(), newRun(), newBuild(), newFanout(), newCoverage(), newDiff(), newReport(), newComment(), newCapture(), newRecord(), newLint(), newUpgrade(), newOutputs(), newVersion())
 	return root
 }
 

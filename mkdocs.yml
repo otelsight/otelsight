@@ -58,7 +58,9 @@ nav:
           - build: build.md
           - upgrade: upgrade.md
       - Adding a processor: adding-a-processor.md
-  - GitHub Action: action.md
+  - CI:
+      - GitHub Action: action.md
+      - GitLab: gitlab.md
   - Project:
       - Decisions: decisions.md
       - History: history.md

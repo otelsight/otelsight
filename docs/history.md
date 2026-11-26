@@ -119,3 +119,11 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   - **An Examples page** (owner: "create the Examples page"): `docs/examples.md` includes each
     example's files with `pymdownx.snippets` (`check_paths`, so a moved file fails the build), with
     a table of what each shows and the `fanout` step for Helm, kube-stack and the Operator.
+  - **GitLab** (owner: "can we extend to GitLab like Infracost?"): `pipetest report` writes the
+    Action's report in Go (byte-identical to the old `run.sh`, durations aside), `pipetest comment
+    github|gitlab` posts and updates it (GitHub issue comments and GraphQL, GitLab MR notes;
+    behaviors update, new, delete-and-new, and hide-and-new on GitHub), `ci/gitlab/pipetest.yml` is
+    an include with inputs (alpine, release archive checked against `checksums.txt`). The Action
+    uses both commands; `comment.sh` and the fake `gh` are gone. The template's script runs in the
+    e2e tests against a fake GitLab, and ran in `alpine:3.22` with a local release (and failed on a
+    tampered checksum). Docs: `docs/gitlab.md`; decision 40.

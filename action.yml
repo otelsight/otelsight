@@ -150,12 +150,12 @@ runs:
       if: ${{ always() && inputs.comment == 'true' && github.event.pull_request.number && steps.run.outputs.report }}
       shell: bash
       env:
-        GH_TOKEN: ${{ inputs.github-token }}
-        REPO: ${{ github.repository }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        PIPETEST: ${{ steps.install.outputs.path }}
         PR: ${{ github.event.pull_request.number }}
         REPORT: ${{ steps.run.outputs.report }}
         BEHAVIOR: ${{ inputs.behavior }}
-      run: '"$GITHUB_ACTION_PATH/action/comment.sh"'
+      run: '"$PIPETEST" comment github --path "$REPORT" --pr "$PR" --behavior "$BEHAVIOR"'
 
     - name: Fail on rules or tests
       if: ${{ steps.run.outputs.failed == 'true' }}

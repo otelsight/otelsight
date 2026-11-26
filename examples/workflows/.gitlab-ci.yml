@@ -1,0 +1,11 @@
+# pipetest on GitLab merge requests. The config, fixtures, prices and rules
+# are in pipetest.settings.yaml (see pipetest.settings.yaml next to this
+# file); add a masked GITLAB_TOKEN CI/CD variable (project access token,
+# api scope, Reporter role) so the job can keep its merge request note.
+stages: [test]
+
+include:
+  - remote: https://raw.githubusercontent.com/paulojmdias/pipetest/v0.1.0/ci/gitlab/pipetest.yml
+    inputs:
+      test-files: |
+        otel/pipetest.yaml

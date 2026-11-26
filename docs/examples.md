@@ -18,7 +18,7 @@ pipetest run
 | [Helm: kube-stack chart](#helm-the-opentelemetry-kube-stack-chart) | Helm values | one of several collectors, `values.yaml#daemon` |
 | [Operator](#the-opentelemetry-operator) | an `OpenTelemetryCollector` manifest | one of two resources, `collector.yaml#gateway` |
 | [Kubernetes recording](#recording-in-kubernetes) | manifests | `pipetest record` in a cluster |
-| [Workflows](#workflows) | GitHub Actions | the PR check and a fixture refresh |
+| [Workflows](#workflows) | GitHub Actions, GitLab CI | the PR check, the MR check and a fixture refresh |
 
 ## basic
 
@@ -118,6 +118,12 @@ The PR check, with the config, fixtures, prices and rules in a [settings file](s
 
 ```yaml title="examples/workflows/pipetest.settings.yaml"
 --8<-- "examples/workflows/pipetest.settings.yaml"
+```
+
+On GitLab, the same settings file and an include of the template ([GitLab](gitlab.md)):
+
+```yaml title="examples/workflows/.gitlab-ci.yml"
+--8<-- "examples/workflows/.gitlab-ci.yml"
 ```
 
 `refresh-fixtures.yml` records in staging on a schedule and opens a PR with the new fixtures:

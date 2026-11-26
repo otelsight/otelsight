@@ -9,9 +9,9 @@ An open source Go CLI that unit tests OpenTelemetry Collector pipeline configs i
 replays OTLP JSON fixtures through the processors and connectors of a pipeline, built in
 memory from upstream factories, and checks the output: `run` (counts, OTTL `all`/`any`/`none`,
 snapshots), `diff` (base vs head, `--fail-on`, cost model), `init`, `capture`, `record`, `fanout`,
-`lint`, `coverage`, `upgrade`, plus
-a composite GitHub Action that keeps one PR comment. User docs in `README.md` and `docs/`, the
-choices in [`docs/decisions.md`](docs/decisions.md), the log in [`docs/history.md`](docs/history.md)
+`lint`, `coverage`, `upgrade`, `report`, `comment`, plus a composite GitHub Action and a GitLab
+include that keep one PR comment or MR note. User docs in `README.md` and `docs/`, the choices
+in [`docs/decisions.md`](docs/decisions.md), the log in [`docs/history.md`](docs/history.md)
 (not auto-loaded: grep it). `test/repo` keeps this file under 8 KB and its links valid.
 
 ## Always-on rules
@@ -56,6 +56,7 @@ internal/assert/       OTTL conditions (ottllog, ottlspan, ottldatapoint), count
 internal/snapshot/     golden files, unified diff
 internal/runner/       a test file: fixture, engine, expect, snapshot
 internal/diff/         base vs head, cost, fail-on rules, text/markdown/json, git show
+internal/comment/      PR comments (GitHub REST + GraphQL) and MR notes (GitLab), found by marker
 internal/capture/      sampling, dedup, redaction
 internal/record/       OTLP receiver (configgrpc/confighttp servers), /health, /stop, bounded stop
 internal/human/        thousands separators, kB/MB
@@ -63,13 +64,14 @@ internal/lint/         findings over config + fixtures; coverage (per processor,
 internal/scaffold/     init (a snapshot test per entry pipeline), fanout (the recording overlay)
 internal/upgrade/      rebuild at another release (upgrade) or from an ocb manifest (build)
 internal/version/      pipetest and Collector versions
-action.yml, action/    composite Action: install.sh, run.sh, comment.sh
+action.yml, action/    composite Action: install.sh, run.sh (pipetest report); comment via pipetest comment
+ci/gitlab/             GitLab CI include (inputs; runs report and comment)
 examples/              basic, connectors (routing, count, spanmetrics), helm, kube-stack, operator, kubernetes, workflows
 Dockerfile             distroless image, built by goreleaser dockers_v2
 scripts/               bump-collector.sh (the weekly collector-bump workflow runs it)
 website/               landing page (overrides/home.html) of the mkdocs site; docs/ is the rest
 schema/                test file and settings schemas (editors; kept in step by test/repo)
-test/e2e/              builds the binary; CLI goldens; Action scripts with a fake gh
+test/e2e/              builds the binary; CLI goldens; Action and GitLab scripts against fake APIs
 test/repo/             CLAUDE.md budget and links, dashes, schema vs Go types
 ```
 

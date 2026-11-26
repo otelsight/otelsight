@@ -3,11 +3,13 @@
 `action.yml` is a composite action. On a pull request it:
 
 1. downloads the pipetest release binary (or uses `binary:`);
-2. runs `pipetest diff --format markdown` of `config` between the PR base and head on `fixtures`;
-3. runs each of `test-files` with `pipetest run`, adding a collapsed result block per file;
-4. posts the report as a PR comment. With the default `behavior: update` it edits the comment that
-   starts with `<!-- pipetest-diff -->`, so a PR never gets a second one;
-5. fails the step if a `fail-on` rule triggered or a test failed (after commenting).
+2. writes the report with `pipetest report`: the diff of `config` between the PR base and head on
+   `fixtures`, a collapsed result block per file of `test-files`, and the PII scan;
+3. posts it with `pipetest comment github`. With the default `behavior: update` it edits the comment
+   that starts with `<!-- pipetest-diff -->`, so a PR never gets a second one;
+4. fails the step if a `fail-on` rule triggered or a test failed (after commenting).
+
+The same two commands run in any CI; on GitLab, see [GitLab](gitlab.md).
 
 The comment follows the layout of [Infracost](https://github.com/infracost/infracost) PR comments and
 is written to read on a phone:

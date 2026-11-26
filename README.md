@@ -75,6 +75,7 @@ $ pipetest diff --base-config collector.yaml --config collector.no-health-filter
 The [GitHub Action](docs/action.md) posts this as one PR comment, updated on every push, in the
 layout [Infracost](https://github.com/infracost/infracost) made familiar: the verdict first, then
 triggered rules, a narrow summary table that reads on a phone, and one collapsed block per change.
+On GitLab, [one include](docs/gitlab.md) does the same as a merge request note.
 
 ## Install
 
@@ -104,6 +105,8 @@ against another release.
 | `lint` | conditions that never match, unknown attributes, high cardinality | [lint](docs/lint.md) |
 | `upgrade` | the same tests against another Collector release | [upgrade](docs/upgrade.md) |
 | `build` | a pipetest binary for your distribution, from its `ocb` builder manifest | [build](docs/build.md) |
+| `report` | the pull request report: the diff, the test files and the PII scan in one Markdown | [GitLab](docs/gitlab.md) |
+| `comment` | post the report as a GitHub PR comment or a GitLab MR note, and keep one up to date | [GitLab](docs/gitlab.md) |
 
 Start with `pipetest init --config collector.yaml` or [getting started](docs/getting-started.md).
 Flags you use on every run can live in a [settings file](docs/settings.md) (`pipetest.settings.yaml`).

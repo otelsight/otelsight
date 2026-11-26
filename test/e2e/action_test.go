@@ -1,21 +1,16 @@
 package e2e
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
-
-// fakeGH records calls and serves one existing comment list from $GH_COMMENTS.
-const fakeGH = `#!/usr/bin/env bash
-echo "$*" >>"$GH_LOG"
-case "$*" in
-  *"--method"*|graphql*) exit 0 ;;
-  *comments*) jq -r "${@: -1}" "$GH_COMMENTS" ;;
-esac
-`
 
 func runScript(t *testing.T, dir, script string, env ...string) (string, error) {
 	t.Helper()
@@ -27,9 +22,6 @@ func runScript(t *testing.T, dir, script string, env ...string) (string, error) 
 }
 
 func TestActionScripts(t *testing.T) {
-	if _, err := exec.LookPath("jq"); err != nil {
-		t.Skip("jq is not installed")
-	}
 	tmp := t.TempDir()
 	repo := copyDir(t, "examples/basic")
 	git := func(args ...string) {
@@ -151,50 +143,39 @@ func TestActionScripts(t *testing.T) {
 		t.Errorf("PII check ran while off:\n%s", r)
 	}
 
-	// Comment: POST when no comment has the marker, PATCH the one that has it.
-	ghDir := filepath.Join(tmp, "gh")
-	if err := os.MkdirAll(ghDir, 0o755); err != nil {
+	// Comment: the Action's comment step, against a fake GitHub API.
+	var mu sync.Mutex
+	var calls []string
+	stored := `[{"id":1,"node_id":"N1","body":"looks good"},{"id":42,"node_id":"N42","body":"<!-- pipetest-diff -->\nold"}]`
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		calls = append(calls, r.Method+" "+r.URL.Path+" "+r.Header.Get("Authorization"))
+		if r.Method == http.MethodGet {
+			fmt.Fprint(w, stored)
+			return
+		}
+		fmt.Fprint(w, `{}`)
+	}))
+	defer api.Close()
+	event := filepath.Join(tmp, "event.json")
+	if err := os.WriteFile(event, []byte(`{"pull_request":{"number":7}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(ghDir, "gh"), []byte(fakeGH), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	log := filepath.Join(tmp, "gh.log")
-	comments := filepath.Join(tmp, "comments.json")
-	cenv := []string{"PATH=" + ghDir + ":" + os.Getenv("PATH"), "GH_LOG=" + log, "GH_COMMENTS=" + comments,
-		"REPO=o/r", "PR=7", "REPORT=" + filepath.Join(tmp, "pipetest-report.md")}
-	none := `[{"id":1,"node_id":"N1","body":"looks good"}]`
-	two := `[{"id":1,"node_id":"N1","body":"looks good"},{"id":42,"node_id":"N42","body":"<!-- pipetest-diff -->\nold"},{"id":43,"node_id":"N43","body":"<!-- pipetest-diff -->\nolder"}]`
-	for _, tc := range []struct {
-		behavior, comments string
-		want               []string
-	}{
-		{"", none, []string{"api --method POST repos/o/r/issues/7/comments"}},
-		{"update", two, []string{"api --method PATCH repos/o/r/issues/comments/42"}},
-		{"new", two, []string{"api --method POST repos/o/r/issues/7/comments"}},
-		{"delete-and-new", two, []string{"api --method DELETE repos/o/r/issues/comments/42", "api --method DELETE repos/o/r/issues/comments/43", "api --method POST repos/o/r/issues/7/comments"}},
-		{"hide-and-new", two, []string{"id=N42", "id=N43", "api --method POST repos/o/r/issues/7/comments"}},
-	} {
-		_ = os.Remove(log)
-		if err := os.WriteFile(comments, []byte(tc.comments), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		if o, err := runScript(t, repo, "comment.sh", append(cenv, "BEHAVIOR="+tc.behavior)...); err != nil {
-			t.Fatalf("comment.sh %s: %v\n%s", tc.behavior, err, o)
-		}
-		calls := read(t, log)
-		for _, w := range tc.want {
-			if !strings.Contains(calls, w) {
-				t.Errorf("%s: calls lack %q:\n%s", tc.behavior, w, calls)
-			}
-		}
-		if strings.Count(calls, "--method POST")+strings.Count(calls, "--method PATCH") != 1 {
-			t.Errorf("%s: want exactly one post or patch:\n%s", tc.behavior, calls)
+	cenv := []string{"GITHUB_TOKEN=t0ken", "GITHUB_REPOSITORY=o/r", "GITHUB_EVENT_PATH=" + event, "GITHUB_API_URL=" + api.URL}
+	r := pipetestEnv(t, repo, cenv, "comment", "github", "--path", filepath.Join(tmp, "pipetest-report.md"))
+	r.want(t, 0, "updated comment 42")
+	r = pipetestEnv(t, repo, cenv, "comment", "github", "--path", filepath.Join(tmp, "pipetest-report.md"), "--behavior", "delete-and-new")
+	r.want(t, 0, "deleted comment 42", "posted a comment")
+	mu.Lock()
+	got := strings.Join(calls, "\n")
+	mu.Unlock()
+	for _, w := range []string{"PATCH /repos/o/r/issues/comments/42 Bearer t0ken", "DELETE /repos/o/r/issues/comments/42", "POST /repos/o/r/issues/7/comments"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("calls lack %q:\n%s", w, got)
 		}
 	}
-	if o, err := runScript(t, repo, "comment.sh", append(cenv, "BEHAVIOR=bogus")...); err == nil || !strings.Contains(o, "behavior bogus") {
-		t.Errorf("bad behavior: %v %s", err, o)
-	}
+	pipetestEnv(t, repo, []string{"GITHUB_TOKEN=", "GH_TOKEN="}, "comment", "github", "--path", filepath.Join(tmp, "pipetest-report.md")).want(t, 2, "set $GITHUB_TOKEN")
 }
 
 // fakeRelease serves `gh release download` from $GH_RELEASE_DIR and answers

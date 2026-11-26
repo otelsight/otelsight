@@ -68,9 +68,15 @@ type result struct {
 // pipetest runs the binary in dir.
 func pipetest(t *testing.T, dir string, args ...string) result {
 	t.Helper()
+	return pipetestEnv(t, dir, nil, args...)
+}
+
+// pipetestEnv runs the binary in dir with extra environment variables.
+func pipetestEnv(t *testing.T, dir string, env []string, args ...string) result {
+	t.Helper()
 	cmd := exec.Command(bin, args...)
 	cmd.Dir = dir
-	cmd.Env = os.Environ()
+	cmd.Env = append(os.Environ(), env...)
 	if d := os.Getenv("PIPETEST_E2E_COVERDIR"); d != "" {
 		cmd.Env = append(cmd.Env, "GOCOVERDIR="+d)
 	}
