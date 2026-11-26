@@ -1,0 +1,160 @@
+{#- The landing page: docs/index.md sets `template: home.html`. -#}
+{% extends "main.html" %}
+
+{% block tabs %}
+{{ super() }}
+<section class="pt-hero md-typeset">
+  <div class="pt-wrap pt-hero__grid">
+    <div class="pt-hero__copy">
+      <p class="pt-eyebrow">Open source &middot; OpenTelemetry Collector</p>
+      <h1>See what a Collector config change does <span>before it ships</span></h1>
+      <p class="pt-lede">
+        pipetest replays real telemetry through your pipelines in CI and posts the result on the pull
+        request: which records are dropped, which attributes disappear, and what it does to the bill.
+      </p>
+      <div class="pt-cta">
+        <a class="md-button md-button--primary" href="{{ 'getting-started/' | url }}">Get started</a>
+        <a class="md-button" href="{{ config.repo_url }}">View on GitHub</a>
+      </div>
+      <pre class="pt-install"><code><span class="pt-prompt">$</span> go install github.com/paulojmdias/pipetest/cmd/pipetest@latest</code></pre>
+    </div>
+
+    <figure class="pt-comment" aria-label="A pipetest pull request comment">
+      <header class="pt-comment__head">
+        <span class="pt-avatar" aria-hidden="true"></span>
+        <strong>github-actions</strong>&nbsp;commented
+      </header>
+      <div class="pt-comment__body">
+        <h3>pipetest diff</h3>
+        <p><span aria-hidden="true">&#128201;</span> <strong>Monthly estimate down $0.07</strong> ($0.11 &rarr; $0.04)<br>
+          1 of 2 pipelines changed. Records out: 39 &rarr; 15 (-62%).</p>
+        <div class="pt-callout">
+          <strong>1 fail-on rule triggered</strong>
+          <ul><li>logs/app: records out fell 85.7% (more than 30%)</li></ul>
+        </div>
+        <div class="pt-table">
+          <table>
+            <thead><tr><th>Pipeline</th><th>Records out</th><th>Monthly cost</th></tr></thead>
+            <tbody>
+              <tr><td>logs/app</td><td>28 &rarr; 4 <em class="pt-down">(-86%)</em></td><td>$0.08 &rarr; $0.01</td></tr>
+              <tr><td>traces</td><td>11</td><td>$0.03</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="pt-details">&#9656; <strong>logs/app</strong>: 24 records dropped, 5 attributes removed</p>
+        <p class="pt-foot">pipetest v0.1.0 on Collector v0.166.0. This comment is updated on every push.</p>
+      </div>
+    </figure>
+  </div>
+</section>
+{% endblock %}
+
+{% block content %}
+<section class="pt-section">
+  <div class="pt-wrap">
+    <h2>The bug <code>otelcol validate</code> cannot see</h2>
+    <p class="pt-sub">
+      Validation checks structure. It never runs data through a pipeline, so these all pass it and
+      break production:
+    </p>
+    <div class="pt-grid pt-grid--3">
+      <div class="pt-card"><h3>A filter that drops too much</h3><p><code>IsMatch(attributes["url.path"], "^/")</code> was meant for health checks. It matches every request.</p></div>
+      <div class="pt-card"><h3>A renamed attribute</h3><p>Your condition reads <code>http.method</code>; your services send <code>http.request.method</code>. The <code>where</code> clause never matches.</p></div>
+      <div class="pt-card"><h3>A cost surprise</h3><p>A new attribute or a removed sampler doubles the bytes you ship, and the bill shows it a month later.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="pt-section pt-section--alt">
+  <div class="pt-wrap">
+    <h2>How it works</h2>
+    <ol class="pt-steps">
+      <li><span class="pt-step">1</span><h3>Capture real telemetry</h3>
+        <p><code>pipetest record</code> or <code>capture</code> turns real traffic into fixtures, redacted before anything is written, with the volume it measured.</p></li>
+      <li><span class="pt-step">2</span><h3>Write tests, or let init write them</h3>
+        <p>Counts, OTTL conditions and snapshots, in a YAML file next to your config. <code>pipetest init</code> starts one for every pipeline.</p></li>
+      <li><span class="pt-step">3</span><h3>Review the change on the PR</h3>
+        <p>The GitHub Action runs the tests, diffs the PR against its base and keeps one comment up to date, with <code>--fail-on</code> rules that block a merge.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section class="pt-section">
+  <div class="pt-wrap pt-split">
+    <div>
+      <h2>Tests that read like the config</h2>
+      <p class="pt-sub">
+        The processors are the real ones, built from the upstream Collector factories, so a test
+        passes only if the Collector would do the same thing.
+      </p>
+      <a class="md-button" href="{{ 'test-file/' | url }}">The test file</a>
+    </div>
+<pre class="pt-code"><code><span class="c"># pipetest.yaml</span>
+<span class="k">config</span>: collector.yaml
+<span class="k">tests</span>:
+  - <span class="k">name</span>: drops k8s health checks
+    <span class="k">pipeline</span>: logs/app
+    <span class="k">data</span>:
+      <span class="k">logs</span>:
+        - { <span class="k">body</span>: GET /healthz, <span class="k">attributes</span>: { url.path: /healthz } }
+        - { <span class="k">body</span>: payment failed, <span class="k">severity</span>: ERROR }
+    <span class="k">expect</span>:
+      <span class="k">count</span>: 1
+      <span class="k">none</span>: <span class="s">'attributes["url.path"] == "/healthz"'</span>
+</code></pre>
+  </div>
+</section>
+
+<section class="pt-section pt-section--alt">
+  <div class="pt-wrap">
+    <h2>Everything a pipeline change needs</h2>
+    <div class="pt-grid pt-grid--3">
+      <a class="pt-card pt-card--link" href="{{ 'test-file/' | url }}"><h3>Assertions and snapshots</h3><p>Record counts, OTTL <code>all</code> / <code>any</code> / <code>none</code>, and byte-stable golden files.</p></a>
+      <a class="pt-card pt-card--link" href="{{ 'diff/' | url }}"><h3>Base vs head diff</h3><p>Records, bytes, attributes, cardinality and monthly cost, with two-sided <code>--fail-on</code> rules.</p></a>
+      <a class="pt-card pt-card--link" href="{{ 'getting-real-telemetry/' | url }}"><h3>Real traffic, no flaky CI</h3><p>Record once where telemetry flows, commit the fixtures; CI only replays them.</p></a>
+      <a class="pt-card pt-card--link" href="{{ 'capture/' | url }}"><h3>PII safe by default</h3><p>Keyed hashes, allowlists and a team policy; a scan fails a PR that commits raw data.</p></a>
+      <a class="pt-card pt-card--link" href="{{ 'lint/' | url }}"><h3>Lint</h3><p>Conditions that never match, attributes no fixture has, semantic convention renames.</p></a>
+      <a class="pt-card pt-card--link" href="{{ 'upgrade/' | url }}"><h3>Collector upgrades</h3><p>Run the same suite on the next release and see what upstream changed.</p></a>
+      <a class="pt-card pt-card--link" href="{{ 'build/' | url }}"><h3>Your distribution</h3><p><code>pipetest build</code> reads your <code>ocb</code> manifest, custom processors included.</p></a>
+      <a class="pt-card pt-card--link" href="{{ 'action/' | url }}"><h3>GitHub Action</h3><p>One comment per PR, updated on every push, readable on a phone.</p></a>
+      <a class="pt-card pt-card--link" href="{{ 'init/' | url }}"><h3>Start in one command</h3><p><code>pipetest init</code> writes a snapshot test for every pipeline.</p></a>
+    </div>
+  </div>
+</section>
+
+<section class="pt-section">
+  <div class="pt-wrap">
+    <h2>Add it to a pull request workflow</h2>
+<pre class="pt-code pt-code--wide"><code><span class="k">on</span>: pull_request
+<span class="k">jobs</span>:
+  <span class="k">pipetest</span>:
+    <span class="k">runs-on</span>: ubuntu-latest
+    <span class="k">permissions</span>: { contents: read, pull-requests: write }
+    <span class="k">steps</span>:
+      - <span class="k">uses</span>: actions/checkout@&lt;sha&gt;
+        <span class="k">with</span>: { fetch-depth: 0 }
+      - <span class="k">uses</span>: paulojmdias/pipetest@v0.1.0
+        <span class="k">with</span>:
+          <span class="k">config</span>: otel/collector.yaml
+          <span class="k">fixtures</span>: otel/fixtures/*.otlp.json
+          <span class="k">test-files</span>: otel/pipetest.yaml
+          <span class="k">cost-per-gb</span>: <span class="s">"0.30"</span>
+          <span class="k">fail-on</span>: drop&gt;30%,cost-up&gt;$50,attrs-removed
+</code></pre>
+    <p class="pt-sub">
+      Binaries for Linux and macOS, a container image (<code>ghcr.io/paulojmdias/pipetest</code>), signed
+      releases with SBOMs and build provenance. Apache 2.0.
+    </p>
+  </div>
+</section>
+
+<section class="pt-final">
+  <div class="pt-wrap">
+    <h2>Test your next Collector change</h2>
+    <div class="pt-cta pt-cta--center">
+      <a class="md-button md-button--primary" href="{{ 'getting-started/' | url }}">Read the docs</a>
+      <a class="md-button" href="{{ config.repo_url }}">Star on GitHub</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

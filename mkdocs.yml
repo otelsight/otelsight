@@ -8,7 +8,10 @@ strict: true
 
 theme:
   name: material
-  features: [navigation.sections, content.code.copy, search.suggest]
+  custom_dir: website/overrides
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  features: [navigation.tabs, navigation.sections, navigation.top, navigation.footer, content.code.copy, search.suggest]
   palette:
     - media: "(prefers-color-scheme: light)"
       scheme: default
@@ -16,6 +19,15 @@ theme:
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
       toggle: { icon: material/brightness-4, name: Light mode }
+
+extra_css: [assets/stylesheets/home.css]
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/paulojmdias/pipetest
+
+copyright: pipetest is Apache 2.0 licensed
 
 markdown_extensions:
   - admonition
@@ -26,18 +38,21 @@ markdown_extensions:
 
 nav:
   - Home: index.md
-  - Getting started: getting-started.md
-  - Test file: test-file.md
-  - Commands:
-      - diff: diff.md
-      - capture: capture.md
-      - record: record.md
-      - lint: lint.md
-      - init: init.md
-      - build: build.md
-      - upgrade: upgrade.md
-  - Real telemetry: getting-real-telemetry.md
+  - Docs:
+      - Overview: overview.md
+      - Getting started: getting-started.md
+      - Test file: test-file.md
+      - Real telemetry: getting-real-telemetry.md
+      - Commands:
+          - init: init.md
+          - diff: diff.md
+          - capture: capture.md
+          - record: record.md
+          - lint: lint.md
+          - build: build.md
+          - upgrade: upgrade.md
+      - Adding a processor: adding-a-processor.md
   - GitHub Action: action.md
-  - Adding a processor: adding-a-processor.md
-  - Decisions: decisions.md
-  - History: history.md
+  - Project:
+      - Decisions: decisions.md
+      - History: history.md

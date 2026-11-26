@@ -58,3 +58,7 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
     `k8s_attributes` as a passthrough; `pipetest build --manifest` (validated with a real build
     that adds `unroll`, which the stock binary rejects); a weekly workflow that bumps the
     Collector with `scripts/bump-collector.sh` and posts `pipetest upgrade` reports in its PR.
+  - **Product website** (owner: "like infracost.io"): the mkdocs site gets a landing page
+    (`website/overrides/home.html`, `docs/assets/stylesheets/home.css`): hero with a PR comment,
+    the bugs validation misses, how it works, features, the Action snippet. Docs sit under tabs.
+    Checked in light, dark and at phone width; deployed to GitHub Pages by `docs.yml`.

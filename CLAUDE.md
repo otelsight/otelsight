@@ -64,6 +64,7 @@ action.yml, action/    composite Action: install.sh, run.sh, comment.sh
 examples/              basic, connectors (routing, count, spanmetrics), kubernetes, workflows
 Dockerfile             distroless image, built by goreleaser dockers_v2
 scripts/               bump-collector.sh (the weekly collector-bump workflow runs it)
+website/               landing page (overrides/home.html) of the mkdocs site; docs/ is the rest
 schema/                pipetest.schema.json (editors; kept in step by test/repo)
 test/e2e/              builds the binary; CLI goldens; Action scripts with a fake gh
 test/repo/             CLAUDE.md budget and links, dashes, schema vs Go types

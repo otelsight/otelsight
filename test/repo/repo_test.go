@@ -54,7 +54,7 @@ func TestNoDashes(t *testing.T) {
 			return filepath.SkipDir
 		}
 		switch filepath.Ext(p) {
-		case ".go", ".md", ".yaml", ".yml", ".json", ".txt", ".sh":
+		case ".go", ".md", ".yaml", ".yml", ".json", ".txt", ".sh", ".html", ".css":
 		default:
 			return nil
 		}
