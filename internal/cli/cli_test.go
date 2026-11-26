@@ -179,12 +179,13 @@ func TestDiff(t *testing.T) {
 	// Each exporter's copy is priced; otlp_grpc at $0.60 doubles the $0.30 default.
 	cheap := pipetest("diff", "--base-config", base, "--config", base, "--fixtures", all, "--format", "json", "--cost-per-gb", "0.30", "--monthly-input", "50TB")
 	dear := pipetest("diff", "--base-config", base, "--config", base, "--fixtures", all, "--format", "json", "--cost-per-gb", "0.30", "--monthly-input", "50TB", "--exporter-cost", "otlp_grpc=$0.60, debug=0")
-	if !strings.Contains(cheap.stdout, `"cost_per_month": 6462.6`) || !strings.Contains(dear.stdout, `"cost_per_month": 12925.2`) || !strings.Contains(dear.stdout, `"otlp_grpc": 0.6`) {
+	if !strings.Contains(cheap.stdout, `"cost_per_month": 6061.2`) || !strings.Contains(dear.stdout, `"cost_per_month": 12122.4`) || !strings.Contains(dear.stdout, `"otlp_grpc": 0.6`) {
 		t.Errorf("exporter prices:\n%s", dear.stdout)
 	}
 	pipetest("diff", "--base-config", base, "--config", filepath.Join(dir, "collector.no-health-filter.yaml"), "--fixtures", all, "--format", "markdown",
 		"--cost-per-gb", "0.30", "--monthly-input", "50TB", "--fail-on", "cost-up>$1000").
-		want(t, 1, "**Monthly estimate up $4,813** ($8,772 → $13,585)", "monthly cost grew by $4,813 a month (more than $1,000)", "50.0 TB of OTLP input a month")
+		want(t, 1, "**Monthly estimate up $4,412** ($8,370 → $12,782)", "monthly cost grew by $4,412 a month (more than $1,000)",
+			"50.0 TB of OTLP input a month: the fixtures' 15.1 kB in and 12.9 kB out (85% of the input) scale to 42.6 TB out a month.")
 
 	for _, tc := range []struct {
 		args []string

@@ -46,25 +46,25 @@ $ pipetest diff --base-config collector.yaml --config collector.no-health-filter
 
 ### pipetest diff
 
-:chart_with_upwards_trend: **Monthly estimate up $4,813** ($8,772 → $13,585)<br>
+:chart_with_upwards_trend: **Monthly estimate up $4,412** ($8,370 → $12,782)<br>
 1 of 2 pipelines changed. Records out: 39 → 67 (+72%).
 
 > [!WARNING]
 > **1 fail-on rule triggered**
-> - logs/app: monthly cost grew by $4,813 a month (more than $1,000)
+> - logs/app: monthly cost grew by $4,412 a month (more than $1,000)
 
 | Pipeline | Records out | Output size | Monthly cost |
 |---|--:|--:|--:|
-| logs/app | 28 → 56 (+100%) | 6.1 kB → 10.5 kB (+73%) | $6,463 → $11,276 (+$4,813) |
+| logs/app | 28 → 56 (+100%) | 6.1 kB → 10.5 kB (+73%) | $6,061 → $10,473 (+$4,412) |
 | traces | 11 | 2.3 kB | $2,309 |
 
-<sub>Monthly cost at $0.30 per GB of OTLP output and 50.0 TB of OTLP input a month.</sub>
+<sub>Monthly cost at $0.30 per GB of OTLP output and 50.0 TB of OTLP input a month: the fixtures' 15.1 kB in and 12.9 kB out (85% of the input) scale to 42.6 TB out a month.</sub>
 
 <details><summary><b>logs/app</b>: 28 new records, 2 attributes added</summary>
 
 - **Records out:** 28 → 56 (+100%), from 56 in
 - **Output size:** 6.1 kB → 10.5 kB (+73%)
-- **Monthly cost:** $6,463 → $11,276 (+74%)
+- **Monthly cost:** $6,061 → $10,473 (+73%)
 - **Attributes added:**
   - record: `cache.name`, `user_agent.original`
 

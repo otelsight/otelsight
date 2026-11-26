@@ -42,7 +42,7 @@ diff:
 	chdir(t, sub)
 	// Found from a subfolder; relative paths are the settings file's; the section wins.
 	r := pipetest("diff", "--config", filepath.Join(dir, "collector.no-health-filter.yaml"), "--format", "markdown")
-	r.want(t, 1, "info: settings from "+filepath.Join(dir, SettingsFile), "Monthly estimate up $4,813", "monthly cost grew by $4,813")
+	r.want(t, 1, "info: settings from "+filepath.Join(dir, SettingsFile), "Monthly estimate up $4,412", "monthly cost grew by $4,412")
 	if strings.Contains(r.stdout, "traces") {
 		t.Error("pipeline from the settings ignored")
 	}

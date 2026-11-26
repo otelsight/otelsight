@@ -26,22 +26,22 @@
       </header>
       <div class="pt-comment__body">
         <h3>pipetest diff</h3>
-        <p><span aria-hidden="true">&#128200;</span> <strong>Monthly estimate up $4,813</strong> ($8,772 &rarr; $13,585)<br>
+        <p><span aria-hidden="true">&#128200;</span> <strong>Monthly estimate up $4,412</strong> ($8,370 &rarr; $12,782)<br>
           1 of 2 pipelines changed. Records out: 39 &rarr; 67 (+72%).</p>
         <div class="pt-callout">
           <strong>1 fail-on rule triggered</strong>
-          <ul><li>logs/app: monthly cost grew by $4,813 a month (more than $1,000)</li></ul>
+          <ul><li>logs/app: monthly cost grew by $4,412 a month (more than $1,000)</li></ul>
         </div>
         <div class="pt-table">
           <table>
             <thead><tr><th>Pipeline</th><th>Records out</th><th>Monthly cost</th></tr></thead>
             <tbody>
-              <tr><td>logs/app</td><td>28 &rarr; 56 <em class="pt-down">(+100%)</em></td><td>$6,463 &rarr; $11,276</td></tr>
+              <tr><td>logs/app</td><td>28 &rarr; 56 <em class="pt-down">(+100%)</em></td><td>$6,061 &rarr; $10,473</td></tr>
               <tr><td>traces</td><td>11</td><td>$2,309</td></tr>
             </tbody>
           </table>
         </div>
-        <p class="pt-details">&#9656; <strong>logs/app</strong>: 28 new records, at 50 TB of OTLP input a month</p>
+        <p class="pt-details">At $0.30 per GB: the fixtures' 15.1 kB in and 12.9 kB out scale to 42.6 TB out a month, at 50 TB of OTLP input.</p>
         <p class="pt-foot">pipetest v0.1.0 on Collector v0.166.0. This comment is updated on every push.</p>
       </div>
     </figure>
@@ -60,7 +60,7 @@
     <div class="pt-grid pt-grid--3">
       <div class="pt-card"><h3>The data you keep</h3><p>A test fails when <code>IsMatch(attributes["url.path"], "^/")</code> drops every request instead of only health checks.</p></div>
       <div class="pt-card"><h3>Conditions that match</h3><p><code>lint</code> points out that your condition reads <code>http.method</code> while your services send <code>http.request.method</code>.</p></div>
-      <div class="pt-card"><h3>The cost, before the bill</h3><p>A filter removed to debug a probe ships every health check: the PR says $4,813 more a month and blocks the merge.</p></div>
+      <div class="pt-card"><h3>The cost, before the bill</h3><p>A filter removed to debug a probe ships every health check: the PR says $4,412 more a month and blocks the merge.</p></div>
     </div>
   </div>
 </section>

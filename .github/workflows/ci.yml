@@ -31,9 +31,11 @@ jobs:
       - name: Example suites
         run: make examples
       - name: actionlint
+        # go install checks the module against the Go checksum database; the
+        # runner's shellcheck lints the run: scripts.
         run: |
-          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
-          ./actionlint -color .github/workflows/*.yml examples/workflows/*.yml
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+          "$(go env GOPATH)/bin/actionlint" -color .github/workflows/*.yml examples/workflows/*.yml
       - name: goreleaser check
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:

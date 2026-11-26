@@ -34,7 +34,8 @@ The volume factor is how many times a month of production traffic is larger than
 - `--monthly-input 50TB` is the simplest: how much OTLP your Collectors receive a month (decimal
   `kB` to `PB`, or `KiB` to `PiB`; your vendor's bill or the receivers' `otelcol_receiver_accepted_*`
   metrics tell you). The fixtures stand for that traffic: the factor is that size over their input
-  bytes, and the report says "at $0.30 per GB of OTLP output and 50.0 TB of OTLP input a month".
+  bytes, and the report says "at $0.30 per GB of OTLP output and 50.0 TB of OTLP input a month" (see
+  [below](#how-a-few-kb-become-thousands-of-dollars)).
   Give it per signal when the fixtures' mix of logs, traces and metrics differs from production's
   (a few traces next to many logs would otherwise take the same share):
   `--monthly-input logs=40TB,traces=8TB,metrics=2TB`. Each signal's fixtures then stand for that
@@ -44,7 +45,22 @@ The volume factor is how many times a month of production traffic is larger than
 - without it, each fixture recorded by [`pipetest record`](record.md) uses its measured volume (its
   `.volume.json` file), and other fixtures count once.
 
-Amounts from $1,000 up are whole dollars with thousands separators. The report states the basis. Without `--cost-per-gb` the cost columns and rules are off.
+Amounts from $1,000 up are whole dollars with thousands separators. Without `--cost-per-gb` the cost
+columns and rules are off.
+
+### How a few kB become thousands of dollars
+
+The fixtures are a sample; the cost is for a month of traffic. The report states the scale under the
+table, so every figure can be checked by hand:
+
+> Monthly cost at $0.30 per GB of OTLP output and 50.0 TB of OTLP input a month: the fixtures' 15.1 kB
+> in and 8.4 kB out (56% of the input) scale to 27.9 TB out a month.
+
+The volume factor is 50 TB / 15.1 kB, about 3.3 billion: each byte of fixture output stands for 3.3 GB a
+month, about $1 at $0.30 per GB. 8.4 kB out x 3.3 billion = 27.9 TB, and 27.9 TB x $0.30 per GB = $8,370.
+What moves the cost is the share of the input that comes out: a change that keeps 85% instead of 56%
+ships 42.6 TB instead of 27.9 TB. Each pipeline's cost is its output in the table times the same
+factor (per signal with `--monthly-input logs=...`), once per exporter that ships it.
 
 ### Every exporter ships its own copy
 

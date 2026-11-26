@@ -32,6 +32,9 @@ type Cost struct {
 	Exporters map[string]float64 `json:"exporter_prices,omitempty"`
 	// Basis says where the volume came from, for reports.
 	Basis string `json:"basis,omitempty"`
+	// InputBytes is the OTLP size of every fixture's input: the sample the
+	// volume scales.
+	InputBytes int `json:"input_bytes,omitempty"`
 }
 
 // Enabled reports whether a price is set.
@@ -52,6 +55,12 @@ func (c Cost) factor(sig fixture.Signal, v *fixture.Volume) float64 {
 	return 1
 }
 
+// monthlyBytes is how many bytes a month bytes of a fixture's output stand
+// for.
+func (c Cost) monthlyBytes(bytes int, sig fixture.Signal, v *fixture.Volume) float64 {
+	return float64(bytes) * c.factor(sig, v)
+}
+
 // Monthly is the estimated monthly cost of bytes of fixture output.
 func (c Cost) Monthly(bytes int) float64 { return c.MonthlyFor(bytes, "", nil) }
 
@@ -61,7 +70,7 @@ func (c Cost) MonthlyFor(bytes int, sig fixture.Signal, v *fixture.Volume) float
 	if !c.Enabled() {
 		return 0
 	}
-	return float64(bytes) * c.factor(sig, v) / 1e9 * c.PerGB
+	return c.monthlyBytes(bytes, sig, v) / 1e9 * c.PerGB
 }
 
 // basis describes the volume for reports.
@@ -74,9 +83,6 @@ func (c Cost) basis() string {
 
 // withBasis sets Basis from the fixtures when the volume is not explicit.
 func (c Cost) withBasis(fixtures []fixture.Named) Cost {
-	if c.VolumeFactor > 0 {
-		return c
-	}
 	in := map[string]int{}
 	total := 0
 	for _, f := range fixtures {
@@ -85,6 +91,10 @@ func (c Cost) withBasis(fixtures []fixture.Named) Cost {
 			in[string(f.Signal)] += d.ProtoSize()
 			total += d.ProtoSize()
 		}
+	}
+	c.InputBytes = total
+	if c.VolumeFactor > 0 {
+		return c
 	}
 	if len(c.MonthlyInputBy) > 0 {
 		c.SignalFactors = map[string]float64{}

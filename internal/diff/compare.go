@@ -46,6 +46,8 @@ type Side struct {
 	Records int     `json:"records"`
 	Bytes   int     `json:"bytes"`
 	Cost    float64 `json:"cost_per_month,omitempty"`
+	// MonthlyBytes is the output a month: Bytes scaled by the volume.
+	MonthlyBytes float64 `json:"monthly_bytes,omitempty"`
 	// Series is the number of distinct metric series out (metrics only): what a
 	// metrics backend stores and stateful components hold in memory.
 	Series int `json:"series,omitempty"`
@@ -132,18 +134,20 @@ func Compare(ctx context.Context, base, head *config.Collector, fixtures []fixtu
 			rep.Pipelines = append(rep.Pipelines, Pipeline{Name: name, Status: StatusSkipped})
 			continue
 		}
-		bd, bc, be, err := side(ctx, base, name, sig, in, opts)
+		bd, bs, err := side(ctx, base, name, sig, in, opts)
 		if err != nil {
 			return nil, fmt.Errorf("base: %w", err)
 		}
-		hd, hc, he, err := side(ctx, head, name, sig, in, opts)
+		hd, hs, err := side(ctx, head, name, sig, in, opts)
 		if err != nil {
 			return nil, fmt.Errorf("head: %w", err)
 		}
 		p := Docs(name, recordsIn, bd, hd, opts.Cost)
-		p.Base.Cost, p.Head.Cost = bc, hc // per fixture, with each fixture's volume and the exporters' prices
-		p.Base.Exporters, p.Head.Exporters = be, he
-		if p.Status == StatusUnchanged && strings.Join(be, ",") != strings.Join(he, ",") {
+		// Per fixture, with each fixture's volume and the exporters' prices.
+		p.Base.Cost, p.Head.Cost = bs.Cost, hs.Cost
+		p.Base.MonthlyBytes, p.Head.MonthlyBytes = bs.MonthlyBytes, hs.MonthlyBytes
+		p.Base.Exporters, p.Head.Exporters = bs.Exporters, hs.Exporters
+		if p.Status == StatusUnchanged && strings.Join(bs.Exporters, ",") != strings.Join(hs.Exporters, ",") {
 			p.Status = StatusChanged
 		}
 		rep.Pipelines = append(rep.Pipelines, p)
@@ -188,36 +192,49 @@ func pipelines(base, head *config.Collector, sel []string) ([]string, error) {
 }
 
 // side runs the fixtures through one config, merges the outputs and sums
-// the monthly cost of each fixture's output at that fixture's volume, once
-// per exporter that ships it. A pipeline missing from the config yields nil.
-func side(ctx context.Context, c *config.Collector, name string, sig fixture.Signal, in []fixture.Named, opts Options) (*fixture.Doc, float64, []string, error) {
+// the monthly output and cost: the merged output, at the fixtures' volume
+// (weighted by each one's output), the cost once per exporter that ships it. The Side holds Cost,
+// MonthlyBytes and Exporters. A pipeline missing from the config yields nil.
+func side(ctx context.Context, c *config.Collector, name string, sig fixture.Signal, in []fixture.Named, opts Options) (*fixture.Doc, Side, error) {
+	var s Side
 	p, err := c.Pipeline(name)
 	if err != nil {
-		return nil, 0, nil, nil
+		return nil, s, nil
 	}
 	price, exporters := opts.Cost.pricing(c, p)
+	s.Exporters = exporters
 	priced := opts.Cost
 	priced.PerGB = price
 	var docs []fixture.Doc
-	cost := 0.0
+	raw, scaled := 0, 0.0 // each fixture's output bytes, and at its volume
 	for _, f := range in {
 		g, err := engine.Build(ctx, c, name, opts.Registry)
 		if err != nil {
-			return nil, 0, nil, err
+			return nil, s, err
 		}
 		ds, err := fixture.DecodeAll(f.Payloads)
 		if err != nil {
-			return nil, 0, nil, fmt.Errorf("fixture %s: %w", f.Name, err)
+			return nil, s, fmt.Errorf("fixture %s: %w", f.Name, err)
 		}
 		out, err := g.Run(ctx, ds, opts.Fixture)
 		if err != nil {
-			return nil, 0, nil, fmt.Errorf("pipeline %s, fixture %s: %w", name, f.Name, err)
+			return nil, s, fmt.Errorf("pipeline %s, fixture %s: %w", name, f.Name, err)
 		}
 		docs = append(docs, out[name])
-		cost += priced.MonthlyFor(measure(out[name], Cost{}).Bytes, f.Signal, f.Volume)
+		bytes := measure(out[name], Cost{}).Bytes
+		raw += bytes
+		scaled += priced.monthlyBytes(bytes, f.Signal, f.Volume)
 	}
 	d := fixture.Concat(sig, docs...).Normalize(opts.Fixture)
-	return &d, cost, exporters, nil
+	// The merged output is what the report shows (and what a batch ships):
+	// scale it by the fixtures' volume factor, weighted by their output.
+	if raw > 0 {
+		s.MonthlyBytes = float64(measure(d, Cost{}).Bytes) * scaled / float64(raw)
+		if priced.Enabled() {
+			s.Cost = s.MonthlyBytes / 1e9 * price
+		}
+	}
+	return &d, s, nil
 }
 
 // Docs compares two outputs. A nil side is a pipeline that does not exist there.

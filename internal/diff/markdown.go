@@ -30,7 +30,7 @@ func (r *Report) Markdown() string {
 	}
 	r.table(&sb)
 	if r.Cost.Enabled() {
-		fmt.Fprintf(&sb, "\n<sub>Monthly cost at %s per GB of OTLP output and %s.</sub>\n", money(r.Cost.PerGB), r.Cost.basis())
+		fmt.Fprintf(&sb, "\n<sub>%s</sub>\n", r.costBasis())
 	}
 	var warns []string
 	for _, p := range r.Pipelines {

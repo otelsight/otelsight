@@ -123,7 +123,27 @@ func (r *Report) Text() string {
 			fmt.Fprintf(&sb, "    changed:\n      base %s\n      head %s\n", e.Base, e.Head)
 		}
 	}
+	if r.Cost.Enabled() {
+		sb.WriteString("\n" + r.costBasis() + "\n")
+	}
 	return sb.String()
+}
+
+// costBasis says what the monthly cost stands on: the price, the volume, and
+// how the fixtures' few kB scale to a month of head output.
+func (r *Report) costBasis() string {
+	line := fmt.Sprintf("Monthly cost at %s per GB of OTLP output and %s", money(r.Cost.PerGB), r.Cost.basis())
+	if r.Cost.InputBytes == 0 {
+		return line + "."
+	}
+	out, monthly := 0, 0.0
+	for _, p := range r.Pipelines {
+		out += p.Head.Bytes
+		monthly += p.Head.MonthlyBytes
+	}
+	return fmt.Sprintf("%s: the fixtures' %s in and %s out (%.0f%% of the input) scale to %s out a month.",
+		line, human.Bytes(float64(r.Cost.InputBytes)), human.Bytes(float64(out)),
+		100*float64(out)/float64(r.Cost.InputBytes), human.Bytes(monthly))
 }
 
 func delta(base, head int) string {

@@ -119,11 +119,11 @@ func TestCompare(t *testing.T) {
 		t.Errorf("head error: %v", err)
 	}
 	badData := fixture.Named{Name: "x", Signal: fixture.Logs, Payloads: []fixture.Payload{{Signal: fixture.Logs, JSON: []byte(`{"resourceLogs":"x"}`)}}}
-	if _, _, _, err := side(ctx, base, "logs", fixture.Logs, []fixture.Named{badData}, Options{Registry: engine.Default()}); !errContains(err, "fixture x") {
+	if _, _, err := side(ctx, base, "logs", fixture.Logs, []fixture.Named{badData}, Options{Registry: engine.Default()}); !errContains(err, "fixture x") {
 		t.Errorf("bad data: %v", err)
 	}
 	failing := load(t, "processors:\n  filter:\n    error_mode: propagate\n    logs:\n      log_record: ['ParseJSON(body)[\"a\"] == 1']\nservice:\n  pipelines:\n    logs: {processors: [filter]}\n")
-	if _, _, _, err := side(ctx, failing, "logs", fixture.Logs, fx, Options{Registry: engine.Default()}); !errContains(err, "pipeline logs, fixture a.json") {
+	if _, _, err := side(ctx, failing, "logs", fixture.Logs, fx, Options{Registry: engine.Default()}); !errContains(err, "pipeline logs, fixture a.json") {
 		t.Errorf("run error: %v", err)
 	}
 }
@@ -640,7 +640,7 @@ service:
 	if got := rep.Violations(rules); len(got) != 1 || got[0] != "metrics: metric series out grew 3900.0% (more than 100%)" {
 		t.Errorf("violations = %v", got)
 	}
-	hd, _, _, err := side(ctx, head, "metrics", fixture.Metrics, fx, Options{Registry: engine.Default()})
+	hd, _, err := side(ctx, head, "metrics", fixture.Metrics, fx, Options{Registry: engine.Default()})
 	if err != nil {
 		t.Fatal(err)
 	}

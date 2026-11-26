@@ -99,3 +99,9 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
     otelcol-contrib 0.166.0 and a live recording in Docker; and `pipetest coverage`, records per
     processor, matches per condition and route, and gaps (`--strict` fails on them). A Helm
     values pipeline that names no receivers now keeps the chart's default ones.
+  - **The cost shows its scale** (owner: "how a small output like this cost so big?"): the line
+    under the table now says how the fixtures' kB in and out scale to TB a month (also in the text
+    format; JSON has `input_bytes` and `monthly_bytes`), and `docs/diff.md` has the worked example.
+    The cost now prices the merged output the table shows (at the fixtures' output weighted
+    factor), not the sum of each fixture's output, so size and cost move by the same percentage and
+    the figures multiply out by hand. The demo moved from $4,813 to $4,412.
