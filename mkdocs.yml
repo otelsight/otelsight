@@ -1,5 +1,5 @@
 site_name: pipetest
-site_description: Unit tests for OpenTelemetry Collector pipeline configs
+site_description: Unit tests for OpenTelemetry Collector pipeline configs, with the cost of every change on the pull request.
 site_url: https://paulojmdias.github.io/pipetest/
 repo_url: https://github.com/paulojmdias/pipetest
 edit_uri: edit/main/docs/

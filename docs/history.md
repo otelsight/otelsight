@@ -62,3 +62,7 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
     (`website/overrides/home.html`, `docs/assets/stylesheets/home.css`): hero with a PR comment,
     the bugs validation misses, how it works, features, the Action snippet. Docs sit under tabs.
     Checked in light, dark and at phone width; deployed to GitHub Pages by `docs.yml`.
+  - **Public launch gaps** (owner: "what is missing?"): the repository was private with no
+    release, which blocks Pages and every install path; the steps are in CONTRIBUTING.md's launch
+    checklist. The site gained Open Graph and Twitter cards (`website/overrides/main.html`,
+    `docs/assets/og.png`) and a manual Docs deploy.

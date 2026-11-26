@@ -34,3 +34,18 @@ go test ./test/e2e -update   # rewrite the CLI golden outputs after an intended 
 
 Adding a component: [docs/adding-a-processor.md](docs/adding-a-processor.md). Design choices:
 [docs/decisions.md](docs/decisions.md).
+
+## Launch checklist (repository settings)
+
+Settings no file can hold, in this order:
+
+1. Make the repository public: `go install`, the Action, the image, release downloads,
+   provenance checks, Scorecard and Pages all need it.
+2. Settings → Pages → Source: **GitHub Actions**. Then run the Docs workflow once by hand, or merge
+   to `main`.
+3. Settings → Actions → General → allow GitHub Actions to create and approve pull requests
+   (release-please, the Collector bump).
+4. Merge release-please's PR to cut `v0.1.0`; check that the `ghcr.io/paulojmdias/pipetest`
+   package is public.
+5. Optional: the Pages URL as the repository website, topics, the SchemaStore entry
+   (`schema/schemastore-catalog.json`), a custom domain (`docs/CNAME` and `site_url`).
