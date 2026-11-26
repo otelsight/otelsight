@@ -6,11 +6,11 @@
 
 Unit tests for OpenTelemetry Collector pipeline configs.
 
-`otelcol validate` checks structure. It never runs data through a pipeline, so a `where` clause
-that matches nothing, a `filter` that drops the logs you meant to keep, or `http.method` where your
-telemetry has `http.request.method` all pass validation and break production. pipetest replays real
-telemetry (OTLP JSON fixtures) through the processors and connectors of a pipeline and checks what
-comes out: assertions, snapshots, and diffs between two config versions, with a PR comment.
+pipetest runs real telemetry through the processors and connectors of your Collector pipelines,
+in CI, and shows what a config change does before it merges: which records are kept, dropped or
+changed, which attributes appear or disappear, and what the change costs a month. Tests use
+assertions and snapshots; `diff` compares two versions of a config and posts the result as one
+comment on the pull request.
 
 ## 30 second demo
 

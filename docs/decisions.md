@@ -129,3 +129,6 @@ Choices made where the spec left room, simplest option first.
 36. **`--monthly-input` beats a raw factor.** People know their monthly volume from the bill; a
     "volume factor" asks them to divide it by fixture bytes. The fixtures' input bytes stand for
     that volume; `--volume-factor` and measured volumes remain for those who have them.
+37. **The pitch is what pipetest does**, never what other tools miss: the site, README and design
+    system describe pipetest's results (the data kept, the conditions that match, the cost) and
+    do not compare it with `otelcol validate` or anything else (owner).

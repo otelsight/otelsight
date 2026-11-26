@@ -2,10 +2,9 @@
 
 Unit tests for OpenTelemetry Collector pipeline configs.
 
-`otelcol validate` checks structure; it never runs data through a pipeline. pipetest replays real
-telemetry through the processors and connectors of your pipelines and checks what comes out:
-assertions, snapshots, and diffs between two config versions, as a pull request comment with the
-cost impact.
+pipetest runs real telemetry through the processors and connectors of your pipelines and checks
+what comes out: assertions, snapshots, and diffs between two config versions, as a pull request
+comment with the cost impact.
 
 - New here: [getting started](getting-started.md), or `pipetest init --config collector.yaml`.
 - A custom Collector distribution: [build](build.md).

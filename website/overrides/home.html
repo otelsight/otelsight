@@ -52,15 +52,15 @@
 {% block content %}
 <section class="pt-section">
   <div class="pt-wrap">
-    <h2>The bug <code>otelcol validate</code> cannot see</h2>
+    <h2>What a pull request shows with pipetest</h2>
     <p class="pt-sub">
-      Validation checks structure. It never runs data through a pipeline, so these all pass it and
-      break production:
+      pipetest runs your real processors on real telemetry, so every config change comes with its
+      effect on the data and on the bill.
     </p>
     <div class="pt-grid pt-grid--3">
-      <div class="pt-card"><h3>A filter that drops too much</h3><p><code>IsMatch(attributes["url.path"], "^/")</code> was meant for health checks. It matches every request.</p></div>
-      <div class="pt-card"><h3>A renamed attribute</h3><p>Your condition reads <code>http.method</code>; your services send <code>http.request.method</code>. The <code>where</code> clause never matches.</p></div>
-      <div class="pt-card"><h3>A cost surprise</h3><p>A filter removed to debug a probe ships every health check: $4,813 more a month, and the bill shows it weeks later.</p></div>
+      <div class="pt-card"><h3>The data you keep</h3><p>A test fails when <code>IsMatch(attributes["url.path"], "^/")</code> drops every request instead of only health checks.</p></div>
+      <div class="pt-card"><h3>Conditions that match</h3><p><code>lint</code> points out that your condition reads <code>http.method</code> while your services send <code>http.request.method</code>.</p></div>
+      <div class="pt-card"><h3>The cost, before the bill</h3><p>A filter removed to debug a probe ships every health check: the PR says $4,813 more a month and blocks the merge.</p></div>
     </div>
   </div>
 </section>
