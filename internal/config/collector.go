@@ -27,6 +27,13 @@ type Collector struct {
 	Connectors map[component.ID]map[string]any
 	Pipelines  map[pipeline.ID]Pipeline
 	Source     string // where the config came from when the file is not a Collector config itself
+	Origin     Origin
+}
+
+// Origin says what kind of file held the config, and under which name.
+type Origin struct {
+	Kind string // KindPlain, KindConfigMap, KindOperator, KindHelmConfig, KindHelmAlt or KindHelmCollector
+	Name string // the resource or collector name
 }
 
 // Pipeline is one entry of service::pipelines.
@@ -68,13 +75,13 @@ func Load(ctx context.Context, path string, sets []string) (*Collector, error) {
 	if err != nil {
 		return nil, fmt.Errorf("config %s: %w", path, err)
 	}
-	found, source, err := extract(b, selector)
+	found, err := extract(b, selector)
 	if err != nil {
 		return nil, fmt.Errorf("config %s: %w", path, err)
 	}
 	uris := []string{"file:" + abs}
-	if found != nil {
-		out, _ := yaml.Marshal(found) // a decoded YAML tree always encodes
+	if found.config != nil {
+		out, _ := yaml.Marshal(found.config) // a decoded YAML tree always encodes
 		uris[0] = "yaml:" + string(out)
 	}
 	for _, s := range sets {
@@ -101,7 +108,8 @@ func Load(ctx context.Context, path string, sets []string) (*Collector, error) {
 	if err != nil {
 		return nil, fmt.Errorf("config %s: %w", path, err)
 	}
-	c.Source = source
+	c.Source = found.source
+	c.Origin = Origin{Kind: found.kind, Name: found.name}
 	return c, nil
 }
 

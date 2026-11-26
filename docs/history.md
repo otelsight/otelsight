@@ -92,3 +92,10 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
     `settings` input names a file elsewhere, and the cost inputs no longer depend on
     `cost-per-gb` being an input. The repository's own PR workflow uses
     `.github/pipetest.settings.yaml`; the examples and the site show a workflow of one input.
+  - **Easier real telemetry** (owner: "how easy will it be with real telemetry?", then "build all
+    4"): `--monthly-input` per signal; a `fixture-processed` lint rule for fixtures recorded after
+    the processors; `pipetest fanout`, an overlay (config, Helm values or kube-stack values) that
+    copies what enters the processors to `record` without editing the config, validated with
+    otelcol-contrib 0.166.0 and a live recording in Docker; and `pipetest coverage`, records per
+    processor, matches per condition and route, and gaps (`--strict` fails on them). A Helm
+    values pipeline that names no receivers now keeps the chart's default ones.

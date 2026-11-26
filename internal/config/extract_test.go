@@ -78,19 +78,25 @@ metadata: {name: svc}
 		{"", "", "", "no Collector config found"},
 		{"a: [", "", "", "yaml"},
 	} {
-		cfg, source, err := extract([]byte(tc.in), tc.sel)
+		c, err := extract([]byte(tc.in), tc.sel)
 		switch {
 		case tc.err != "":
 			if err == nil || !strings.Contains(err.Error(), tc.err) {
 				t.Errorf("%q#%s: err %v, want %q", tc.in, tc.sel, err, tc.err)
 			}
-		case err != nil || source != tc.source || (tc.source != "" && cfg == nil):
-			t.Errorf("%q#%s: %v %q %v", tc.in, tc.sel, cfg, source, err)
+		case err != nil || c.source != tc.source || (tc.source != "" && (c.config == nil || c.kind == KindPlain)):
+			t.Errorf("%q#%s: %+v %v", tc.in, tc.sel, c, err)
 		}
 	}
+	// The chart's default receivers fill in a default pipeline that names none.
+	c0, _ := extract([]byte("config:\n  service: {pipelines: {logs: {processors: [batch]}, traces: {receivers: [otlp]}, logs/x: {}}}"), "")
+	ps := c0.config["service"].(map[string]any)["pipelines"].(map[string]any)
+	if r := ps["logs"].(map[string]any)["receivers"]; len(r.([]any)) != 1 || ps["traces"].(map[string]any)["receivers"].([]any)[0] != "otlp" || ps["logs/x"].(map[string]any)["receivers"] != nil {
+		t.Errorf("pipelines = %v", ps)
+	}
 	// The chart's default processors fill in, a values file's own win.
-	cfg, _, _ := extract([]byte("config:\n  processors: {batch: {timeout: 1s}}\n  "+pipes), "")
-	procs := cfg["processors"].(map[string]any)
+	c, _ := extract([]byte("config:\n  processors: {batch: {timeout: 1s}}\n  "+pipes), "")
+	procs := c.config["processors"].(map[string]any)
 	if procs["batch"].(map[string]any)["timeout"] != "1s" || procs["memory_limiter"] == nil {
 		t.Errorf("processors = %v", procs)
 	}
@@ -117,7 +123,7 @@ collectors:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Source != "Helm values collectors.daemon.config" || len(c.Pipelines) != 1 || len(c.Processors) != 1 {
+	if c.Source != "Helm values collectors.daemon.config" || c.Origin != (Origin{Kind: KindHelmCollector, Name: "daemon"}) || len(c.Pipelines) != 1 || len(c.Processors) != 1 {
 		t.Errorf("collector = %+v", c)
 	}
 	for _, id := range c.PipelineNames() {

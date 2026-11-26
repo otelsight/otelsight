@@ -98,6 +98,8 @@ against another release.
 | `run` | run a test file: counts, OTTL `all` / `any` / `none`, snapshots | [test file](docs/test-file.md) |
 | `diff` | base vs head output: records, bytes, cost, attributes, cardinality, `--fail-on` | [diff](docs/diff.md) |
 | `capture` | `file` exporter output to sampled, deduplicated, redacted fixtures | [capture](docs/capture.md) |
+| `fanout` | the config overlay that copies what enters your processors to `record`, without editing the config | [fanout](docs/fanout.md) |
+| `coverage` | what the fixtures exercise: records through each processor, matches per condition and route, gaps | [coverage](docs/coverage.md) |
 | `record` | an OTLP receiver that saves real traffic as fixtures with its measured volume, for real cost estimates | [record](docs/record.md) |
 | `lint` | conditions that never match, unknown attributes, high cardinality | [lint](docs/lint.md) |
 | `upgrade` | the same tests against another Collector release | [upgrade](docs/upgrade.md) |

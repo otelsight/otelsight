@@ -50,6 +50,8 @@ nav:
           - diff: diff.md
           - capture: capture.md
           - record: record.md
+          - fanout: fanout.md
+          - coverage: coverage.md
           - lint: lint.md
           - build: build.md
           - upgrade: upgrade.md

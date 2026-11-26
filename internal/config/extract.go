@@ -25,9 +25,20 @@ func chartProcessors() map[string]any {
 // candidate is one Collector config found in a file.
 type candidate struct {
 	name   string // the selector that picks it: a resource or collector name
+	kind   string // one of the Kind constants
 	source string // where it came from, for the info line
 	config map[string]any
 }
+
+// Where a config came from: the Kind of Collector.Origin.
+const (
+	KindPlain         = ""               // a Collector config file
+	KindConfigMap     = "configmap"      // a ConfigMap key
+	KindOperator      = "operator"       // an OpenTelemetryCollector resource
+	KindHelmConfig    = "helm-config"    // opentelemetry-collector values: config
+	KindHelmAlt       = "helm-alternate" // opentelemetry-collector values: alternateConfig
+	KindHelmCollector = "helm-collector" // opentelemetry-kube-stack values: collectors.<name>.config
+)
 
 // Split separates a config path from its `#name` selector. A path that
 // exists as written has no selector, even with a # in it.
@@ -51,7 +62,7 @@ func Split(path string) (file, selector string) {
 //     (opentelemetry-kube-stack).
 //
 // selector picks one by name when the file holds several.
-func extract(b []byte, selector string) (map[string]any, string, error) {
+func extract(b []byte, selector string) (candidate, error) {
 	var docs []map[string]any
 	dec := yaml.NewDecoder(bytes.NewReader(b))
 	for {
@@ -61,14 +72,14 @@ func extract(b []byte, selector string) (map[string]any, string, error) {
 			break
 		}
 		if err != nil {
-			return nil, "", err
+			return candidate{}, err
 		}
 		if d != nil {
 			docs = append(docs, d)
 		}
 	}
 	if len(docs) == 1 && selector == "" && plain(docs[0]) {
-		return nil, "", nil
+		return candidate{}, nil
 	}
 	var found []candidate
 	for _, d := range docs {
@@ -85,13 +96,13 @@ func extract(b []byte, selector string) (map[string]any, string, error) {
 	sort.Strings(names)
 	switch {
 	case len(found) == 0:
-		return nil, "", errors.New("no Collector config found: want a config with service::pipelines, a ConfigMap or OpenTelemetryCollector manifest, or Helm values (config, alternateConfig, collectors)")
+		return candidate{}, errors.New("no Collector config found: want a config with service::pipelines, a ConfigMap or OpenTelemetryCollector manifest, or Helm values (config, alternateConfig, collectors)")
 	case len(picked) == 0:
-		return nil, "", fmt.Errorf("no Collector config named %q (have %s)", selector, strings.Join(names, ", "))
+		return candidate{}, fmt.Errorf("no Collector config named %q (have %s)", selector, strings.Join(names, ", "))
 	case len(picked) > 1:
-		return nil, "", fmt.Errorf("%d Collector configs (%s): pick one with <file>#<name>", len(picked), strings.Join(names, ", "))
+		return candidate{}, fmt.Errorf("%d Collector configs (%s): pick one with <file>#<name>", len(picked), strings.Join(names, ", "))
 	}
-	return picked[0].config, picked[0].source, nil
+	return picked[0], nil
 }
 
 // plain reports whether a document reads as a Collector config, complete or
@@ -132,7 +143,7 @@ func candidates(d map[string]any) []candidate {
 			text, _ := data[key].(string)
 			var cfg map[string]any
 			if yaml.Unmarshal([]byte(text), &cfg) == nil && cfg != nil && isConfig(cfg) {
-				out = append(out, candidate{name: name, source: fmt.Sprintf("ConfigMap %s, key %s", name, key), config: cfg})
+				out = append(out, candidate{name: name, kind: KindConfigMap, source: fmt.Sprintf("ConfigMap %s, key %s", name, key), config: cfg})
 			}
 		}
 		return out
@@ -143,22 +154,22 @@ func candidates(d map[string]any) []candidate {
 			_ = yaml.Unmarshal([]byte(text), &cfg)
 		}
 		if cfg != nil && isConfig(cfg) {
-			return []candidate{{name: name, source: "OpenTelemetryCollector " + name, config: cfg}}
+			return []candidate{{name: name, kind: KindOperator, source: "OpenTelemetryCollector " + name, config: cfg}}
 		}
 		return nil
 	}
 	if alt, ok := d["alternateConfig"].(map[string]any); ok && isConfig(alt) {
-		return []candidate{{name: "alternateConfig", source: "Helm values alternateConfig", config: alt}}
+		return []candidate{{name: "alternateConfig", kind: KindHelmAlt, source: "Helm values alternateConfig", config: alt}}
 	}
 	if cfg, ok := d["config"].(map[string]any); ok && isConfig(cfg) {
-		return []candidate{{name: "config", source: "Helm values config, with the chart's default memory_limiter and batch", config: withChartDefaults(cfg)}}
+		return []candidate{{name: "config", kind: KindHelmConfig, source: "Helm values config, with the chart's default memory_limiter and batch", config: withChartDefaults(cfg)}}
 	}
 	collectors, _ := d["collectors"].(map[string]any)
 	var out []candidate
 	for _, key := range sortedKeys(collectors) {
 		c, _ := collectors[key].(map[string]any)
 		if cfg, ok := c["config"].(map[string]any); ok && isConfig(cfg) {
-			out = append(out, candidate{name: key, source: "Helm values collectors." + key + ".config", config: cfg})
+			out = append(out, candidate{name: key, kind: KindHelmCollector, source: "Helm values collectors." + key + ".config", config: cfg})
 		}
 	}
 	return out
@@ -177,7 +188,27 @@ func withChartDefaults(cfg map[string]any) map[string]any {
 		}
 	}
 	cfg["processors"] = procs
+	// The chart's default logs, metrics and traces pipelines merge under the
+	// ones of the same name: a pipeline that names no receivers keeps the
+	// chart's.
+	service, _ := cfg["service"].(map[string]any)
+	pipes, _ := service["pipelines"].(map[string]any)
+	for name, v := range pipes {
+		p, _ := v.(map[string]any)
+		def, ok := chartReceivers[name]
+		if _, set := p["receivers"]; !ok || set || p == nil {
+			continue
+		}
+		p["receivers"] = def
+	}
 	return cfg
+}
+
+// chartReceivers are the receivers of the chart's default pipelines.
+var chartReceivers = map[string][]any{
+	"logs":    {"otlp"},
+	"metrics": {"otlp", "prometheus"},
+	"traces":  {"otlp", "jaeger", "zipkin"},
 }
 
 func sortedKeys(m map[string]any) []string {

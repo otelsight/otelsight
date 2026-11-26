@@ -57,7 +57,7 @@ diff:
 
 	for _, tc := range []struct{ content, err string }{
 		{"diff: [", "settings " + filepath.Join(dir, SettingsFile) + ": yaml"},
-		{"bogus: 1", `unknown key "bogus": want a command (build, capture, diff, init, lint, record, run, upgrade, version) or a flag name`},
+		{"bogus: 1", `unknown key "bogus": want a command (build, capture, coverage, diff, fanout, init, lint, record, run, upgrade, version) or a flag name`},
 		{"settings: x", `unknown key "settings"`},
 		{"diff: 3", "diff: want a map of diff flags"},
 		{"diff: {strict: true}", `unknown key "strict" in diff (flags: base, base-config`},

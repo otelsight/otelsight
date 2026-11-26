@@ -8,7 +8,8 @@ durable rule here (or in `docs/decisions.md`) only if it is short.
 An open source Go CLI that unit tests OpenTelemetry Collector pipeline configs in CI. It
 replays OTLP JSON fixtures through the processors and connectors of a pipeline, built in
 memory from upstream factories, and checks the output: `run` (counts, OTTL `all`/`any`/`none`,
-snapshots), `diff` (base vs head, `--fail-on`, cost model), `init`, `capture`, `lint`, `upgrade`, plus
+snapshots), `diff` (base vs head, `--fail-on`, cost model), `init`, `capture`, `record`, `fanout`,
+`lint`, `coverage`, `upgrade`, plus
 a composite GitHub Action that keeps one PR comment. User docs in `README.md` and `docs/`, the
 choices in [`docs/decisions.md`](docs/decisions.md), the log in [`docs/history.md`](docs/history.md)
 (not auto-loaded: grep it). `test/repo` keeps this file under 8 KB and its links valid.
@@ -58,8 +59,8 @@ internal/diff/         base vs head, cost, fail-on rules, text/markdown/json, gi
 internal/capture/      sampling, dedup, redaction
 internal/record/       OTLP receiver (configgrpc/confighttp servers), /health, /stop, bounded stop
 internal/human/        thousands separators, kB/MB
-internal/lint/         findings over config + fixtures
-internal/scaffold/     init: one snapshot test per entry pipeline
+internal/lint/         findings over config + fixtures; coverage (per processor, condition, route)
+internal/scaffold/     init (a snapshot test per entry pipeline), fanout (the recording overlay)
 internal/upgrade/      rebuild at another release (upgrade) or from an ocb manifest (build)
 internal/version/      pipetest and Collector versions
 action.yml, action/    composite Action: install.sh, run.sh, comment.sh

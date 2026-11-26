@@ -147,7 +147,7 @@
       ]
     },
     "config": {
-      "description": "head Collector config (required)",
+      "description": "Collector config, Helm values or a manifest (required)",
       "type": [
         "string",
         "number"
@@ -156,6 +156,66 @@
     "cost-per-gb": {
       "description": "price of one GB of OTLP output, enables the cost model",
       "type": "number"
+    },
+    "coverage": {
+      "additionalProperties": false,
+      "description": "Settings for pipetest coverage only; they win over the top level.",
+      "properties": {
+        "config": {
+          "description": "Collector config, Helm values or a manifest (required)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "fixtures": {
+          "description": "glob of fixture files (required)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "format": {
+          "description": "output format: text or json",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "pipeline": {
+          "description": "pipeline to report, repeatable (default: every pipeline with fixtures)",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "set": {
+          "description": "override a config value, like otelcol --set, repeatable",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "strict": {
+          "description": "exit 1 when there are gaps",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
     },
     "dedup": {
       "description": "drop records identical after ignoring timestamps and trace and span IDs",
@@ -237,7 +297,7 @@
           "type": "boolean"
         },
         "monthly-input": {
-          "description": "OTLP the pipelines receive a month, like 50TB: the fixtures stand for that traffic (instead of --volume-factor)",
+          "description": "OTLP the pipelines receive a month, like 50TB, or per signal, like logs=40TB,traces=8TB,metrics=2TB: the fixtures stand for that traffic (instead of --volume-factor)",
           "type": [
             "string",
             "number"
@@ -285,6 +345,13 @@
         "number"
       ]
     },
+    "endpoint": {
+      "description": "OTLP gRPC address of pipetest record, as the Collector reaches it",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
     "exporter-cost": {
       "description": "price per GB for one exporter, by ID or type, like awss3/archive=0.02 (repeatable; others cost --cost-per-gb)",
       "oneOf": [
@@ -306,6 +373,66 @@
         "number"
       ]
     },
+    "fanout": {
+      "additionalProperties": false,
+      "description": "Settings for pipetest fanout only; they win over the top level.",
+      "properties": {
+        "config": {
+          "description": "Collector config, Helm values or a manifest (required)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "endpoint": {
+          "description": "OTLP gRPC address of pipetest record, as the Collector reaches it",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "insecure": {
+          "description": "send without TLS, for a recorder reached inside the cluster (the Kubernetes example serves plain gRPC)",
+          "type": "boolean"
+        },
+        "out": {
+          "description": "file to write (default: stdout)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "pipeline": {
+          "description": "pipeline whose input to record, repeatable (default: every pipeline that takes data from a receiver)",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "set": {
+          "description": "override a config value, like otelcol --set, repeatable",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
     "fixtures": {
       "description": "glob of fixture files (required)",
       "type": [
@@ -318,7 +445,7 @@
       "type": "boolean"
     },
     "format": {
-      "description": "output format: text, markdown or json",
+      "description": "output format: text or json",
       "type": [
         "string",
         "number"
@@ -384,6 +511,10 @@
         "string",
         "number"
       ]
+    },
+    "insecure": {
+      "description": "send without TLS, for a recorder reached inside the cluster (the Kubernetes example serves plain gRPC)",
+      "type": "boolean"
     },
     "keep": {
       "description": "keep the scratch directory and print its path",
@@ -501,7 +632,7 @@
       "type": "number"
     },
     "monthly-input": {
-      "description": "OTLP the pipelines receive a month, like 50TB: the fixtures stand for that traffic (instead of --volume-factor)",
+      "description": "OTLP the pipelines receive a month, like 50TB, or per signal, like logs=40TB,traces=8TB,metrics=2TB: the fixtures stand for that traffic (instead of --volume-factor)",
       "type": [
         "string",
         "number"
@@ -541,7 +672,7 @@
       ]
     },
     "pipeline": {
-      "description": "pipeline to compare, repeatable (default: every logs, traces and metrics pipeline)",
+      "description": "pipeline to report, repeatable (default: every pipeline with fixtures)",
       "oneOf": [
         {
           "type": "string"
@@ -738,7 +869,7 @@
       "type": "number"
     },
     "set": {
-      "description": "override a config value in both configs, like otelcol --set, repeatable",
+      "description": "override a config value, like otelcol --set, repeatable",
       "oneOf": [
         {
           "type": "string"
@@ -759,7 +890,7 @@
       ]
     },
     "strict": {
-      "description": "exit 1 on warnings too",
+      "description": "exit 1 when there are gaps",
       "type": "boolean"
     },
     "to": {

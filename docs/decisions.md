@@ -133,3 +133,10 @@ Choices made where the spec left room, simplest option first.
     system describe pipetest's results (the data kept, the conditions that match, the cost) and
     do not compare it with `otelcol validate` or anything else (owner). Nothing reads as a fault of
     the OpenTelemetry Collector or its components: what pipetest cannot do yet is pipetest's limit.
+38. **Recording is an overlay, never an edit.** `fanout` adds pipelines with the same receivers and
+    no processors in a second file (`--config`, or a Helm `-f`), because a receiver feeds every
+    pipeline that lists it: the recorder sees what the processors see, and removing the file undoes
+    everything. Its exporter does not retry, so recording cannot slow the Collector down.
+39. **`fixture-processed` needs every record to match.** A processor that sets a value some input
+    already has is normal; every record already holding the exact literal it writes is the sign of
+    recorded output. Only literal string writes count, to keep false alarms out.

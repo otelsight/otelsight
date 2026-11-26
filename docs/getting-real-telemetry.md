@@ -21,7 +21,7 @@ where telemetry flows                    the repository               CI, on eve
 | You have | Do this | Notes |
 |---|---|---|
 | An app or Collector on your laptop | `pipetest record --out-dir fixtures` and point it at `localhost:4317` / `:4318` | the quickest start |
-| A Kubernetes cluster | run [`examples/kubernetes/pipetest-record.yaml`](https://github.com/paulojmdias/pipetest/blob/main/examples/kubernetes/pipetest-record.yaml) and add the [fan-out](https://github.com/paulojmdias/pipetest/blob/main/examples/kubernetes/collector-fanout.yaml) to one Collector replica; `kubectl cp` the results | image `ghcr.io/paulojmdias/pipetest` |
+| A Kubernetes cluster | run [`examples/kubernetes/pipetest-record.yaml`](https://github.com/paulojmdias/pipetest/blob/main/examples/kubernetes/pipetest-record.yaml) and load the overlay [`pipetest fanout`](fanout.md) writes on one Collector replica; `kubectl cp` the results | image `ghcr.io/paulojmdias/pipetest` |
 | No new ports allowed | a temporary `file` exporter, then `pipetest capture` | see [capture](capture.md) |
 | Fixtures that should stay current | the [refresh workflow](https://github.com/paulojmdias/pipetest/blob/main/examples/workflows/refresh-fixtures.yml): record in staging, open a PR | a self-hosted runner with `kubectl` |
 
@@ -30,13 +30,17 @@ where telemetry flows                    the repository               CI, on eve
 ```sh
 kubectl -n observability create secret generic pipetest-hash-key --from-literal=key="$(openssl rand -hex 32)"
 kubectl -n observability apply -f examples/kubernetes/pipetest-record.yaml
-# add examples/kubernetes/collector-fanout.yaml to ONE Collector replica, then:
+# the overlay that copies what enters your processors to the recorder (your config is not edited):
+# --insecure: the recorder serves plain gRPC inside the cluster; keep TLS for anything else
+pipetest fanout --config deploy/otel/values.yaml --endpoint pipetest-record.observability.svc:4317 --insecure -o pipetest-fanout.yaml
+# load it on ONE Collector replica, for example: helm upgrade ... -f values.yaml -f pipetest-fanout.yaml
 kubectl -n observability wait pod/pipetest-record --timeout=15m \
   --for=jsonpath='{.status.containerStatuses[?(@.name=="record")].state.terminated.reason}'=Completed
 kubectl -n observability cp -c files pipetest-record:/out ./fixtures
 kubectl -n observability delete -f examples/kubernetes/pipetest-record.yaml
-# remove the fan-out from the Collector
-pipetest lint --fixtures 'fixtures/*'      # the PII scan
+# take the overlay out of the Collector again
+pipetest lint --config deploy/otel/values.yaml --fixtures 'fixtures/*'   # PII scan, fixture-processed
+pipetest coverage --config deploy/otel/values.yaml --fixtures 'fixtures/*'  # gaps to fill
 git add fixtures && git commit
 ```
 
@@ -113,7 +117,9 @@ should cover typical traffic: record a few minutes at a representative time, not
 
 ## Before you commit: a checklist
 
-- `pipetest lint --fixtures 'fixtures/*'` passes (the PII scan).
+- `pipetest lint --config <collector> --fixtures 'fixtures/*'` passes: the PII scan, and
+  `fixture-processed`, which warns when the fixtures look like the pipeline's output rather than
+  what enters it.
 - Skim the fixtures: `[REDACTED]` where you expect it, nothing that identifies a person or a customer.
 - `pipetest run --update`, then review the golden file diffs: they are your pipeline's real output.
 - The fan-out is removed from the Collector and the recorder is deleted.
