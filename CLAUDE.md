@@ -40,6 +40,8 @@ choices in [`docs/decisions.md`](docs/decisions.md), the log in [`docs/history.m
     scan (`lint`, the Action) is on by default. Test data uses documentation values
     (`example.com`, `192.0.2.0/24`), which the scan accepts.
 13. Never include a model identifier in commits, PRs or code.
+14. **Copy promotes pipetest, never knocks others:** no comparisons with `otelcol validate` and
+    nothing that reads as a fault of the OpenTelemetry Collector; a gap is pipetest's own limit.
 
 ## Layout
 

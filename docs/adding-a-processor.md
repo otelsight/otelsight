@@ -24,7 +24,7 @@ pipetest never skips a component silently: the output would not be what the Coll
    in the same file so normalization masks them. If it only emits on a ticker, check whether its
    factory takes the clock from the context (`clockwork.FromContext(ctx)`): then add it to `timed`
    with its flush interval and how many flushes show its output, like `spanmetrics` (see
-   [decisions](decisions.md) 9). If it reads `time.Now` directly, it cannot be tested in-process.
+   [decisions](decisions.md) 9). If it takes its time from `time.Now`, pipetest has no clock to drive yet: open an issue.
 4. Add a test in `internal/engine/engine_test.go` that feeds a fixture through it, and keep coverage
    at 100% (`make cover`).
 5. List it in the README and in `docs/history.md`.

@@ -131,4 +131,5 @@ Choices made where the spec left room, simplest option first.
     that volume; `--volume-factor` and measured volumes remain for those who have them.
 37. **The pitch is what pipetest does**, never what other tools miss: the site, README and design
     system describe pipetest's results (the data kept, the conditions that match, the cost) and
-    do not compare it with `otelcol validate` or anything else (owner).
+    do not compare it with `otelcol validate` or anything else (owner). Nothing reads as a fault of
+    the OpenTelemetry Collector or its components: what pipetest cannot do yet is pipetest's limit.

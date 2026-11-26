@@ -124,8 +124,8 @@ in-memory sinks. Need another one? See [adding a processor](docs/adding-a-proces
 
 - A hosted service that keeps diff history per repository.
 - OpAMP: pull the live config of a running Collector to test it.
-- Connectors that read the wall clock directly, such as `servicegraph` (see
-  [decisions](docs/decisions.md)).
+- `servicegraph` support: pipetest drives timed components with a fake clock, and needs a way to
+  drive this one's clock too (see [decisions](docs/decisions.md)).
 
 ## License
 
