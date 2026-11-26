@@ -13,7 +13,6 @@ comes out: assertions, snapshots, and diffs between two config versions, with a 
 ```console
 $ cd examples/basic
 $ pipetest run
-info: processor batch replaced by a passthrough in test mode: it changes timing, not content
 info: processor memory_limiter replaced by a passthrough in test mode: it changes timing, not content
 PASS  drops k8s health checks (2ms)
 PASS  keeps application logs (3ms)
@@ -93,7 +92,8 @@ Start with [getting started](docs/getting-started.md).
 
 **Signals:** logs, traces and metrics. **Processors:** `transform`, `filter`, `attributes`,
 `resource`, `redaction`, `probabilistic_sampler`, `groupbyattrs`, `logdedup`, `cumulative_to_delta`
-(alias `cumulativetodelta`), and `batch` and `memory_limiter` as passthroughs.
+(alias `cumulativetodelta`), and `memory_limiter` and the deprecated `batch` as passthroughs (so
+existing configs still load; batch in the exporter instead).
 **Connectors:** `count`, `routing`, `forward`. Receivers and exporters are replaced by fixtures and
 in-memory sinks. Need another one? See [adding a processor](docs/adding-a-processor.md).
 

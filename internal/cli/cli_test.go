@@ -70,7 +70,7 @@ func TestRoot(t *testing.T) {
 func TestRun(t *testing.T) {
 	dir := example(t)
 	pf := filepath.Join(dir, "pipetest.yaml")
-	pipetest("run", pf).want(t, 0, "PASS  drops k8s health checks", "7 passed, 0 failed, 0 errors", "info: processor batch replaced by a passthrough")
+	pipetest("run", pf).want(t, 0, "PASS  drops k8s health checks", "7 passed, 0 failed, 0 errors", "info: processor memory_limiter replaced by a passthrough")
 
 	wd, _ := os.Getwd()
 	defer func() { _ = os.Chdir(wd) }()

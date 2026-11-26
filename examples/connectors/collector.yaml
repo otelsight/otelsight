@@ -47,6 +47,8 @@ processors:
 exporters:
   otlp:
     endpoint: otel-gateway:4317
+    sending_queue:
+      batch: {} # batching in the exporter: the batch processor is deprecated
 
 service:
   pipelines:

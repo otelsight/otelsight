@@ -47,15 +47,18 @@ processors:
           - set(status.code, STATUS_CODE_ERROR) where attributes["http.response.status_code"] >= 500
           - set(status.code, STATUS_CODE_UNSET) where attributes["http.response.status_code"] < 500
 
-  batch: {}
-
 exporters:
+  # Batching lives in the exporter (the batch processor is deprecated).
+  # pipetest replaces exporters with in-memory sinks, so this does not affect tests.
   otlp:
     endpoint: otel-gateway:4317
+    sending_queue:
+      batch:
+        flush_timeout: 200ms
 
 service:
   pipelines:
     logs/app:
       receivers: [otlp]
-      processors: [memory_limiter, filter/health, transform/severity, redaction/email, batch]
+      processors: [memory_limiter, filter/health, transform/severity, redaction/email]
       exporters: [otlp]

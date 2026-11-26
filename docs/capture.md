@@ -57,7 +57,7 @@ service:
   pipelines:
     logs/app:                       # the real pipeline, unchanged
       receivers: [otlp]
-      processors: [memory_limiter, filter/health, batch]
+      processors: [memory_limiter, filter/health]
       exporters: [otlp]
     logs/fixtures:                  # the capture, temporary
       receivers: [otlp]             # the same receiver: a fan-out

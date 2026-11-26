@@ -27,6 +27,7 @@ choices in [`docs/decisions.md`](docs/decisions.md), the log in [`docs/history.m
    `internal/engine/registry.go`. `TestDeterminism` runs the suite 5 times.
 6. **Never skip a component silently.** Unknown types fail with `UnsupportedError` (exit 2)
    pointing at `docs/adding-a-processor.md`; `batch` and `memory_limiter` are the only passthroughs.
+   `batch` is deprecated (exporter `sending_queue::batch` replaces it): never use it in examples.
 7. **Exit codes:** 0 ok, 1 test failure or `--fail-on`, 2 usage, config or setup error.
 8. **Errors wrap their context:** `fmt.Errorf("test %q: %w", name, err)`.
 9. **No em or en dashes** in docs, comments or output (`test/repo` enforces it).

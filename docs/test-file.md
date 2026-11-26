@@ -7,7 +7,7 @@ allowed keys.
 config: ../collector.yaml          # the Collector config, relative to this file
 set:                               # optional overrides, like otelcol --set
   - processors::filter/health::error_mode=ignore
-  - processors.batch.timeout=1s     # dots work too
+  - processors.filter/health.error_mode=silent  # dots work too
 tests:
   - name: unique name               # required
     pipeline: logs/app              # required: where the fixture enters

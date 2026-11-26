@@ -70,8 +70,9 @@ is one `Consume*` call, in order; then every component shuts down in reverse ord
 each pipeline is normalized: resources, scopes, records and attributes sorted by stable keys, so
 snapshots and diffs never flap.
 
-`batch` and `memory_limiter` change timing, not content: in test mode their config is validated and
-they are replaced by a passthrough, with one info line.
+`memory_limiter` and the deprecated `batch` processor change timing, not content: in test mode their
+config is validated and they are replaced by a passthrough, with one info line. Batch in the exporter
+instead (`sending_queue: {batch: {}}`); pipetest replaces exporters, so that never affects a test.
 
 The examples: [`examples/basic`](../examples/basic) (logs and traces) and
 [`examples/connectors`](../examples/connectors) (routing, count and metrics).
