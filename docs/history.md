@@ -105,3 +105,5 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
     The cost now prices the merged output the table shows (at the fixtures' output weighted
     factor), not the sum of each fixture's output, so size and cost move by the same percentage and
     the figures multiply out by hand. The demo moved from $4,813 to $4,412.
+  - **CI installs actionlint with `go install`** (pinned, checked against the Go checksum
+    database) instead of piping a downloaded script into bash.
