@@ -7,7 +7,6 @@
 package record
 
 import (
-	"compress/gzip"
 	"context"
 	"fmt"
 	"io"
@@ -17,6 +16,9 @@ import (
 	"sync"
 	"time"
 
+	"go.opentelemetry.io/collector/component/componenttest"
+	"go.opentelemetry.io/collector/config/configgrpc"
+	"go.opentelemetry.io/collector/config/confighttp"
 	"go.opentelemetry.io/collector/pdata/plog/plogotlp"
 	"go.opentelemetry.io/collector/pdata/pmetric/pmetricotlp"
 	"go.opentelemetry.io/collector/pdata/ptrace/ptraceotlp"
@@ -24,9 +26,6 @@ import (
 
 	"github.com/paulojmdias/pipetest/internal/fixture"
 )
-
-// MaxBody bounds one OTLP/HTTP request body.
-const MaxBody = 64 << 20
 
 // Options control a recording. At least one stop condition should be set;
 // a cancelled context and POST /stop on the admin listener always stop it.
@@ -57,7 +56,11 @@ type Recording struct {
 	Payloads map[fixture.Signal][][]byte // OTLP JSON requests
 	Records  map[fixture.Signal]int
 	Bytes    map[fixture.Signal]int // OTLP protobuf bytes
-	Window   time.Duration          // from start to stop
+	// Window is how long the traffic took: from the first to the last
+	// request, or from start to stop when fewer than two arrived at
+	// different times. Idle time before the first request and after the
+	// last (an inactivity timeout) would understate the rate.
+	Window time.Duration
 }
 
 // Total is the number of records of every signal.
@@ -79,6 +82,9 @@ type recorder struct {
 	stop     chan struct{} // closed by POST /stop
 	stopOnce sync.Once
 	activity chan struct{} // a request arrived, for the inactivity timer
+	now      func() time.Time
+	first    time.Time // first and last request kept
+	last     time.Time
 }
 
 func (r *recorder) add(d fixture.Data) {
@@ -91,6 +97,11 @@ func (r *recorder) add(d fixture.Data) {
 	if r.max > 0 && r.total >= r.max {
 		return // stopping: later requests are acknowledged but not kept
 	}
+	at := r.now()
+	if r.first.IsZero() {
+		r.first = at
+	}
+	r.last = at
 	n := d.Count()
 	r.rec.Payloads[d.Signal] = append(r.rec.Payloads[d.Signal], d.JSON())
 	r.rec.Records[d.Signal] += n
@@ -110,28 +121,35 @@ func Serve(ctx context.Context, l Listeners, opts Options) *Recording {
 		full:     make(chan struct{}),
 		stop:     make(chan struct{}),
 		activity: make(chan struct{}, 1),
+		now:      opts.Now,
 		rec:      &Recording{Payloads: map[fixture.Signal][][]byte{}, Records: map[fixture.Signal]int{}, Bytes: map[fixture.Signal]int{}},
 	}
 	start := opts.Now()
+	// The servers are built like the Collector's otlp receiver builds them,
+	// with configgrpc and confighttp defaults: the same decompression
+	// (gzip, zstd, snappy, zlib, deflate, lz4) and the same size limits.
+	// Default configs always build, so their errors are not surfaced.
+	tel := componenttest.NewNopTelemetrySettings()
 	var gs *grpc.Server
 	if l.GRPC != nil {
-		gs = grpc.NewServer()
+		gcfg := configgrpc.NewDefaultServerConfig()
+		gs, _ = gcfg.ToServer(ctx, nil, tel)
 		plogotlp.RegisterGRPCServer(gs, &logsServer{r: r})
 		ptraceotlp.RegisterGRPCServer(gs, &tracesServer{r: r})
 		pmetricotlp.RegisterGRPCServer(gs, &metricsServer{r: r})
 		go func() { _ = gs.Serve(l.GRPC) }()
 	}
 	var servers []*http.Server
-	for _, s := range []struct {
-		ln net.Listener
-		h  http.Handler
-	}{{l.HTTP, r.handler()}, {l.Admin, r.admin()}} {
-		if s.ln == nil {
-			continue
-		}
-		hs := &http.Server{Handler: s.h, ReadHeaderTimeout: 10 * time.Second}
+	if l.HTTP != nil {
+		hcfg := confighttp.NewDefaultServerConfig()
+		hs, _ := hcfg.ToServer(ctx, nil, tel, r.handler())
 		servers = append(servers, hs)
-		go func() { _ = hs.Serve(s.ln) }()
+		go func() { _ = hs.Serve(l.HTTP) }()
+	}
+	if l.Admin != nil {
+		hs := &http.Server{Handler: r.admin(), ReadHeaderTimeout: 10 * time.Second}
+		servers = append(servers, hs)
+		go func() { _ = hs.Serve(l.Admin) }()
 	}
 	r.wait(ctx, opts)
 	grace := opts.Grace
@@ -154,6 +172,9 @@ func Serve(ctx context.Context, l Listeners, opts Options) *Recording {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.rec.Window = opts.Now().Sub(start)
+	if span := r.last.Sub(r.first); span > 0 {
+		r.rec.Window = span
+	}
 	return r.rec
 }
 
@@ -315,16 +336,7 @@ func (r *recorder) handler() http.Handler {
 			http.Error(w, fmt.Sprintf("unsupported content type %q", ct), http.StatusUnsupportedMediaType)
 			return
 		}
-		var body io.Reader = http.MaxBytesReader(w, req.Body, MaxBody)
-		if req.Header.Get("Content-Encoding") == "gzip" {
-			gz, err := gzip.NewReader(body)
-			if err != nil {
-				http.Error(w, err.Error(), http.StatusBadRequest)
-				return
-			}
-			body = gz
-		}
-		b, err := io.ReadAll(body)
+		b, err := io.ReadAll(req.Body) // confighttp decompressed and size limited it
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return

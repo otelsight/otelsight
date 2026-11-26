@@ -29,6 +29,23 @@ archives:
       - LICENSE
       - README.md
 
+dockers_v2:
+  - images:
+      - ghcr.io/paulojmdias/pipetest
+    tags:
+      - "{{ .Version }}"
+      - "{{ if not .Prerelease }}v{{ .Major }}{{ end }}"
+      - "{{ if not .Prerelease }}latest{{ end }}"
+    platforms:
+      - linux/amd64
+      - linux/arm64
+    labels:
+      org.opencontainers.image.source: https://github.com/paulojmdias/pipetest
+      org.opencontainers.image.description: Unit tests for OpenTelemetry Collector pipeline configs
+      org.opencontainers.image.licenses: Apache-2.0
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+
 checksum:
   name_template: checksums.txt
 

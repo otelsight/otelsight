@@ -10,6 +10,7 @@ import (
 
 	"go.opentelemetry.io/collector/component"
 
+	"github.com/paulojmdias/pipetest/internal/capture"
 	"github.com/paulojmdias/pipetest/internal/config"
 	"github.com/paulojmdias/pipetest/internal/engine"
 	"github.com/paulojmdias/pipetest/internal/fixture"
@@ -201,5 +202,19 @@ func TestHelpers(t *testing.T) {
 	}
 	if got := checkCondition(context.Background(), "logs", component.MustNewID("filter"), condition{text: "true"}, fixture.Empty(fixture.Logs), 0); got != nil {
 		t.Errorf("no records: %v", got)
+	}
+}
+
+func TestPII(t *testing.T) {
+	clean := named(t, logs(2)) // paths and methods only
+	dirty := named(t, `{"resourceLogs":[{"resource":{},"scopeLogs":[{"logRecords":[{"body":{"stringValue":"paid by bob@acme.io from 8.8.8.8"}}]}]}]}`)
+	dirty.Name = "dirty.json"
+	fs := PII([]fixture.Named{clean, dirty}, capture.DefaultRules())
+	if len(fs) != 1 || fs[0].Component != "dirty.json" || fs[0].Severity != Error ||
+		!strings.Contains(fs[0].Message, "2 values look like personal or secret data (default:email 1, default:ipv4 1)") {
+		t.Fatalf("PII = %+v", fs)
+	}
+	if got := fs[0].String(); !strings.HasPrefix(got, "ERROR dirty.json [pii]: ") {
+		t.Errorf("String = %q", got)
 	}
 }

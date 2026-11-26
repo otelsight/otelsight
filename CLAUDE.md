@@ -36,7 +36,10 @@ choices in [`docs/decisions.md`](docs/decisions.md), the log in [`docs/history.m
     `test/e2e/testdata/golden` (`go test ./test/e2e -update`) and the README demo.
 11. **`--fail-on` rules are two-sided** (`drop`/`grow`, `bytes-up`/`bytes-down`,
     `cost-up`/`cost-down`); a new measure gets both and a row in `docs/diff.md`.
-12. Never include a model identifier in commits, PRs or code.
+12. **Fixtures hold no real personal data.** Redaction runs before anything is written; the PII
+    scan (`lint`, the Action) is on by default. Test data uses documentation values
+    (`example.com`, `192.0.2.0/24`), which the scan accepts.
+13. Never include a model identifier in commits, PRs or code.
 
 ## Layout
 
@@ -51,13 +54,14 @@ internal/snapshot/     golden files, unified diff
 internal/runner/       a test file: fixture, engine, expect, snapshot
 internal/diff/         base vs head, cost, fail-on rules, text/markdown/json, git show
 internal/capture/      sampling, dedup, redaction
-internal/record/       OTLP gRPC/HTTP receiver, admin /health and /stop, bounded stop
+internal/record/       OTLP receiver (configgrpc/confighttp servers), /health, /stop, bounded stop
 internal/human/        thousands separators, kB/MB
 internal/lint/         findings over config + fixtures
 internal/upgrade/      rebuild against another Collector release, compare outputs
 internal/version/      pipetest and Collector versions
 action.yml, action/    composite Action: install.sh, run.sh, comment.sh
-examples/              basic (logs, traces), connectors (routing, count, metrics), workflows
+examples/              basic, connectors (routing, count, spanmetrics), kubernetes, workflows
+Dockerfile             distroless image, built by goreleaser dockers_v2
 schema/                pipetest.schema.json (editors; kept in step by test/repo)
 test/e2e/              builds the binary; CLI goldens; Action scripts with a fake gh
 test/repo/             CLAUDE.md budget and links, dashes, schema vs Go types
@@ -87,4 +91,6 @@ test/repo/             CLAUDE.md budget and links, dashes, schema vs Go types
 - **`record` in CI: never.** Recordings are committed (fixture plus `.volume.json`); tests bind
   `127.0.0.1:0`, stop by record count, inject the clock. `grpc` `GracefulStop` waits for clients
   that keep connections open: always pair it with a forced `Stop` after a grace.
+- **Compression codecs must be linked by the binary**, not just a test: `test/repo` checks
+  `go list -deps ./cmd/pipetest`. Exporters are `otlp_grpc` (`otlp` is a deprecated alias).
 - **Fork PRs** get a read-only token: the comment fails, the job summary still has the report.

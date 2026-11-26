@@ -77,6 +77,26 @@ while IFS= read -r file; do
   } >>"$report"
 done <<<"$INPUT_TEST_FILES"
 
+if [[ "${INPUT_PII_CHECK:-true}" == "true" ]]; then
+  pii=(lint --fixtures "$INPUT_FIXTURES")
+  if [[ -n "${INPUT_REDACT_CONFIG:-}" ]]; then
+    pii+=(--redact-config "$INPUT_REDACT_CONFIG")
+  fi
+  out=$("$PIPETEST" "${pii[@]}" 2>&1)
+  rc=$?
+  if [[ $rc -eq 0 ]]; then
+    printf '\n#### PII\n\n:white_check_mark: No personal or secret data found in the fixtures.\n' >>"$report"
+  else
+    failed=true
+    {
+      printf '\n#### PII\n\n> [!CAUTION]\n> The fixtures hold values that look like personal or secret data. Redact them with `pipetest capture`, or use documentation values (example.com, 192.0.2.0/24) for test data.\n\n'
+      echo '```text'
+      echo "$out"
+      echo '```'
+    } >>"$report"
+  fi
+fi
+
 # Keep the footer last: move it below the test results.
 pattern='^<sub>.*This comment is updated on every push.</sub>$'
 footer=$(grep "$pattern" "$report" || true)

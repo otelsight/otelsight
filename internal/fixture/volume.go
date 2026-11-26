@@ -63,3 +63,27 @@ func ReadVolume(path string) (*Volume, error) {
 	}
 	return &v, nil
 }
+
+// timeKeys are the record timestamps a time span covers.
+var timeKeys = []string{"timeUnixNano", "observedTimeUnixNano", "startTimeUnixNano", "endTimeUnixNano"}
+
+// TimeSpan is the time between the earliest and the latest record
+// timestamp: an estimate of how long the telemetry took to produce.
+func (d Doc) TimeSpan() time.Duration {
+	var lo, hi uint64
+	for _, r := range d.Records() {
+		for _, k := range timeKeys {
+			var ts uint64
+			if _, err := fmt.Sscan(fmt.Sprint(r.Item[k]), &ts); err != nil || ts == 0 {
+				continue
+			}
+			if lo == 0 || ts < lo {
+				lo = ts
+			}
+			if ts > hi {
+				hi = ts
+			}
+		}
+	}
+	return time.Duration(hi - lo)
+}

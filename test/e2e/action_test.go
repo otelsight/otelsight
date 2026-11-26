@@ -77,6 +77,7 @@ func TestActionScripts(t *testing.T) {
 		"| logs/app | 14 → 2 (-86%) | 3.3 kB → 572 B (-82%) | $0.98 → $0.17 (-$0.80) |",
 		"> [!WARNING]\n> **1 fail-on rule triggered**\n> - logs/app: records out fell 85.7% (more than 30%)",
 		"\n#### Tests\n",
+		"\n#### PII\n\n:white_check_mark: No personal or secret data found in the fixtures.",
 		"<details><summary>:x: <b>pipetest.yaml</b>: 5 passed, 2 failed, 0 errors</summary>",
 	} {
 		if !strings.Contains(report, want) {
@@ -103,6 +104,27 @@ func TestActionScripts(t *testing.T) {
 	}
 	if o, err := runScript(t, repo, "run.sh", append(bad, "INPUT_BASE=")...); err == nil || !strings.Contains(o, "no base ref") {
 		t.Errorf("no base: %v %s", err, o)
+	}
+
+	// PII in the fixtures: a caution in the report, and the step fails.
+	raw := filepath.Join(root, "testdata", "capture", "file-exporter.jsonl")
+	policy := filepath.Join(tmp, "policy.yaml")
+	if err := os.WriteFile(policy, []byte("rules: [\"regex:orders\"]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	dirty := append(append([]string(nil), env...), "INPUT_FIXTURES="+raw, "INPUT_TEST_FILES=", "INPUT_REDACT_CONFIG="+policy)
+	if o, err := runScript(t, repo, "run.sh", dirty...); err != nil {
+		t.Fatalf("run.sh: %v\n%s", err, o)
+	}
+	if r := read(t, filepath.Join(tmp, "pipetest-report.md")); !strings.Contains(r, "#### PII\n\n> [!CAUTION]") || !strings.Contains(r, "regex:orders") || !strings.Contains(read(t, out), "failed=true") {
+		t.Errorf("PII report:\n%s", r)
+	}
+	off := append(append([]string(nil), dirty...), "INPUT_PII_CHECK=false")
+	if o, err := runScript(t, repo, "run.sh", off...); err != nil {
+		t.Fatalf("run.sh: %v\n%s", err, o)
+	}
+	if r := read(t, filepath.Join(tmp, "pipetest-report.md")); strings.Contains(r, "#### PII") {
+		t.Errorf("PII check ran while off:\n%s", r)
 	}
 
 	// Comment: POST when no comment has the marker, PATCH the one that has it.

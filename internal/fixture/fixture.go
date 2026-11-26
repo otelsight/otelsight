@@ -62,9 +62,13 @@ func Detect(obj map[string]any) (Signal, error) {
 }
 
 // Parse splits data into OTLP JSON requests. It accepts JSON lines (the `file`
-// exporter with `format: json`) and pretty-printed objects, one after another.
-// Every request must carry the same signal.
+// exporter with `format: json`) and pretty-printed objects, one after another,
+// plain or compressed (see unwrap). Every request must carry the same signal.
 func Parse(data []byte) ([]Payload, error) {
+	data, err := unwrap(data)
+	if err != nil {
+		return nil, err
+	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
 	var out []Payload

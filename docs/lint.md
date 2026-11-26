@@ -1,7 +1,8 @@
 # lint
 
 ```
-pipetest lint --config <path> --fixtures <glob> [--pipeline <id>]... [--max-distinct n] [--strict] [--format text|json]
+pipetest lint --fixtures <glob> [--config <path>] [--pipeline <id>]... [--max-distinct n] [--strict]
+  [--no-pii] [--redact-config policy.yaml] [--format text|json]
 ```
 
 Lint runs the fixtures through each pipeline and evaluates every record level condition of `filter`
@@ -10,6 +11,7 @@ before it).
 
 | rule | severity | finds |
 |---|---|---|
+| `pii` | error | a fixture value the redaction rules would still redact: personal or secret data. **On by default**; `--no-pii` turns it off, `--redact-config` adds the team's rules. Documentation values (`example.com`, `192.0.2.0/24`) pass, for fixtures that test redaction |
 | `unsupported-processor` | error | a processor pipetest cannot build |
 | `ottl-never-matches` | warning | a condition or `where` clause that matches no record reaching it |
 | `ottl-always-matches` | warning | a filter condition that matches every record: the filter drops everything |
@@ -17,5 +19,6 @@ before it).
 | `high-cardinality` | warning | an output attribute with more than `--max-distinct` (default 100) values |
 | `ottl-unparsed` | warning | a condition pipetest could not evaluate |
 
-Exit `1` on an error finding, or on any finding with `--strict`. Conditions on resource or scope
+Without `--config`, lint only runs the PII scan: `pipetest lint --fixtures 'fixtures/*'` is a
+cheap guard for any repository with fixtures. Exit `1` on an error finding, or on any finding with `--strict`. Conditions on resource or scope
 contexts are not evaluated yet.

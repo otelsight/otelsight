@@ -29,8 +29,8 @@ type recordFlags struct {
 	grpc, http, admin, outDir, prefix string
 	maxRecords, samples               int
 	duration, inactivity              time.Duration
-	dedup, noDefault                  bool
-	redact                            []string
+	dedup                             bool
+	redaction                         redactFlags
 	costPerGB                         float64
 }
 
@@ -59,8 +59,7 @@ func newRecord() *cobra.Command {
 	fl.StringVar(&f.prefix, "prefix", "recorded", "fixture file name prefix")
 	fl.IntVar(&f.samples, "samples", 200, "keep at most n records per signal, spread evenly (0 keeps all)")
 	fl.BoolVar(&f.dedup, "dedup", true, "drop records identical after ignoring timestamps and IDs")
-	fl.StringArrayVar(&f.redact, "redact", nil, "redaction rule, repeatable, as in capture")
-	fl.BoolVar(&f.noDefault, "no-default-redact", false, "turn off the built-in redaction rules")
+	f.redaction.add(cmd)
 	fl.Float64Var(&f.costPerGB, "cost-per-gb", 0, "price of one GB of OTLP, to print the monthly cost of the received traffic")
 	return cmd
 }
@@ -76,10 +75,11 @@ func doRecord(cmd *cobra.Command, f recordFlags) error {
 	case f.samples < 0:
 		return usage(fmt.Errorf("--samples %d: must be 0 or more", f.samples))
 	}
-	rules, err := redactRules(f.redact, f.noDefault)
+	ropts, err := f.redaction.options(cmd.ErrOrStderr())
 	if err != nil {
 		return usage(err)
 	}
+	ropts.Samples, ropts.Dedup = f.samples, f.dedup
 	if err := os.MkdirAll(f.outDir, 0o755); err != nil {
 		return usage(err)
 	}
@@ -120,7 +120,7 @@ func doRecord(cmd *cobra.Command, f recordFlags) error {
 			continue
 		}
 		doc, _ := fixture.NewDoc(sig, rec.Payloads[sig]...) // marshaled from pdata, so it decodes
-		kept, _ := capture.Run(doc, capture.Options{Samples: f.samples, Dedup: f.dedup, Rules: rules})
+		kept, _ := capture.Run(doc, ropts)
 		path := filepath.Join(f.outDir, fmt.Sprintf("%s.%s.otlp.json", f.prefix, sig))
 		if err := os.WriteFile(path, kept.Lines(), 0o644); err != nil {
 			return usage(err)
@@ -155,20 +155,4 @@ func stopText(f recordFlags) string {
 		parts = append(parts, f.inactivity.String()+" without a request")
 	}
 	return strings.Join(parts, " or ") + ", whichever comes first (Ctrl-C or POST /stop end it earlier)"
-}
-
-// redactRules builds the capture rules: the user's first, then the defaults.
-func redactRules(redact []string, noDefault bool) ([]capture.Rule, error) {
-	var rules []capture.Rule
-	for _, r := range redact {
-		rule, err := capture.ParseRule(r)
-		if err != nil {
-			return nil, err
-		}
-		rules = append(rules, rule)
-	}
-	if !noDefault {
-		rules = append(rules, capture.DefaultRules()...)
-	}
-	return rules, nil
 }

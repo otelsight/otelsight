@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/paulojmdias/pipetest/internal/fixture"
 	"github.com/paulojmdias/pipetest/internal/upgrade"
 )
 
@@ -225,6 +226,22 @@ func TestCapture(t *testing.T) {
 			t.Errorf("%s leaked", leak)
 		}
 	}
+	v, err := fixture.ReadVolume(out)
+	if err != nil || v == nil || v.RecordsReceived != 60 || v.RecordsKept != 8 || v.WindowSeconds <= 0 {
+		t.Errorf("volume from timestamps: %+v %v", v, err)
+	}
+	gzOut := filepath.Join(dir, "fixture.otlp.json.gz")
+	pipetest("capture", "--input", in, "--window", "10m", "-o", gzOut).want(t, 0, "volume         ", "over 10m0s (from --window)")
+	if ps, err := fixture.ReadFile(gzOut); err != nil || len(ps) == 0 {
+		t.Errorf("compressed capture does not read back: %v", err)
+	}
+	one := write(t, filepath.Join(dir, "one.json"), `{"resourceLogs":[{"resource":{},"scopeLogs":[{"logRecords":[{"timeUnixNano":"5","body":{"stringValue":"x"}}]}]}]}`)
+	pipetest("capture", "--input", one, "-o", filepath.Join(dir, "one.out.json")).want(t, 0, "volume         unknown: the records span no time")
+	blocked := filepath.Join(dir, "blocked.json")
+	if err := os.MkdirAll(blocked+fixture.VolumeSuffix, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	pipetest("capture", "--input", in, "-o", blocked).want(t, 2, "is a directory")
 	r := pipetest("capture", "--input", in, "--no-default-redact", "-o", out)
 	r.want(t, 0, "records kept   60")
 	if strings.Contains(r.stdout, "redacted") || strings.Contains(r.stdout, "duplicates") {
@@ -248,6 +265,14 @@ func TestLint(t *testing.T) {
 	dir := example(t)
 	cfg, fx := filepath.Join(dir, "collector.yaml"), filepath.Join(dir, "fixtures", "*.otlp.json")
 	pipetest("lint", "--config", cfg, "--fixtures", fx).want(t, 0, "0 findings")
+	// The PII scan, on by default, also runs without a config. The examples
+	// pass: their emails use example.com, reserved for documentation.
+	pipetest("lint", "--fixtures", fx).want(t, 0, "0 findings")
+	raw := "../../testdata/capture/file-exporter.jsonl"
+	pipetest("lint", "--fixtures", raw).want(t, 1, "[pii]:", "default:sensitive-key", "default:ipv4")
+	pipetest("lint", "--fixtures", raw, "--no-pii", "--config", cfg).want(t, 0)
+	policy := write(t, filepath.Join(dir, "policy.yaml"), "default_rules: false\nrules: [\"regex:orders\"]\n")
+	pipetest("lint", "--fixtures", raw, "--redact-config", policy).want(t, 1, "regex:orders")
 	pipetest("lint", "--config", cfg, "--fixtures", fx, "--format", "json").want(t, 0, "[]")
 	set := `processors.transform/severity.log_statements=[{context: log, statements: ['set(severity_text, "X") where attributes["http.method"] == "GET"']}]`
 	pipetest("lint", "--config", cfg, "--fixtures", fx, "--set", set).want(t, 0, "[unknown-attribute]", `renamed to "http.request.method"`, "2 findings")
@@ -256,7 +281,9 @@ func TestLint(t *testing.T) {
 		args []string
 		err  string
 	}{
-		{[]string{"--config", cfg}, "--config and --fixtures are required"},
+		{[]string{"--config", cfg}, "--fixtures is required"},
+		{[]string{"--fixtures", fx, "--no-pii"}, "nothing to check"},
+		{[]string{"--fixtures", fx, "--redact-config", "nope.yaml"}, "redact config"},
 		{[]string{"--config", cfg, "--fixtures", fx, "--format", "md"}, `--format "md"`},
 		{[]string{"--config", "nope.yaml", "--fixtures", fx}, "config"},
 		{[]string{"--config", cfg, "--fixtures", "nope*"}, "no file matches"},

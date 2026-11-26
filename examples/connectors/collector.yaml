@@ -52,7 +52,7 @@ processors:
   cumulativetodelta: {}
 
 exporters:
-  otlp:
+  otlp_grpc:
     endpoint: otel-gateway:4317
     sending_queue:
       batch: {} # batching in the exporter: the batch processor is deprecated
@@ -66,20 +66,20 @@ service:
     logs/payments:
       receivers: [routing]
       processors: [attributes/pci, resource/team]
-      exporters: [otlp]
+      exporters: [otlp_grpc]
     logs/default:
       receivers: [routing]
-      exporters: [otlp]
+      exporters: [otlp_grpc]
     metrics/logcounts:
       receivers: [count]
-      exporters: [otlp]
+      exporters: [otlp_grpc]
     traces/in:
       receivers: [otlp]
-      exporters: [spanmetrics, otlp]
+      exporters: [spanmetrics, otlp_grpc]
     metrics/red:
       receivers: [spanmetrics]
-      exporters: [otlp]
+      exporters: [otlp_grpc]
     metrics/app:
       receivers: [otlp]
       processors: [groupbyattrs/service, cumulativetodelta]
-      exporters: [otlp]
+      exporters: [otlp_grpc]

@@ -362,3 +362,16 @@ func TestVolume(t *testing.T) {
 		t.Errorf("unreadable volume file: %v", err)
 	}
 }
+
+func TestTimeSpan(t *testing.T) {
+	d := mustDoc(t, Logs, logsLine) // times 1, 2 and observed 3
+	if got := d.TimeSpan(); got != 2 {
+		t.Errorf("TimeSpan = %d", got)
+	}
+	if got := mustDoc(t, Traces, tracesLine).TimeSpan(); got != 1 {
+		t.Errorf("traces TimeSpan = %d", got)
+	}
+	if got := Empty(Logs).TimeSpan(); got != 0 {
+		t.Errorf("empty TimeSpan = %d", got)
+	}
+}

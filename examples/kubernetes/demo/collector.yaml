@@ -1,0 +1,87 @@
+# A demo Collector for trying pipetest record and capture on kind:
+#
+#   kind create cluster --name pipetest
+#   kubectl create namespace observability
+#   kubectl -n observability apply -f ../pipetest-record.yaml -f collector.yaml -f telemetrygen.yaml
+#
+# It fans out from one otlp receiver to (1) pipetest record and (2) a file
+# exporter with native zstd compression, the input of pipetest capture.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: otelcol
+data:
+  config.yaml: |
+    receivers:
+      otlp:
+        protocols:
+          grpc: { endpoint: 0.0.0.0:4317 }
+          http: { endpoint: 0.0.0.0:4318 }
+    processors:
+      memory_limiter: { check_interval: 1s, limit_mib: 200 }
+    exporters:
+      debug: {}
+      otlp_grpc/pipetest:
+        endpoint: pipetest-record:4317
+        tls: { insecure: true }
+        # compression: gzip is the default; pipetest decompresses it.
+      file/capture:
+        path: /capture/logs.jsonl.zst
+        format: json
+        compression: zstd # with exporter.file.nativeCompression: a standard .zst file
+    service:
+      pipelines:
+        logs:
+          receivers: [otlp]
+          processors: [memory_limiter]
+          exporters: [debug]
+        logs/pipetest:
+          receivers: [otlp]
+          exporters: [otlp_grpc/pipetest, file/capture]
+        traces/pipetest:
+          receivers: [otlp]
+          exporters: [otlp_grpc/pipetest]
+        metrics/pipetest:
+          receivers: [otlp]
+          exporters: [otlp_grpc/pipetest]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: otelcol
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: otelcol }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: otelcol }
+    spec:
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001 }
+      containers:
+        - name: otelcol
+          image: otel/opentelemetry-collector-contrib:0.166.0
+          args:
+            - --config=/conf/config.yaml
+            - --feature-gates=exporter.file.nativeCompression
+          ports:
+            - { name: otlp-grpc, containerPort: 4317 }
+            - { name: otlp-http, containerPort: 4318 }
+          volumeMounts:
+            - { name: conf, mountPath: /conf }
+            - { name: capture, mountPath: /capture }
+      volumes:
+        - name: conf
+          configMap: { name: otelcol }
+        - name: capture
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: otelcol
+spec:
+  selector: { app.kubernetes.io/name: otelcol }
+  ports:
+    - { name: otlp-grpc, port: 4317, targetPort: otlp-grpc }
+    - { name: otlp-http, port: 4318, targetPort: otlp-http }

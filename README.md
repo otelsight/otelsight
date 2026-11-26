@@ -72,7 +72,8 @@ go install github.com/paulojmdias/pipetest/cmd/pipetest@latest
 ```
 
 or download a binary (linux and darwin, amd64 and arm64) from the
-[releases](https://github.com/paulojmdias/pipetest/releases).
+[releases](https://github.com/paulojmdias/pipetest/releases), or use the image
+`ghcr.io/paulojmdias/pipetest` (linux/amd64 and linux/arm64).
 
 pipetest v0.1 is built against **Collector v0.166.0** (core and contrib; `pkg/ottl` v1.5.0, pdata
 v1.72.0). `pipetest version` prints both versions; `pipetest upgrade --to <version>` runs your tests
@@ -89,7 +90,8 @@ against another release.
 | `lint` | conditions that never match, unknown attributes, high cardinality | [lint](docs/lint.md) |
 | `upgrade` | the same tests against another Collector release | [upgrade](docs/upgrade.md) |
 
-Start with [getting started](docs/getting-started.md).
+Start with [getting started](docs/getting-started.md); for fixtures from real traffic, PII and
+Kubernetes, read [getting real telemetry](docs/getting-real-telemetry.md).
 
 **Signals:** logs, traces and metrics. **Processors:** `transform`, `filter`, `attributes`,
 `resource`, `redaction`, `probabilistic_sampler`, `groupbyattrs`, `logdedup`, `cumulative_to_delta`

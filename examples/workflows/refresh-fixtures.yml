@@ -1,0 +1,64 @@
+# Refresh fixtures from a staging cluster and open a PR with them. This is a
+# data refresh, reviewed like code: the test workflows never listen for live
+# traffic, so their results do not change between runs.
+#
+# Needs a self-hosted runner with kubectl access to the cluster, and a
+# Collector there that fans out to the pipetest-record Service (see
+# examples/kubernetes/collector-fanout.yaml, on a canary replica).
+name: refresh fixtures
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1" # Mondays, 04:17 UTC
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: refresh-fixtures
+
+jobs:
+  record:
+    runs-on: [self-hosted, staging]
+    env:
+      NAMESPACE: observability
+      FIXTURES: otel/fixtures
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Record from staging
+        run: |
+          kubectl -n "$NAMESPACE" apply -f otel/pipetest-record.yaml
+          kubectl -n "$NAMESPACE" wait pod/pipetest-record --for=condition=Ready --timeout=2m
+          kubectl -n "$NAMESPACE" wait pod/pipetest-record --timeout=20m \
+            --for=jsonpath='{.status.containerStatuses[?(@.name=="record")].state.terminated.reason}'=Completed
+          kubectl -n "$NAMESPACE" cp -c files pipetest-record:/out "$RUNNER_TEMP/out"
+          cp "$RUNNER_TEMP"/out/* "$FIXTURES/"
+
+      - name: Remove the recorder
+        if: always()
+        run: kubectl -n "$NAMESPACE" delete -f otel/pipetest-record.yaml --ignore-not-found
+
+      - name: Install pipetest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo paulojmdias/pipetest --pattern 'pipetest_*_linux_amd64.tar.gz' --dir "$RUNNER_TEMP"
+          tar -xzf "$RUNNER_TEMP"/pipetest_*_linux_amd64.tar.gz -C "$RUNNER_TEMP" pipetest
+
+      - name: Check for personal data and run the tests
+        run: |
+          "$RUNNER_TEMP/pipetest" lint --fixtures "$FIXTURES/*" --redact-config otel/pipetest-redact.yaml
+          "$RUNNER_TEMP/pipetest" run otel/pipetest.yaml --update
+
+      - uses: peter-evans/create-pull-request@v7
+        with:
+          branch: pipetest/refresh-fixtures
+          title: "test: refresh pipetest fixtures from staging"
+          commit-message: "test: refresh pipetest fixtures from staging"
+          body: |
+            Fixtures recorded with `pipetest record` from staging, redacted, with their
+            measured volume (`*.volume.json`). The PII scan passed. Review the fixtures
+            and the golden file changes before merging.

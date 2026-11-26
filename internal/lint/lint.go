@@ -34,16 +34,13 @@ const DefaultMaxDistinct = 100
 type Finding struct {
 	Rule      string `json:"rule"`
 	Severity  string `json:"severity"`
-	Pipeline  string `json:"pipeline"`
+	Pipeline  string `json:"pipeline,omitempty"`
 	Component string `json:"component,omitempty"`
 	Message   string `json:"message"`
 }
 
 func (f Finding) String() string {
-	where := f.Pipeline
-	if f.Component != "" {
-		where += " " + f.Component
-	}
+	where := strings.TrimSpace(f.Pipeline + " " + f.Component)
 	return fmt.Sprintf("%s %s [%s]: %s", strings.ToUpper(f.Severity), where, f.Rule, f.Message)
 }
 

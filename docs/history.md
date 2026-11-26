@@ -33,5 +33,15 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   - **`spanmetrics`** (owner): its factory takes the clock from the context, so pipetest drives it
     with a `clockwork.FakeClock` and fires its flushes after the fixture (two for cumulative: the
     zero start point, then counts), with a fixed `collector.instance.id`. 50 race runs stable.
+  - **Real telemetry, PII and compression** (owner). `record` now decompresses what Collector
+    exporters send (it rejected the default gzip before: a test had registered gzip itself).
+    Fixtures and `capture` read gzip, zstd and the file exporter's framed zstd; `capture --window`
+    writes `.volume.json`. PII: HMAC hashes, JWT, card (Luhn), URL query and IPv6 rules,
+    `--keep-keys`, `--redact-config`, and a PII scan on by default in `lint` and the Action.
+    Image `ghcr.io/paulojmdias/pipetest`, Kubernetes example, refresh workflow, and
+    `docs/getting-real-telemetry.md`. Validated live in Docker (kind cannot start pods here):
+    otelcol-contrib 0.166.0 with gzip export and the file exporter in both zstd forms, telemetrygen
+    with fake PII, nothing leaked. The live run also moved the recording window to first-to-last
+    request and the examples to the `otlp_grpc` exporter (the `otlp` alias is deprecated).
   - **Numbers.** 100% statement coverage (unit and e2e merged); the e2e suite checks the CLI golden
     outputs, 5 identical runs, and the Action scripts against a fake `gh`.

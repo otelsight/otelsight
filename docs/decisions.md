@@ -78,4 +78,24 @@ Choices made where the spec left room, simplest option first.
     does not require them. `record` borrows its run controls (`GET /health`, `POST /stop`,
     inactivity timeout); the docs show running both. A `lint --weaver-registry` hook can come later,
     verified against the real binary.
+23. **`record` builds its servers like the otlp receiver** (`configgrpc`, `confighttp`), so it
+    decompresses what Collector exporters send: gzip (the `otlp_grpc` default), zstd and snappy on
+    gRPC, and the confighttp set on HTTP. A test registering gzip had hidden that the binary lacked
+    it; `test/repo` now checks the binary's own dependencies.
+24. **Compressed fixtures are read by magic bytes**: gzip, zstd, and the `file` exporter's length
+    prefixed zstd messages (its default without `exporter.file.nativeCompression`). Docs and
+    examples run the gate so captures are standard `.zst` files; drop the length prefixed reader
+    once the gate is stable. Decompression is capped (`fixture.MaxDecompressed`, 1 GiB).
+25. **PII: HMAC hashes, more patterns, allowlist, policy, scan on by default** (owner). Hash rules
+    are keyed by `$PIPETEST_HASH_KEY`; built-in rules add JWTs, Luhn checked cards, URL query values
+    and IPv6; `--keep-keys` drops what is not listed; `--redact-config` shares rules. `lint` and the
+    Action scan fixtures by default and fail on values the rules would still redact. Values reserved
+    for documentation (RFC 2606, 5737, 3849) pass, so fixtures that test redaction can hold them.
+26. **The recording window is first to last request**, not start to stop: idle time before the
+    traffic and an inactivity timeout's tail would understate the rate (seen live: 1m1s instead of
+    about 35s).
+27. **Kubernetes recording**: a Pod with the recorder and a `files` container that keeps `/out` for
+    `kubectl cp`, a Service, and a fan-out on one Collector replica. Validated with a real Collector
+    and telemetrygen in Docker; kind could not start pods in the build sandbox (nested runc on
+    cgroup v1), so the manifests are checked with kubeconform `-strict`.
 

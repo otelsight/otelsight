@@ -20,7 +20,7 @@ is written to read on a phone:
 - high cardinality warnings as a short list;
 - one collapsed block per changed pipeline whose summary says what happened ("24 records dropped,
   5 attributes removed"), with attributes grouped by level;
-- the test runs under a "Tests" heading, then a footer.
+- the test runs under a "Tests" heading, the PII scan under "PII", then a footer.
 
 The report also goes to the job summary.
 
@@ -54,6 +54,8 @@ steps:
 | `cost-per-gb` | off | price per GB of output; turns on the cost columns and rules |
 | `volume-factor` | measured | how many times a month of traffic is larger than the fixtures; empty uses the volume [`pipetest record`](record.md) measured for each fixture, else 1 |
 | `test-files` | none | test files to run, one per line |
+| `pii-check` | `true` | scan the fixtures for personal or secret data (`pipetest lint --fixtures`); findings fail the step. See [personal data](getting-real-telemetry.md#personal-data) |
+| `redact-config` | none | a redaction policy file whose rules the PII scan also applies |
 | `version` | `latest` | pipetest release to download |
 | `binary` | none | a pipetest binary to use instead (for example built in the same job) |
 | `comment` | `true` | post a PR comment |

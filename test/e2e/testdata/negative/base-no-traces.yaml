@@ -50,7 +50,7 @@ processors:
 exporters:
   # Batching lives in the exporter (the batch processor is deprecated).
   # pipetest replaces exporters with in-memory sinks, so this does not affect tests.
-  otlp:
+  otlp_grpc:
     endpoint: otel-gateway:4317
     sending_queue:
       batch:
@@ -61,4 +61,4 @@ service:
     logs/app:
       receivers: [otlp]
       processors: [memory_limiter, filter/health, transform/severity, redaction/email]
-      exporters: [otlp]
+      exporters: [otlp_grpc]

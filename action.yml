@@ -41,6 +41,14 @@ inputs:
     description: pipetest test files to run, one per line. Their results join the comment, and a failing test fails the step.
     required: false
     default: ""
+  pii-check:
+    description: Scan the fixtures for personal or secret data (pipetest lint --fixtures); findings fail the step.
+    required: false
+    default: "true"
+  redact-config:
+    description: Redaction policy file whose rules the PII scan also applies.
+    required: false
+    default: ""
   version:
     description: pipetest release to download, for example v0.1.0. Default the latest release.
     required: false
@@ -98,6 +106,8 @@ runs:
         INPUT_COST_PER_GB: ${{ inputs.cost-per-gb }}
         INPUT_VOLUME_FACTOR: ${{ inputs.volume-factor }}
         INPUT_TEST_FILES: ${{ inputs.test-files }}
+        INPUT_PII_CHECK: ${{ inputs.pii-check }}
+        INPUT_REDACT_CONFIG: ${{ inputs.redact-config }}
       run: '"$GITHUB_ACTION_PATH/action/run.sh"'
 
     - name: Comment on the pull request

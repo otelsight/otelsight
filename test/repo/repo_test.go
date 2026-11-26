@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -118,6 +119,29 @@ func TestSchemaMatchesTestFile(t *testing.T) {
 	} {
 		if got, want := schemaKeys(t, tc.schema), yamlKeys(tc.goType); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: schema keys %v, Go keys %v", tc.name, got, want)
+		}
+	}
+}
+
+// TestBinaryLinksCodecs checks the pipetest binary itself, not a test
+// binary: a Collector's otlp exporter sends gzip by default, and a codec
+// registered only by a test file would hide a recorder that rejects it.
+func TestBinaryLinksCodecs(t *testing.T) {
+	out, err := exec.Command("go", "list", "-deps", "../../cmd/pipetest").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	deps := map[string]bool{}
+	for _, l := range strings.Split(string(out), "\n") {
+		deps[l] = true
+	}
+	for _, pkg := range []string{
+		"google.golang.org/grpc/encoding/gzip",
+		"go.opentelemetry.io/collector/config/configgrpc/internal/grpccompression/zstd",
+		"go.opentelemetry.io/collector/config/configgrpc/internal/grpccompression/snappy",
+	} {
+		if !deps[pkg] {
+			t.Errorf("cmd/pipetest does not link %s", pkg)
 		}
 	}
 }

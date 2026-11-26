@@ -2,6 +2,8 @@ package capture
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -132,5 +134,147 @@ func TestSpans(t *testing.T) {
 	}
 	if s.Kept != 1 {
 		t.Errorf("kept %d", s.Kept)
+	}
+}
+
+func doc(t *testing.T, attrs string, body string) fixture.Doc {
+	t.Helper()
+	return payloads(t, `{"resourceLogs":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"checkout"}}]},"scopeLogs":[{"scope":{},"logRecords":[{"timeUnixNano":"1","body":{"stringValue":`+body+`},"attributes":[`+attrs+`]}]}]}]}`)
+}
+
+func TestDefaultPatterns(t *testing.T) {
+	for _, tc := range []struct{ in, want, rule string }{
+		{"card 4111 1111 1111 1111 ok", "card [REDACTED] ok", "default:card"},
+		{"order 4111 1111 1111 1112", "order 4111 1111 1111 1112", ""}, // fails Luhn: kept
+		{"token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl here", "token [REDACTED] here", "default:jwt"},
+		{"GET /pay?user=ana&amount=5#top", "GET /pay?user=[REDACTED]&amount=[REDACTED]#top", "default:url-query"},
+		{"from 2001:db8:85a3::8a2e:370:7334", "from [REDACTED]", "default:ipv6"},
+		{"from fe80::1 and ::1", "from [REDACTED] and [REDACTED]", "default:ipv6"},
+		{"at 10:20:30 on std::vector", "at 10:20:30 on std::vector", ""},
+	} {
+		d := doc(t, "", `"`+tc.in+`"`)
+		out, s := Run(d, Options{Rules: DefaultRules()})
+		body := out.Records()[0].Item["body"].(map[string]any)["stringValue"]
+		if body != tc.want {
+			t.Errorf("%q -> %q, want %q", tc.in, body, tc.want)
+		}
+		for _, c := range s.Redacted {
+			if c.N > 0 && c.Rule != tc.rule {
+				t.Errorf("%q: rule %s redacted %d", tc.in, c.Rule, c.N)
+			}
+		}
+	}
+	if !luhn("4111111111111111") || luhn("4111111111111112") || !luhn("5555 5555 5555 4444") {
+		t.Error("luhn")
+	}
+}
+
+func TestHMACHash(t *testing.T) {
+	rule, _ := ParseRule("hash:user.id")
+	attrs := `{"key":"user.id","value":{"stringValue":"u-1"}}`
+	hash := func(key []byte) string {
+		out, _ := Run(doc(t, attrs, `"x"`), Options{Rules: []Rule{rule}, HashKey: key})
+		return out.Records()[0].Attrs(fixture.RecordLevel)["user.id"]
+	}
+	plain, k1, k1again, k2 := hash(nil), hash([]byte("s1")), hash([]byte("s1")), hash([]byte("s2"))
+	if len(k1) != 12 || k1 != k1again || k1 == k2 || k1 == plain {
+		t.Errorf("plain %s, k1 %s, k1 again %s, k2 %s", plain, k1, k1again, k2)
+	}
+}
+
+func TestKeepKeys(t *testing.T) {
+	attrs := `{"key":"user.email","value":{"stringValue":"a@b.co"}},{"key":"http.route","value":{"stringValue":"/x"}},
+{"key":"nested","value":{"kvlistValue":{"values":[{"key":"inner","value":{"stringValue":"v"}}]}}}`
+	keep, err := ParseKeepKeys([]string{"# comment", "", " http.* ", "nested", "service.name"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, s := Run(doc(t, attrs, `"x"`), Options{KeepKeys: keep})
+	r := out.Records()[0]
+	got := r.Attrs(fixture.RecordLevel)
+	if _, ok := got["user.email"]; ok || got["http.route"] != "/x" || !strings.Contains(got["nested"], "inner") || s.Dropped != 1 {
+		t.Errorf("attrs %v, dropped %d", got, s.Dropped)
+	}
+	if r.Attrs(fixture.ResourceLevel)["service.name"] != "checkout" {
+		t.Error("resource attribute on the allowlist dropped")
+	}
+	if _, err := ParseKeepKeys([]string{"a["}); err == nil {
+		t.Error("bad pattern accepted")
+	}
+}
+
+func TestPolicy(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "p.yaml")
+	if err := os.WriteFile(p, []byte("rules: [\"hash:user.id\"]\ndefault_rules: false\nkeep_keys: [\"k8s.*\"]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pol, err := LoadPolicy(p)
+	if err != nil || pol.Defaults() || len(pol.Rules) != 1 || pol.KeepKeys[0] != "k8s.*" {
+		t.Errorf("policy %+v %v", pol, err)
+	}
+	if !(Policy{}).Defaults() {
+		t.Error("defaults off without default_rules")
+	}
+	if _, err := LoadPolicy(filepath.Join(dir, "nope")); err == nil {
+		t.Error("missing file accepted")
+	}
+	if err := os.WriteFile(p, []byte("rulez: []\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadPolicy(p); err == nil || !strings.Contains(err.Error(), "rulez") {
+		t.Errorf("unknown key: %v", err)
+	}
+}
+
+func TestScan(t *testing.T) {
+	attrs := `{"key":"db.password","value":{"stringValue":"hunter2"}},{"key":"api_key","value":{"stringValue":"[REDACTED]"}},
+{"key":"user.id","value":{"stringValue":"u-1"}},{"key":"peer","value":{"stringValue":"192.0.2.7"}},{"key":"ip","value":{"stringValue":"8.8.8.8"}}`
+	hash, _ := ParseRule("hash:user.id")
+	rules := append([]Rule{hash}, DefaultRules()...)
+	d := doc(t, attrs, `"mail ana@example.com and bob@acme.io"`)
+	got := map[string]int{}
+	for _, c := range Scan(d, rules) {
+		got[c.Rule] = c.N
+	}
+	want := map[string]int{"default:sensitive-key": 1, "default:email": 1, "default:ipv4": 1}
+	if len(got) != len(want) {
+		t.Errorf("scan %v, want %v", got, want)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s: %d, want %d (all %v)", k, got[k], v, got)
+		}
+	}
+	if d.Records()[0].Attrs(fixture.RecordLevel)["db.password"] != "hunter2" {
+		t.Error("Scan changed its input")
+	}
+	for _, v := range []string{"a@example.com", "a@x.example.org", "b@shop.test", "192.0.2.1", "203.0.113.9", "2001:db8::1"} {
+		if !Synthetic(v) {
+			t.Errorf("%s is synthetic", v)
+		}
+	}
+	for _, v := range []string{"a@examples.com", "10.0.0.1", "2001:db9::1"} {
+		if Synthetic(v) {
+			t.Errorf("%s is not synthetic", v)
+		}
+	}
+}
+
+func TestNoAttributesKeepsShape(t *testing.T) {
+	out, _ := Run(payloads(t, `{"resourceLogs":[{"resource":{},"scopeLogs":[{"scope":{"name":"s"},"logRecords":[{"timeUnixNano":"1","body":{"stringValue":"x"}}]}]}]}`), Options{Rules: DefaultRules(), KeepKeys: []string{"a"}})
+	if strings.Contains(string(out.Lines()), "null") {
+		t.Errorf("attributes added: %s", out.Lines())
+	}
+}
+
+func TestMalformedAttributes(t *testing.T) {
+	d, err := fixture.NewDoc(fixture.Logs, []byte(`{"resourceLogs":[{"resource":{"attributes":"x"},"scopeLogs":[{"scope":{},"logRecords":[{"timeUnixNano":"1"}]}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _ := Run(d, Options{Rules: DefaultRules()})
+	if out.Records()[0].Resource["attributes"] != "x" {
+		t.Error("a malformed attributes value was changed")
 	}
 }

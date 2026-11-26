@@ -6,16 +6,25 @@ pipetest record --out-dir <dir> [--max-records n] [--duration d] [--inactivity-t
   [--redact rule]... [--no-default-redact] [--cost-per-gb usd]
 ```
 
-`record` is an OTLP receiver (gRPC on `127.0.0.1:4317`, HTTP on `127.0.0.1:4318`, protobuf or JSON,
-gzip) that keeps what it receives and turns it into fixtures **with their measured volume**. Point a
-Collector's `otlp` exporter, or an SDK, at it.
+`record` is an OTLP receiver (gRPC on `127.0.0.1:4317`, HTTP on `127.0.0.1:4318`, protobuf or JSON)
+that keeps what it receives and turns it into fixtures **with their measured volume**. Point a
+Collector's `otlp_grpc` exporter, or an SDK, at it. Its servers are built like the otlp receiver's
+(`configgrpc`, `confighttp`), so the exporters' compression works unchanged: gzip (the default),
+zstd and snappy on gRPC; gzip, zstd, zlib, deflate, snappy and lz4 on HTTP. In a cluster, use the
+`ghcr.io/paulojmdias/pipetest` image and the
+[Kubernetes example](getting-real-telemetry.md#kubernetes-step-by-step).
 
 It stops at the first of `--max-records` (default 10,000), `--duration` (default 5m),
 `--inactivity-timeout`, Ctrl-C, or `POST /stop` on the admin address. Then, per signal, it writes:
 
 - `<prefix>.<signal>.otlp.json`: sampled (`--samples`, default 200), deduplicated and redacted like
   [capture](capture.md);
-- `<prefix>.<signal>.otlp.json.volume.json`: the window, records and bytes received, and records kept.
+- `<prefix>.<signal>.otlp.json.volume.json`: the window (first to last request), records and bytes
+  received, and records kept.
+
+Redaction runs before anything is written, with the same flags as capture (`--redact`,
+`--keep-keys`, `--redact-config`, `$PIPETEST_HASH_KEY`): see
+[personal data](getting-real-telemetry.md#personal-data).
 
 ```
 logs     received 48,210 records (31.2 MB) in 5m0s, kept 200: fixtures/recorded.logs.otlp.json
@@ -48,7 +57,7 @@ Add a temporary pipeline that fans out from the same receiver:
 
 ```yaml
 exporters:
-  otlp/pipetest:
+  otlp_grpc/pipetest:
     endpoint: 127.0.0.1:4317   # where pipetest record listens
     tls:
       insecure: true
@@ -57,7 +66,7 @@ service:
   pipelines:
     logs/record:
       receivers: [otlp]          # the same receiver as the real pipeline
-      exporters: [otlp/pipetest]
+      exporters: [otlp_grpc/pipetest]
 ```
 
 The fan-out warning in [capture](capture.md#collecting-fixtures-in-production) applies: enable it

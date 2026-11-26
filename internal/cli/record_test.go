@@ -137,12 +137,3 @@ func TestStopText(t *testing.T) {
 		t.Errorf("stopText = %q", got)
 	}
 }
-
-func TestRedactRules(t *testing.T) {
-	if r, err := redactRules([]string{"key:a"}, true); err != nil || len(r) != 1 {
-		t.Errorf("redactRules = %v %v", r, err)
-	}
-	if _, err := redactRules([]string{"x"}, false); err == nil {
-		t.Error("bad rule accepted")
-	}
-}

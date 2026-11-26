@@ -3,15 +3,18 @@ package record
 import (
 	"bytes"
 	"compress/gzip"
+	"compress/zlib"
 	"context"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/klauspost/compress/zstd"
 	"go.opentelemetry.io/collector/pdata/plog"
 	"go.opentelemetry.io/collector/pdata/plog/plogotlp"
 	"go.opentelemetry.io/collector/pdata/pmetric"
@@ -212,7 +215,7 @@ func TestStopConditions(t *testing.T) {
 // TestInactivityResets checks that a request pushes the inactivity
 // deadline back: the recording outlives its first deadline.
 func TestInactivityResets(t *testing.T) {
-	r := &recorder{full: make(chan struct{}), stop: make(chan struct{}), activity: make(chan struct{}, 1),
+	r := &recorder{full: make(chan struct{}), stop: make(chan struct{}), activity: make(chan struct{}, 1), now: time.Now,
 		rec: &Recording{Payloads: map[fixture.Signal][][]byte{}, Records: map[fixture.Signal]int{}, Bytes: map[fixture.Signal]int{}}}
 	r.add(fixture.Data{Signal: fixture.Logs, Logs: logs(1)})
 	r.add(fixture.Data{Signal: fixture.Logs, Logs: logs(1)}) // the activity channel is full: no block
@@ -224,8 +227,34 @@ func TestInactivityResets(t *testing.T) {
 	}
 }
 
+// TestWindowIsTheTrafficSpan: idle time before the first request and after
+// the last does not count.
+func TestWindowIsTheTrafficSpan(t *testing.T) {
+	h := listener(t)
+	t0 := time.Unix(1_764_000_000, 0)
+	var mu sync.Mutex
+	calls := 0
+	now := func() time.Time { // start, then each request a minute apart, then stop an hour later
+		mu.Lock()
+		defer mu.Unlock()
+		calls++
+		if calls > 4 {
+			return t0.Add(time.Hour)
+		}
+		return t0.Add(time.Duration(calls-1) * time.Minute)
+	}
+	wait := serve(t, context.Background(), Listeners{HTTP: h}, Options{MaxRecords: 3, Now: now})
+	lp, _ := plogotlp.NewExportRequestFromLogs(logs(1)).MarshalProto()
+	for i := 0; i < 3; i++ {
+		post(t, "http://"+h.Addr().String()+"/v1/logs", "application/x-protobuf", "", lp)
+	}
+	if rec := wait(); rec.Window != 2*time.Minute {
+		t.Errorf("window %s, want 2m (first to last request)", rec.Window)
+	}
+}
+
 func TestDropsPastLimit(t *testing.T) {
-	r := &recorder{max: 1, full: make(chan struct{}), activity: make(chan struct{}, 1),
+	r := &recorder{max: 1, full: make(chan struct{}), activity: make(chan struct{}, 1), now: time.Now,
 		rec: &Recording{Payloads: map[fixture.Signal][][]byte{}, Records: map[fixture.Signal]int{}, Bytes: map[fixture.Signal]int{}}}
 	r.add(fixture.Data{Signal: fixture.Logs, Logs: logs(1)})
 	r.add(fixture.Data{Signal: fixture.Logs, Logs: logs(1)})
@@ -235,15 +264,13 @@ func TestDropsPastLimit(t *testing.T) {
 }
 
 func TestHandlerErrors(t *testing.T) {
-	r := &recorder{full: make(chan struct{}), activity: make(chan struct{}, 1),
+	r := &recorder{full: make(chan struct{}), activity: make(chan struct{}, 1), now: time.Now,
 		rec: &Recording{Payloads: map[fixture.Signal][][]byte{}, Records: map[fixture.Signal]int{}, Bytes: map[fixture.Signal]int{}}}
 	h := r.handler()
 	lp, _ := plogotlp.NewExportRequestFromLogs(logs(1)).MarshalProto()
 	lj, _ := plogotlp.NewExportRequestFromLogs(logs(1)).MarshalJSON()
 	mj, _ := pmetricotlp.NewExportRequestFromMetrics(metrics(1)).MarshalJSON()
 	tp, _ := ptraceotlp.NewExportRequestFromTraces(traces(1)).MarshalProto()
-	corrupt := gz(lp)
-	corrupt = corrupt[:len(corrupt)-6]
 	for _, tc := range []struct {
 		method, path, ct, enc string
 		body                  []byte
@@ -252,9 +279,8 @@ func TestHandlerErrors(t *testing.T) {
 		{"POST", "/v1/profiles", "application/x-protobuf", "", lp, 404},
 		{"GET", "/v1/logs", "application/x-protobuf", "", nil, 405},
 		{"POST", "/v1/logs", "text/plain", "", lp, 415},
-		{"POST", "/v1/logs", "application/x-protobuf", "gzip", lp, 400},       // not gzip
-		{"POST", "/v1/logs", "application/x-protobuf", "gzip", corrupt, 400},  // truncated gzip
 		{"POST", "/v1/logs", "application/x-protobuf", "", []byte{0xff}, 400}, // bad proto
+		{"POST", "/v1/logs", "application/x-protobuf", "", nil, 200},          // empty export
 		{"POST", "/v1/traces", "application/json", "", []byte("{"), 400},
 		{"POST", "/v1/metrics", "application/x-protobuf", "", []byte{0xff}, 400},
 		{"POST", "/v1/logs", "application/json", "", lj, 200},
@@ -274,5 +300,55 @@ func TestHandlerErrors(t *testing.T) {
 	}
 	if r.total != 3 {
 		t.Errorf("accepted %d records, want 3", r.total)
+	}
+	errBody := httptest.NewRequest(http.MethodPost, "/v1/logs", errReader{})
+	errBody.Header.Set("Content-Type", "application/x-protobuf")
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, errBody)
+	if w.Code != 400 {
+		t.Errorf("unreadable body: %d", w.Code)
+	}
+}
+
+type errReader struct{}
+
+func (errReader) Read([]byte) (int, error) { return 0, io.ErrUnexpectedEOF }
+
+// TestCompression sends what a Collector's exporters send: gRPC with gzip
+// (the otlp exporter default), zstd and snappy; HTTP with gzip, zstd and
+// deflate. An unknown encoding is refused with a clear 400.
+func TestCompression(t *testing.T) {
+	g, h := listener(t), listener(t)
+	wait := serve(t, context.Background(), Listeners{GRPC: g, HTTP: h}, Options{MaxRecords: 6, Now: clock(), Grace: 100 * time.Millisecond})
+	conn, err := grpc.NewClient(g.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	for _, c := range []string{"gzip", "zstd", "snappy"} {
+		if _, err := plogotlp.NewGRPCClient(conn).Export(context.Background(), plogotlp.NewExportRequestFromLogs(logs(1)), grpc.UseCompressor(c)); err != nil {
+			t.Fatalf("gRPC %s: %v", c, err)
+		}
+	}
+	lp, _ := plogotlp.NewExportRequestFromLogs(logs(1)).MarshalProto()
+	url := "http://" + h.Addr().String() + "/v1/logs"
+	if resp := post(t, url, "application/x-protobuf", "br", lp); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("unknown encoding: %d", resp.StatusCode)
+	}
+	zenc, _ := zstd.NewWriter(nil)
+	var zl bytes.Buffer
+	zw := zlib.NewWriter(&zl)
+	_, _ = zw.Write(lp)
+	_ = zw.Close()
+	for _, c := range []struct {
+		enc  string
+		body []byte
+	}{{"gzip", gz(lp)}, {"zstd", zenc.EncodeAll(lp, nil)}, {"deflate", zl.Bytes()}} {
+		if resp := post(t, url, "application/x-protobuf", c.enc, c.body); resp.StatusCode != http.StatusOK {
+			t.Fatalf("HTTP %s: %d", c.enc, resp.StatusCode)
+		}
+	}
+	if rec := wait(); rec.Records[fixture.Logs] != 6 {
+		t.Errorf("records %d, want 6", rec.Records[fixture.Logs])
 	}
 }
