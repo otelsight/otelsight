@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/paulojmdias/pipetest/internal/cli"
 	"github.com/paulojmdias/pipetest/internal/config"
 	"github.com/paulojmdias/pipetest/internal/fixture"
 )
@@ -186,5 +187,47 @@ func TestDocsLinks(t *testing.T) {
 				t.Errorf("%s links to missing %s", f, m[1])
 			}
 		}
+	}
+}
+
+// TestSettingsSchemaMatchesFlags keeps schema/pipetest.settings.schema.json
+// in step with the CLI: a section per command holding its flags, and every
+// flag at the top level.
+func TestSettingsSchemaMatchesFlags(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join(root, "schema", "pipetest.settings.schema.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s struct {
+		Properties map[string]struct {
+			Properties map[string]any `json:"properties"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{}
+	for cmd, flags := range cli.SettingsKeys() {
+		want[cmd] = true
+		got := make([]string, 0, len(s.Properties[cmd].Properties))
+		for k := range s.Properties[cmd].Properties {
+			got = append(got, k)
+		}
+		sort.Strings(got)
+		if !reflect.DeepEqual(got, flags) {
+			t.Errorf("section %s: schema %v, flags %v", cmd, got, flags)
+		}
+		for _, f := range flags {
+			want[f] = true
+		}
+	}
+	for k := range s.Properties {
+		if !want[k] {
+			t.Errorf("schema has %q, which is no command or flag", k)
+		}
+		delete(want, k)
+	}
+	for k := range want {
+		t.Errorf("schema lacks %q", k)
 	}
 }

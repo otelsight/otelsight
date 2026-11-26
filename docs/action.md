@@ -66,6 +66,9 @@ steps:
 | `behavior` | `update` | `update` the existing pipetest comment, always post a `new` one, `delete-and-new`, or `hide-and-new` (minimize old ones as outdated) |
 | `github-token` | `github.token` | token for the download and the comment |
 
+The action runs from the repository root, so a [`pipetest.settings.yaml`](settings.md) there sets
+the same defaults as on a laptop; inputs win over it.
+
 Outputs: `report` (path of the Markdown report) and `failed` (`"true"` or `"false"`).
 
 Pin the action by commit SHA, like every action in a workflow you care about

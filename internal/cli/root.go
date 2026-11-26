@@ -69,7 +69,23 @@ func newRoot() *cobra.Command {
 		Long:          "pipetest replays OTLP JSON fixtures through the processors of a Collector pipeline and checks the output\nwith assertions, snapshots and diffs between two config versions.",
 		SilenceUsage:  true,
 		SilenceErrors: true,
+		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+			explicit, _ := cmd.Flags().GetString("settings") // a persistent flag of root: always there
+			path, err := findSettings(explicit)
+			if err != nil {
+				return usage(fmt.Errorf("settings: %w", err))
+			}
+			if path == "" {
+				return nil
+			}
+			if err := applySettings(cmd, path); err != nil {
+				return usage(err)
+			}
+			fmt.Fprintln(cmd.ErrOrStderr(), "info: settings from", path)
+			return nil
+		},
 	}
+	root.PersistentFlags().String("settings", "", "CLI settings file (default: the nearest "+SettingsFile+" up to the repository root, or $"+SettingsEnv+")")
 	root.AddCommand(newInit(), newRun(), newBuild(), newDiff(), newCapture(), newRecord(), newLint(), newUpgrade(), newOutputs(), newVersion())
 	return root
 }

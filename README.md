@@ -104,6 +104,7 @@ against another release.
 | `build` | a pipetest binary for your distribution, from its `ocb` builder manifest | [build](docs/build.md) |
 
 Start with `pipetest init --config collector.yaml` or [getting started](docs/getting-started.md).
+Flags you use on every run can live in a [settings file](docs/settings.md) (`pipetest.settings.yaml`).
 The config can be a Collector config, [Helm values or a Kubernetes manifest](docs/helm.md).
 Fixtures are OTLP JSON or [compact YAML](docs/test-file.md#compact-fixtures), in a file or inline;
 for fixtures from real traffic, PII and Kubernetes, read

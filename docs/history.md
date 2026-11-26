@@ -82,3 +82,8 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
     with `series-up` / `series-down` rules.
   - **Messaging** (owner): pipetest's copy describes its own results; it compares itself with no
     tool and never presents a gap as a fault of the OpenTelemetry Collector (CLAUDE.md rule 14).
+  - **Settings file** (owner: "the CLI should have support for config file"):
+    `pipetest.settings.yaml` (named so it is not confused with `--config`, the Collector config, or
+    `pipetest.yaml`, the test file) sets flag defaults, top level or per command, found up to the
+    repository root, strict keys, paths relative to the file, and a schema `test/repo` keeps in
+    step with the flags.

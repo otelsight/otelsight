@@ -47,7 +47,7 @@ choices in [`docs/decisions.md`](docs/decisions.md), the log in [`docs/history.m
 
 ```
 cmd/pipetest/          main: os.Exit(cli.Execute(...)); main_test re-executes itself
-internal/cli/          cobra commands; seams for upgrade (executable, mkdirTemp, runCommand)
+internal/cli/          cobra commands, pipetest.settings.yaml; seams for upgrade (executable, mkdirTemp, runCommand)
 internal/config/       Collector config via confmap (env, --set; Helm values, manifests), test file
 internal/engine/       registry, graph (processors, connectors, fan-out, sinks), Run
 internal/fixture/      OTLP JSON and compact YAML, pdata, Doc tree, Normalize, Records
@@ -67,7 +67,7 @@ examples/              basic, connectors (routing, count, spanmetrics), helm, ku
 Dockerfile             distroless image, built by goreleaser dockers_v2
 scripts/               bump-collector.sh (the weekly collector-bump workflow runs it)
 website/               landing page (overrides/home.html) of the mkdocs site; docs/ is the rest
-schema/                pipetest.schema.json (editors; kept in step by test/repo)
+schema/                test file and settings schemas (editors; kept in step by test/repo)
 test/e2e/              builds the binary; CLI goldens; Action scripts with a fake gh
 test/repo/             CLAUDE.md budget and links, dashes, schema vs Go types
 ```
