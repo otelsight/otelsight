@@ -107,3 +107,6 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
     the figures multiply out by hand. The demo moved from $4,813 to $4,412.
   - **CI installs actionlint with `go install`** (pinned, checked against the Go checksum
     database) instead of piping a downloaded script into bash.
+  - **CI lints workflows with the `kjanat/actionlint` Action** (owner's choice; pinned by SHA,
+    v1.17.1): the repository's workflows, then `examples/workflows` by path (its `files` input
+    takes paths, not globs). It replaces the `go install` step.

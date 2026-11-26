@@ -30,12 +30,16 @@ jobs:
         run: make build && ./bin/pipetest version
       - name: Example suites
         run: make examples
+      # actionlint (with shellcheck and pyflakes on run: scripts): the
+      # repository's workflows, then the example ones users copy.
       - name: actionlint
-        # go install checks the module against the Go checksum database; the
-        # runner's shellcheck lints the run: scripts.
-        run: |
-          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint" -color .github/workflows/*.yml examples/workflows/*.yml
+        uses: kjanat/actionlint@220b76cfa568e00ed8b3c476898f849a722b88e2 # v1.17.1
+      - name: actionlint (examples)
+        uses: kjanat/actionlint@220b76cfa568e00ed8b3c476898f849a722b88e2 # v1.17.1
+        with:
+          files: |
+            examples/workflows/pipetest.yml
+            examples/workflows/refresh-fixtures.yml
       - name: goreleaser check
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
