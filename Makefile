@@ -40,9 +40,10 @@ $(TOOLS_BIN):
 	mkdir -p $@
 
 # go install names a binary after its command: install to a temp dir, then
-# move it to the versioned name.
+# move it to the versioned name. GOTOOLCHAIN=auto lets a tool build with the
+# Go release it requires (CI's setup-go sets GOTOOLCHAIN=local).
 define install
-	tmp=$$(mktemp -d) && GOBIN=$$tmp go install $(1) && mv $$tmp/$(2) $@ && rm -rf $$tmp
+	tmp=$$(mktemp -d) && GOTOOLCHAIN=auto GOBIN=$$tmp go install $(1) && mv $$tmp/$(2) $@ && rm -rf $$tmp
 endef
 
 $(GOLANGCI_LINT): | $(TOOLS_BIN)
