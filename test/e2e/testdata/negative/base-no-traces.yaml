@@ -1,5 +1,5 @@
 # examples/basic/collector.yaml before the traces pipeline existed.
-# A Collector config with two pipelines under test. pipetest replaces the
+# A Collector config with two pipelines under test. otelsight replaces the
 # receivers with fixtures and the exporters with in-memory sinks.
 receivers:
   otlp:
@@ -49,7 +49,7 @@ processors:
 
 exporters:
   # Batching lives in the exporter (the batch processor is deprecated).
-  # pipetest replaces exporters with in-memory sinks, so this does not affect tests.
+  # otelsight replaces exporters with in-memory sinks, so this does not affect tests.
   otlp_grpc:
     endpoint: otel-gateway:4317
     sending_queue:

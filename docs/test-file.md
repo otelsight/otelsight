@@ -1,6 +1,6 @@
 # Test file reference
 
-Default name `pipetest.yaml`; `pipetest run [path]` takes another. Unknown keys fail with the list of
+Default name `otelsight.yaml`; `otelsight run [path]` takes another. Unknown keys fail with the list of
 allowed keys.
 
 ```yaml
@@ -25,14 +25,14 @@ tests:
 
 ## Collector version
 
-pipetest runs the components of one Collector release (`pipetest version`). A config that runs on
+otelsight runs the components of one Collector release (`otelsight version`). A config that runs on
 another one can behave differently: defaults change, processors gain options. Set
 `collector_version` to that release, or to the path of the
 [builder manifest](https://opentelemetry.io/docs/collector/custom-collector/) of your distribution
 (its `dist::otelcol_version`, else its core and contrib component versions), and `run` warns when
 the minor version differs. `diff --collector-version` and the Action's `collector-version` add the
-same note to the report. To test on that release, use [`pipetest upgrade`](upgrade.md) or
-[`pipetest build`](build.md).
+same note to the report. To test on that release, use [`otelsight upgrade`](upgrade.md) or
+[`otelsight build`](build.md).
 
 ## Compact fixtures
 
@@ -98,7 +98,7 @@ masked: `logdedup`'s timestamps and its `*_timestamp` attributes become `<masked
 
 ## Connectors
 
-When a pipeline exports to a connector (`routing`, `count`, `forward`), pipetest builds the
+When a pipeline exports to a connector (`routing`, `count`, `forward`), otelsight builds the
 connector and every pipeline that receives from it. `output:` picks which pipeline's output the
 expectations and snapshot read:
 
@@ -113,7 +113,7 @@ expectations and snapshot read:
 
 ### Timed connectors
 
-`spanmetrics` only exports on its flush ticker. pipetest runs it on a fake clock that starts at
+`spanmetrics` only exports on its flush ticker. otelsight runs it on a fake clock that starts at
 2025-01-01T00:00:00Z and, after the fixture, fires its flushes itself: timestamps are that epoch
 plus the flush interval, the same on every run. With cumulative temporality (the default) a new
 series is exported first as a zero start point and its counts arrive on the next flush, as in the
@@ -130,11 +130,11 @@ Collector, so assert counts with `any`:
 
 ## Editor support
 
-The schema is [`schema/pipetest.schema.json`](https://github.com/paulojmdias/pipetest/blob/main/schema/pipetest.schema.json). With the YAML language
+The schema is [`schema/otelsight.schema.json`](https://github.com/otelsight/otelsight/blob/main/schema/otelsight.schema.json). With the YAML language
 server (VS Code YAML extension, Neovim `yamlls`, JetBrains), add a modeline to the file:
 
 ```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/paulojmdias/pipetest/main/schema/pipetest.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/otelsight/otelsight/main/schema/otelsight.schema.json
 ```
 
 or map it for every test file in your editor settings, for VS Code:
@@ -142,7 +142,7 @@ or map it for every test file in your editor settings, for VS Code:
 ```json
 {
   "yaml.schemas": {
-    "https://raw.githubusercontent.com/paulojmdias/pipetest/main/schema/pipetest.schema.json": ["pipetest.yaml", "**/pipetest.yaml"]
+    "https://raw.githubusercontent.com/otelsight/otelsight/main/schema/otelsight.schema.json": ["otelsight.yaml", "**/otelsight.yaml"]
   }
 }
 ```

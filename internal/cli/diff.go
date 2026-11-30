@@ -8,10 +8,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/paulojmdias/pipetest/internal/config"
-	"github.com/paulojmdias/pipetest/internal/diff"
-	"github.com/paulojmdias/pipetest/internal/fixture"
-	"github.com/paulojmdias/pipetest/internal/human"
+	"github.com/otelsight/otelsight/internal/config"
+	"github.com/otelsight/otelsight/internal/diff"
+	"github.com/otelsight/otelsight/internal/fixture"
+	"github.com/otelsight/otelsight/internal/human"
 )
 
 type diffFlags struct {
@@ -44,11 +44,11 @@ func newDiff() *cobra.Command {
 	fl.StringVar(&f.failOn, "fail-on", "", "comma-separated rules that make diff exit 1, for example drop>30%,cost-up>$100,cardinality (see the list above)")
 	fl.StringArrayVar(&f.sets, "set", nil, "override a config value in both configs, like otelcol --set, repeatable")
 	fl.Float64Var(&f.costPerGB, "cost-per-gb", 0, "price of one GB of OTLP output, enables the cost model")
-	fl.Float64Var(&f.volumeFactor, "volume-factor", 0, "how many times a month of production traffic is larger than the fixtures (0: the volume pipetest record measured for each fixture, else 1)")
+	fl.Float64Var(&f.volumeFactor, "volume-factor", 0, "how many times a month of production traffic is larger than the fixtures (0: the volume otelsight record measured for each fixture, else 1)")
 	fl.StringArrayVar(&f.exporterCosts, "exporter-cost", nil, "price per GB for one exporter, by ID or type, like awss3/archive=0.02 (repeatable; others cost --cost-per-gb)")
 	fl.StringVar(&f.monthlyInput, "monthly-input", "", "OTLP the pipelines receive a month, like 50TB, or per signal, like logs=40TB,traces=8TB,metrics=2TB: the fixtures stand for that traffic (instead of --volume-factor)")
 	fl.BoolVar(&f.ignoreObservedTime, "ignore-observed-time", true, "drop log records' observed timestamps before comparing")
-	fl.StringVar(&f.collectorVersion, "collector-version", "", "the Collector release the config runs on, or its builder manifest: a note when pipetest's differs")
+	fl.StringVar(&f.collectorVersion, "collector-version", "", "the Collector release the config runs on, or its builder manifest: a note when otelsight's differs")
 	return cmd
 }
 

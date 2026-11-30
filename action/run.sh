@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Writes the Markdown report with `pipetest report` (the diff against the
+# Writes the Markdown report with `otelsight report` (the diff against the
 # base, the test files, the PII scan) and sets the `report` and `failed`
 # outputs. Never fails itself on a diff or a test failure, so the comment is
 # posted first; action.yml fails afterwards.
 set -uo pipefail
 
-report="$RUNNER_TEMP/pipetest-report.md"
+report="$RUNNER_TEMP/otelsight-report.md"
 
-# A settings file (the settings input, else pipetest.settings.yaml at the
-# repository root, found by pipetest itself) fills in every flag not passed.
+# A settings file (the settings input, else otelsight.settings.yaml at the
+# repository root, found by otelsight itself) fills in every flag not passed.
 if [[ -n "${INPUT_SETTINGS:-}" ]]; then
-  export PIPETEST_SETTINGS="$INPUT_SETTINGS"
+  export OTELSIGHT_SETTINGS="$INPUT_SETTINGS"
 fi
 
 if [[ -z "$INPUT_BASE" ]]; then
@@ -40,7 +40,7 @@ if [[ "${INPUT_PII_CHECK:-true}" != "true" ]]; then
   args+=(--pii-check=false)
 fi
 
-"$PIPETEST" "${args[@]}"
+"$OTELSIGHT" "${args[@]}"
 case $? in
   0) failed=false ;;
   1) failed=true ;; # the report says why

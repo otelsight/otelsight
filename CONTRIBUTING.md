@@ -32,7 +32,7 @@ go test ./test/e2e -update   # rewrite the CLI golden outputs after an intended 
 - Workflow actions are pinned by commit SHA with the tag in a comment; Dependabot bumps them.
 - **Collector releases** arrive as a weekly PR from `.github/workflows/collector-bump.yml`: it runs
   `scripts/bump-collector.sh <release>` (every core and contrib module, `internal/version`) and puts
-  the `pipetest upgrade` report of each example suite in the PR body. Set a `PIPETEST_BUMP_TOKEN`
+  the `otelsight upgrade` report of each example suite in the PR body. Set a `OTELSIGHT_BUMP_TOKEN`
   secret so that PR starts CI (a `GITHUB_TOKEN` PR does not). By hand: run the script, then
   `make check`.
 
@@ -43,13 +43,20 @@ Adding a component: [docs/adding-a-processor.md](docs/adding-a-processor.md). De
 
 Settings no file can hold, in this order:
 
-1. Make the repository public: `go install`, the Action, the image, release downloads,
+1. Create the `otelsight` organization on GitHub and transfer this repository to it
+   (Settings, General, Transfer ownership). The module path, the Action (`otelsight/otelsight`),
+   the image and the GitLab template URL all assume `github.com/otelsight/otelsight`; GitHub
+   redirects the old URL.
+2. Make the repository public: `go install`, the Action, the image, release downloads,
    provenance checks, Scorecard and Pages all need it.
-2. Settings → Pages → Source: **GitHub Actions**. Then run the Docs workflow once by hand, or merge
-   to `main`.
-3. Settings → Actions → General → allow GitHub Actions to create and approve pull requests
+3. Settings, Pages, Source: **GitHub Actions**; Custom domain: `otelsight.io`, then Enforce HTTPS.
+   At the registrar, point the apex at GitHub Pages (`A` records 185.199.108.153, .109, .110 and
+   .111, `AAAA` 2606:50c0:8000::153 to 8003::153) and verify the domain for the organization.
+   Then run the Docs workflow once by hand, or merge to `main`.
+4. Settings, Actions, General: allow GitHub Actions to create and approve pull requests
    (release-please, the Collector bump).
-4. Merge release-please's PR to cut `v0.1.0`; check that the `ghcr.io/paulojmdias/pipetest`
+5. Merge release-please's PR to cut `v0.1.0`; check that the `ghcr.io/otelsight/otelsight`
    package is public.
-5. Optional: the Pages URL as the repository website, topics, the SchemaStore entry
-   (`schema/schemastore-catalog.json`), a custom domain (`docs/CNAME` and `site_url`).
+6. Optional: otelsight.io as the repository website, topics (`opentelemetry`,
+   `opentelemetry-collector`, `ci`, `finops`), the SchemaStore entry
+   (`schema/schemastore-catalog.json`).

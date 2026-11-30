@@ -52,37 +52,37 @@ func TestActionScripts(t *testing.T) {
 		t.Errorf("install output: %s", read(t, out))
 	}
 
-	env = append(env, "PIPETEST="+bin, "INPUT_CONFIG=collector.yaml", "INPUT_FIXTURES=fixtures/mixed.otlp.json",
+	env = append(env, "OTELSIGHT="+bin, "INPUT_CONFIG=collector.yaml", "INPUT_FIXTURES=fixtures/mixed.otlp.json",
 		"INPUT_PIPELINE=logs/app, traces", "INPUT_BASE=HEAD", "INPUT_FAIL_ON=drop>30%,cost-down>$1", "INPUT_COST_PER_GB=0.30", "INPUT_VOLUME_FACTOR=1000000",
-		"INPUT_TEST_FILES=pipetest.yaml\n\n  pipetest.yaml\n")
+		"INPUT_TEST_FILES=otelsight.yaml\n\n  otelsight.yaml\n")
 	if o, err := runScript(t, repo, "run.sh", env...); err != nil {
 		t.Fatalf("run.sh: %v\n%s", err, o)
 	}
 	outputs := read(t, out)
-	if !strings.Contains(outputs, "failed=true") || !strings.Contains(outputs, "report="+filepath.Join(tmp, "pipetest-report.md")) {
+	if !strings.Contains(outputs, "failed=true") || !strings.Contains(outputs, "report="+filepath.Join(tmp, "otelsight-report.md")) {
 		t.Errorf("outputs:\n%s", outputs)
 	}
-	report := read(t, filepath.Join(tmp, "pipetest-report.md"))
+	report := read(t, filepath.Join(tmp, "otelsight-report.md"))
 	for _, want := range []string{
-		"<!-- pipetest-diff -->\n### pipetest diff",
+		"<!-- otelsight-diff -->\n### otelsight diff",
 		":chart_with_downwards_trend: **Monthly estimate down $0.80** ($0.98 → $0.17)",
 		"| logs/app | 14 → 2 (-86%) | 3.3 kB → 572 B (-82%) | $0.98 → $0.17 (-$0.80) |",
 		"> [!WARNING]\n> **1 fail-on rule triggered**\n> - logs/app: records out fell 85.7% (more than 30%)",
 		"\n#### Tests\n",
 		"\n#### PII\n\n:white_check_mark: No personal or secret data found in the fixtures.",
-		"<details><summary>:x: <b>pipetest.yaml</b>: 7 passed, 2 failed, 0 errors</summary>",
+		"<details><summary>:x: <b>otelsight.yaml</b>: 7 passed, 2 failed, 0 errors</summary>",
 	} {
 		if !strings.Contains(report, want) {
 			t.Errorf("report lacks %q:\n%s", want, report)
 		}
 	}
-	if !strings.HasSuffix(report, "This comment is updated on every push.</sub>\n") || strings.Index(report, "<sub>pipetest ") < strings.LastIndex(report, "<b>pipetest.yaml</b>") {
+	if !strings.HasSuffix(report, "This comment is updated on every push.</sub>\n") || strings.Index(report, "<sub>otelsight ") < strings.LastIndex(report, "<b>otelsight.yaml</b>") {
 		t.Errorf("footer is not last:\n%s", report)
 	}
 	if basis := strings.Index(report, "<sub>Monthly cost at"); basis < 0 || basis > strings.Index(report, "<details>") {
 		t.Errorf("the cost basis is not under the table:\n%s", report)
 	}
-	if strings.Count(report, "<b>pipetest.yaml</b>") != 2 || strings.Count(report, "#### Tests") != 1 {
+	if strings.Count(report, "<b>otelsight.yaml</b>") != 2 || strings.Count(report, "#### Tests") != 1 {
 		t.Error("test files were not each run once")
 	}
 
@@ -91,7 +91,7 @@ func TestActionScripts(t *testing.T) {
 	if o, err := runScript(t, repo, "run.sh", bad...); err != nil {
 		t.Fatalf("run.sh: %v\n%s", err, o)
 	}
-	if r := read(t, filepath.Join(tmp, "pipetest-report.md")); !strings.Contains(r, "pipetest diff failed (exit 2)") || !strings.HasPrefix(r, "<!-- pipetest-diff -->") {
+	if r := read(t, filepath.Join(tmp, "otelsight-report.md")); !strings.Contains(r, "otelsight diff failed (exit 2)") || !strings.HasPrefix(r, "<!-- otelsight-diff -->") {
 		t.Errorf("error report:\n%s", r)
 	}
 	if o, err := runScript(t, repo, "run.sh", append(bad, "INPUT_BASE=")...); err == nil || !strings.Contains(o, "no base ref") {
@@ -103,7 +103,7 @@ func TestActionScripts(t *testing.T) {
 	if o, err := runScript(t, repo, "run.sh", drift...); err != nil {
 		t.Fatalf("run.sh: %v\n%s", err, o)
 	}
-	if r := read(t, filepath.Join(tmp, "pipetest-report.md")); !strings.Contains(r, "> [!NOTE]\n> the config targets Collector v0.150.0") || !strings.Contains(r, "50.0 TB of OTLP input a month") {
+	if r := read(t, filepath.Join(tmp, "otelsight-report.md")); !strings.Contains(r, "> [!NOTE]\n> the config targets Collector v0.150.0") || !strings.Contains(r, "50.0 TB of OTLP input a month") {
 		t.Errorf("drift report:\n%s", r)
 	}
 
@@ -117,7 +117,7 @@ func TestActionScripts(t *testing.T) {
 	if o, err := runScript(t, repo, "run.sh", only...); err != nil {
 		t.Fatalf("run.sh: %v\n%s", err, o)
 	}
-	if r := read(t, filepath.Join(tmp, "pipetest-report.md")); !strings.Contains(r, "50.0 TB of OTLP input a month") || !strings.Contains(r, "records out fell 85.7% (more than 30%)") ||
+	if r := read(t, filepath.Join(tmp, "otelsight-report.md")); !strings.Contains(r, "50.0 TB of OTLP input a month") || !strings.Contains(r, "records out fell 85.7% (more than 30%)") ||
 		!strings.Contains(r, "#### PII\n\n:white_check_mark:") || !strings.Contains(read(t, out), "failed=true") {
 		t.Errorf("settings-only report:\n%s", r)
 	}
@@ -132,21 +132,21 @@ func TestActionScripts(t *testing.T) {
 	if o, err := runScript(t, repo, "run.sh", dirty...); err != nil {
 		t.Fatalf("run.sh: %v\n%s", err, o)
 	}
-	if r := read(t, filepath.Join(tmp, "pipetest-report.md")); !strings.Contains(r, "#### PII\n\n> [!CAUTION]") || !strings.Contains(r, "regex:orders") || !strings.Contains(read(t, out), "failed=true") {
+	if r := read(t, filepath.Join(tmp, "otelsight-report.md")); !strings.Contains(r, "#### PII\n\n> [!CAUTION]") || !strings.Contains(r, "regex:orders") || !strings.Contains(read(t, out), "failed=true") {
 		t.Errorf("PII report:\n%s", r)
 	}
 	off := append(append([]string(nil), dirty...), "INPUT_PII_CHECK=false")
 	if o, err := runScript(t, repo, "run.sh", off...); err != nil {
 		t.Fatalf("run.sh: %v\n%s", err, o)
 	}
-	if r := read(t, filepath.Join(tmp, "pipetest-report.md")); strings.Contains(r, "#### PII") {
+	if r := read(t, filepath.Join(tmp, "otelsight-report.md")); strings.Contains(r, "#### PII") {
 		t.Errorf("PII check ran while off:\n%s", r)
 	}
 
 	// Comment: the Action's comment step, against a fake GitHub API.
 	var mu sync.Mutex
 	var calls []string
-	stored := `[{"id":1,"node_id":"N1","body":"looks good"},{"id":42,"node_id":"N42","body":"<!-- pipetest-diff -->\nold"}]`
+	stored := `[{"id":1,"node_id":"N1","body":"looks good"},{"id":42,"node_id":"N42","body":"<!-- otelsight-diff -->\nold"}]`
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -163,9 +163,9 @@ func TestActionScripts(t *testing.T) {
 		t.Fatal(err)
 	}
 	cenv := []string{"GITHUB_TOKEN=t0ken", "GITHUB_REPOSITORY=o/r", "GITHUB_EVENT_PATH=" + event, "GITHUB_API_URL=" + api.URL}
-	r := pipetestEnv(t, repo, cenv, "comment", "github", "--path", filepath.Join(tmp, "pipetest-report.md"))
+	r := otelsightEnv(t, repo, cenv, "comment", "github", "--path", filepath.Join(tmp, "otelsight-report.md"))
 	r.want(t, 0, "updated comment 42")
-	r = pipetestEnv(t, repo, cenv, "comment", "github", "--path", filepath.Join(tmp, "pipetest-report.md"), "--behavior", "delete-and-new")
+	r = otelsightEnv(t, repo, cenv, "comment", "github", "--path", filepath.Join(tmp, "otelsight-report.md"), "--behavior", "delete-and-new")
 	r.want(t, 0, "deleted comment 42", "posted a comment")
 	mu.Lock()
 	got := strings.Join(calls, "\n")
@@ -175,7 +175,7 @@ func TestActionScripts(t *testing.T) {
 			t.Errorf("calls lack %q:\n%s", w, got)
 		}
 	}
-	pipetestEnv(t, repo, []string{"GITHUB_TOKEN=", "GH_TOKEN="}, "comment", "github", "--path", filepath.Join(tmp, "pipetest-report.md")).want(t, 2, "set $GITHUB_TOKEN")
+	otelsightEnv(t, repo, []string{"GITHUB_TOKEN=", "GH_TOKEN="}, "comment", "github", "--path", filepath.Join(tmp, "otelsight-report.md")).want(t, 2, "set $GITHUB_TOKEN")
 }
 
 // fakeRelease serves `gh release download` from $GH_RELEASE_DIR and answers
@@ -203,12 +203,12 @@ func TestInstallScript(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(ghDir, "gh"), []byte(fakeRelease), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(tmp, "pkg", "pipetest"), []byte("#!/bin/sh\necho pipetest v9.9.9\n"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(tmp, "pkg", "otelsight"), []byte("#!/bin/sh\necho otelsight v9.9.9\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	osName := strings.ToLower(runtimeOS())
-	archive := "pipetest_9.9.9_" + osName + "_" + runtimeArch() + ".tar.gz"
-	tarCmd := exec.Command("tar", "-czf", filepath.Join(rel, archive), "-C", filepath.Join(tmp, "pkg"), "pipetest")
+	archive := "otelsight_9.9.9_" + osName + "_" + runtimeArch() + ".tar.gz"
+	tarCmd := exec.Command("tar", "-czf", filepath.Join(rel, archive), "-C", filepath.Join(tmp, "pkg"), "otelsight")
 	if out, err := tarCmd.CombinedOutput(); err != nil {
 		t.Fatalf("tar: %v %s", err, out)
 	}
@@ -238,7 +238,7 @@ func TestInstallScript(t *testing.T) {
 	writeSums(sum() + "  " + archive + "\nabc  other.tar.gz\n")
 	o, outputs, err := install()
 	if err != nil || !strings.Contains(o, "verified "+archive+" against checksums.txt") || !strings.Contains(o, "verified the build provenance") ||
-		!strings.Contains(o, "pipetest v9.9.9") || !strings.Contains(outputs, "path=") {
+		!strings.Contains(o, "otelsight v9.9.9") || !strings.Contains(outputs, "path=") {
 		t.Fatalf("install: %v\n%s\n%s", err, o, outputs)
 	}
 	if calls, _ := os.ReadFile(log); !strings.Contains(string(calls), "attestation verify") || !strings.Contains(string(calls), "--pattern checksums.txt") {

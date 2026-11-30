@@ -15,7 +15,7 @@ const Month = 30 * 24 * time.Hour
 // VolumeSuffix is appended to a fixture's path for its volume file.
 const VolumeSuffix = ".volume.json"
 
-// Volume is what `pipetest record` measured while it recorded a fixture:
+// Volume is what `otelsight record` measured while it recorded a fixture:
 // it turns fixture size into monthly volume without guessing.
 type Volume struct {
 	Signal          Signal  `json:"signal"`

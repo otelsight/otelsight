@@ -13,10 +13,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/paulojmdias/pipetest/internal/capture"
-	"github.com/paulojmdias/pipetest/internal/fixture"
-	"github.com/paulojmdias/pipetest/internal/human"
-	"github.com/paulojmdias/pipetest/internal/record"
+	"github.com/otelsight/otelsight/internal/capture"
+	"github.com/otelsight/otelsight/internal/fixture"
+	"github.com/otelsight/otelsight/internal/human"
+	"github.com/otelsight/otelsight/internal/record"
 )
 
 // Seams for the record command: listeners and the clock.

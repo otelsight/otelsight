@@ -14,10 +14,10 @@ import (
 	"go.opentelemetry.io/collector/pdata/ptrace"
 	"go.opentelemetry.io/collector/pdata/ptrace/ptraceotlp"
 
-	"github.com/paulojmdias/pipetest/internal/fixture"
+	"github.com/otelsight/otelsight/internal/fixture"
 )
 
-// recordWith runs `pipetest record` in the background with listen replaced
+// recordWith runs `otelsight record` in the background with listen replaced
 // so the test learns the ports, sends with send, and returns the result.
 func recordWith(t *testing.T, send func(httpAddr string), args ...string) result {
 	t.Helper()
@@ -35,7 +35,7 @@ func recordWith(t *testing.T, send func(httpAddr string), args ...string) result
 	now = func() time.Time { calls++; return t0.Add(time.Duration(calls-1) * 5 * time.Minute) }
 	done := make(chan result, 1)
 	go func() {
-		done <- pipetest(append([]string{"record", "--grpc", "", "--admin", "", "--http", "127.0.0.1:0"}, args...)...)
+		done <- otelsight(append([]string{"record", "--grpc", "", "--admin", "", "--http", "127.0.0.1:0"}, args...)...)
 	}()
 	if send != nil {
 		send(<-addrs)
@@ -99,8 +99,8 @@ func TestRecord(t *testing.T) {
 	}
 	// diff picks the measured volume up from the volume file.
 	cfg := write(t, filepath.Join(dir, "c.yaml"), "service:\n  pipelines:\n    logs: {}\n")
-	pipetest("diff", "--base-config", cfg, "--config", cfg, "--fixtures", filepath.Join(dir, "*.otlp.json"), "--format", "markdown", "--cost-per-gb", "1").
-		want(t, 0, "the traffic volume pipetest record measured")
+	otelsight("diff", "--base-config", cfg, "--config", cfg, "--fixtures", filepath.Join(dir, "*.otlp.json"), "--format", "markdown", "--cost-per-gb", "1").
+		want(t, 0, "the traffic volume otelsight record measured")
 }
 
 func TestRecordErrors(t *testing.T) {

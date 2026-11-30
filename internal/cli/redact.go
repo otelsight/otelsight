@@ -8,11 +8,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/paulojmdias/pipetest/internal/capture"
+	"github.com/otelsight/otelsight/internal/capture"
 )
 
 // HashKeyEnv names the environment variable with the HMAC key of hash rules.
-const HashKeyEnv = "PIPETEST_HASH_KEY"
+const HashKeyEnv = "OTELSIGHT_HASH_KEY"
 
 // getenv is a seam for the hash key.
 var getenv = os.Getenv
@@ -36,7 +36,7 @@ func (r *redactFlags) add(cmd *cobra.Command) {
 }
 
 // options builds the redaction part of capture options: the policy file,
-// then the flags; the hash key comes from $PIPETEST_HASH_KEY.
+// then the flags; the hash key comes from $OTELSIGHT_HASH_KEY.
 func (r *redactFlags) options(stderr io.Writer) (capture.Options, error) {
 	var o capture.Options
 	pol := capture.Policy{}

@@ -17,7 +17,7 @@ receivers:
 processors:
   batch: {}
   filter/health:
-    error_mode: ${env:PIPETEST_MODE}
+    error_mode: ${env:OTELSIGHT_MODE}
 connectors:
   forward: {}
 exporters:
@@ -60,7 +60,7 @@ func TestSetURI(t *testing.T) {
 }
 
 func TestLoad(t *testing.T) {
-	t.Setenv("PIPETEST_MODE", "ignore")
+	t.Setenv("OTELSIGHT_MODE", "ignore")
 	p := writeFile(t, t.TempDir(), "c.yaml", collectorYAML)
 	c, err := Load(context.Background(), p, []string{"processors::filter/health::error_mode=silent", "processors.batch.timeout=2s"})
 	if err != nil {
@@ -158,7 +158,7 @@ tests:
 
 func TestReadTestFile(t *testing.T) {
 	dir := t.TempDir()
-	f, err := ReadTestFile(writeFile(t, dir, "pipetest.yaml", testFileYAML))
+	f, err := ReadTestFile(writeFile(t, dir, "otelsight.yaml", testFileYAML))
 	if err != nil {
 		t.Fatal(err)
 	}

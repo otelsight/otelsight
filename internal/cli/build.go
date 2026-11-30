@@ -7,7 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/paulojmdias/pipetest/internal/upgrade"
+	"github.com/otelsight/otelsight/internal/upgrade"
 )
 
 type buildFlags struct {
@@ -19,8 +19,8 @@ func newBuild() *cobra.Command {
 	var f buildFlags
 	cmd := &cobra.Command{
 		Use:   "build --manifest <builder-config.yaml>",
-		Short: "Build pipetest for a custom Collector distribution, from its builder manifest",
-		Long: "Build reads an OpenTelemetry Collector Builder manifest and compiles a pipetest binary with every Collector\n" +
+		Short: "Build otelsight for a custom Collector distribution, from its builder manifest",
+		Long: "Build reads an OpenTelemetry Collector Builder manifest and compiles a otelsight binary with every Collector\n" +
 			"module at the manifest's release and its processors and connectors registered, so tests run the components\n" +
 			"your distribution runs, custom ones included. It needs Go and network access to download modules.\n" +
 			"Exit codes: 0 ok, 2 usage, manifest or build error.",
@@ -29,8 +29,8 @@ func newBuild() *cobra.Command {
 	}
 	fl := cmd.Flags()
 	fl.StringVar(&f.manifest, "manifest", "", "builder manifest, as for ocb --config (required)")
-	fl.StringVarP(&f.out, "out", "o", "", "binary to write (default: ./pipetest-<dist name or release>)")
-	fl.StringVar(&f.source, "source", "", "pipetest source tree to build from (default: this release from the Go module cache)")
+	fl.StringVarP(&f.out, "out", "o", "", "binary to write (default: ./otelsight-<dist name or release>)")
+	fl.StringVar(&f.source, "source", "", "otelsight source tree to build from (default: this release from the Go module cache)")
 	fl.BoolVar(&f.keep, "keep", false, "keep the scratch directory and print its path")
 	return cmd
 }
@@ -53,9 +53,9 @@ func doBuild(cmd *cobra.Command, f buildFlags) error {
 	}
 	out := f.out
 	if out == "" {
-		out = "pipetest-" + label
+		out = "otelsight-" + label
 	}
-	work, err := mkdirTemp("", "pipetest-build-")
+	work, err := mkdirTemp("", "otelsight-build-")
 	if err != nil {
 		return usage(err)
 	}
@@ -65,7 +65,7 @@ func doBuild(cmd *cobra.Command, f buildFlags) error {
 	} else {
 		defer os.RemoveAll(work)
 	}
-	fmt.Fprintf(stderr, "info: building pipetest against Collector %s with %d processors and connectors from %s (%d receivers, exporters and extensions are replaced in tests)\n",
+	fmt.Fprintf(stderr, "info: building otelsight against Collector %s with %d processors and connectors from %s (%d receivers, exporters and extensions are replaced in tests)\n",
 		m.Release, len(m.Components), f.manifest, m.Ignored)
 	bin, err := upgrade.Build(cmd.Context(), upgrade.Options{
 		To: m.Release, Source: f.source, Work: work, Run: runCommand, Components: m.Components, Label: label,

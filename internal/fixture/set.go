@@ -12,7 +12,7 @@ type Named struct {
 	Name     string
 	Signal   Signal
 	Payloads []Payload
-	Volume   *Volume // measured by pipetest record, when the fixture has a volume file
+	Volume   *Volume // measured by otelsight record, when the fixture has a volume file
 }
 
 // Glob reads every fixture file matching pattern, sorted by path.

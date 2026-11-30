@@ -1,7 +1,7 @@
 # record
 
 ```
-pipetest record --out-dir <dir> [--max-records n] [--duration d] [--inactivity-timeout d]
+otelsight record --out-dir <dir> [--max-records n] [--duration d] [--inactivity-timeout d]
   [--grpc addr] [--http addr] [--admin addr] [--prefix name] [--samples n] [--dedup]
   [--redact rule]... [--no-default-redact] [--cost-per-gb usd]
 ```
@@ -11,7 +11,7 @@ that keeps what it receives and turns it into fixtures **with their measured vol
 Collector's `otlp_grpc` exporter, or an SDK, at it. Its servers are built like the otlp receiver's
 (`configgrpc`, `confighttp`), so the exporters' compression works unchanged: gzip (the default),
 zstd and snappy on gRPC; gzip, zstd, zlib, deflate, snappy and lz4 on HTTP. In a cluster, use the
-`ghcr.io/paulojmdias/pipetest` image and the
+`ghcr.io/otelsight/otelsight` image and the
 [Kubernetes example](getting-real-telemetry.md#kubernetes-step-by-step).
 
 It stops at the first of `--max-records` (default 10,000), `--duration` (default 5m),
@@ -23,7 +23,7 @@ It stops at the first of `--max-records` (default 10,000), `--duration` (default
   received, and records kept.
 
 Redaction runs before anything is written, with the same flags as capture (`--redact`,
-`--keep-keys`, `--redact-config`, `$PIPETEST_HASH_KEY`): see
+`--keep-keys`, `--redact-config`, `$OTELSIGHT_HASH_KEY`): see
 [personal data](getting-real-telemetry.md#personal-data).
 
 ```
@@ -48,7 +48,7 @@ file count once (1x). The report says which basis it used.
 - **Bounded stops.** A Collector exporter keeps its gRPC connection open; a stop lets requests in
   flight finish, then closes connections after a short grace, so `record` always exits.
 - **Ports.** Use `127.0.0.1:0` to let the OS pick; the chosen addresses are logged.
-- pipetest's own tests bind `127.0.0.1:0`, stop on an exact record count with an injected clock, and
+- otelsight's own tests bind `127.0.0.1:0`, stop on an exact record count with an injected clock, and
   run 50 times under `-race` without a failure.
 
 ## Recording from a Collector
@@ -57,8 +57,8 @@ Add a temporary pipeline that fans out from the same receiver:
 
 ```yaml
 exporters:
-  otlp_grpc/pipetest:
-    endpoint: 127.0.0.1:4317   # where pipetest record listens
+  otlp_grpc/otelsight:
+    endpoint: 127.0.0.1:4317   # where otelsight record listens
     tls:
       insecure: true
 
@@ -66,7 +66,7 @@ service:
   pipelines:
     logs/record:
       receivers: [otlp]          # the same receiver as the real pipeline
-      exporters: [otlp_grpc/pipetest]
+      exporters: [otlp_grpc/otelsight]
 ```
 
 The fan-out warning in [capture](capture.md#collecting-fixtures-in-production) applies: enable it
@@ -74,7 +74,7 @@ temporarily or on one replica.
 
 ## Semantic conventions
 
-pipetest does not require semantic conventions. To check telemetry against a semconv registry,
+otelsight does not require semantic conventions. To check telemetry against a semconv registry,
 yours or the official one, run [Weaver](https://github.com/open-telemetry/weaver)
 `weaver registry live-check` next to `record` (both receive OTLP; give them different ports, or
 export to both from the Collector).

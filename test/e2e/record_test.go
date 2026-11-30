@@ -21,7 +21,7 @@ func TestRecord(t *testing.T) {
 	cmd := exec.Command(bin, "record", "--grpc", "", "--http", "127.0.0.1:0", "--admin", "127.0.0.1:0",
 		"--max-records", "0", "--duration", "1m", "--out-dir", dir)
 	cmd.Env = os.Environ()
-	if d := os.Getenv("PIPETEST_E2E_COVERDIR"); d != "" {
+	if d := os.Getenv("OTELSIGHT_E2E_COVERDIR"); d != "" {
 		cmd.Env = append(cmd.Env, "GOCOVERDIR="+d)
 	}
 	stderr, err := cmd.StderrPipe()
@@ -88,6 +88,6 @@ func TestRecord(t *testing.T) {
 	if err := os.WriteFile(cfg, []byte("service:\n  pipelines:\n    logs: {}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	pipetest(t, dir, "diff", "--base-config", cfg, "--config", cfg, "--fixtures", "*.otlp.json", "--cost-per-gb", "0.3", "--format", "markdown").
-		want(t, 0, "the traffic volume pipetest record measured")
+	otelsight(t, dir, "diff", "--base-config", cfg, "--config", cfg, "--fixtures", "*.otlp.json", "--cost-per-gb", "0.3", "--format", "markdown").
+		want(t, 0, "the traffic volume otelsight record measured")
 }

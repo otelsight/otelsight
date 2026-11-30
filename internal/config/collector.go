@@ -1,4 +1,4 @@
-// Package config loads Collector configs and pipetest test files.
+// Package config loads Collector configs and otelsight test files.
 package config
 
 import (
@@ -20,7 +20,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// Collector is the part of a Collector config that pipetest replays:
+// Collector is the part of a Collector config that otelsight replays:
 // processor and connector configs, and the pipelines that wire them.
 type Collector struct {
 	Processors map[component.ID]map[string]any

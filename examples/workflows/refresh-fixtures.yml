@@ -3,7 +3,7 @@
 # traffic, so their results do not change between runs.
 #
 # Needs a self-hosted runner with kubectl access to the cluster, and a
-# Collector there that fans out to the pipetest-record Service (see
+# Collector there that fans out to the otelsight-record Service (see
 # examples/kubernetes/collector-fanout.yaml, on a canary replica).
 name: refresh fixtures
 
@@ -30,35 +30,35 @@ jobs:
 
       - name: Record from staging
         run: |
-          kubectl -n "$NAMESPACE" apply -f otel/pipetest-record.yaml
-          kubectl -n "$NAMESPACE" wait pod/pipetest-record --for=condition=Ready --timeout=2m
-          kubectl -n "$NAMESPACE" wait pod/pipetest-record --timeout=20m \
+          kubectl -n "$NAMESPACE" apply -f otel/otelsight-record.yaml
+          kubectl -n "$NAMESPACE" wait pod/otelsight-record --for=condition=Ready --timeout=2m
+          kubectl -n "$NAMESPACE" wait pod/otelsight-record --timeout=20m \
             --for=jsonpath='{.status.containerStatuses[?(@.name=="record")].state.terminated.reason}'=Completed
-          kubectl -n "$NAMESPACE" cp -c files pipetest-record:/out "$RUNNER_TEMP/out"
+          kubectl -n "$NAMESPACE" cp -c files otelsight-record:/out "$RUNNER_TEMP/out"
           cp "$RUNNER_TEMP"/out/* "$FIXTURES/"
 
       - name: Remove the recorder
         if: always()
-        run: kubectl -n "$NAMESPACE" delete -f otel/pipetest-record.yaml --ignore-not-found
+        run: kubectl -n "$NAMESPACE" delete -f otel/otelsight-record.yaml --ignore-not-found
 
-      - name: Install pipetest
+      - name: Install otelsight
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download --repo paulojmdias/pipetest --pattern 'pipetest_*_linux_amd64.tar.gz' --dir "$RUNNER_TEMP"
-          tar -xzf "$RUNNER_TEMP"/pipetest_*_linux_amd64.tar.gz -C "$RUNNER_TEMP" pipetest
+          gh release download --repo otelsight/otelsight --pattern 'otelsight_*_linux_amd64.tar.gz' --dir "$RUNNER_TEMP"
+          tar -xzf "$RUNNER_TEMP"/otelsight_*_linux_amd64.tar.gz -C "$RUNNER_TEMP" otelsight
 
       - name: Check for personal data and run the tests
         run: |
-          "$RUNNER_TEMP/pipetest" lint --fixtures "$FIXTURES/*" --redact-config otel/pipetest-redact.yaml
-          "$RUNNER_TEMP/pipetest" run otel/pipetest.yaml --update
+          "$RUNNER_TEMP/otelsight" lint --fixtures "$FIXTURES/*" --redact-config otel/otelsight-redact.yaml
+          "$RUNNER_TEMP/otelsight" run otel/otelsight.yaml --update
 
       - uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
-          branch: pipetest/refresh-fixtures
-          title: "test: refresh pipetest fixtures from staging"
-          commit-message: "test: refresh pipetest fixtures from staging"
+          branch: otelsight/refresh-fixtures
+          title: "test: refresh otelsight fixtures from staging"
+          commit-message: "test: refresh otelsight fixtures from staging"
           body: |
-            Fixtures recorded with `pipetest record` from staging, redacted, with their
+            Fixtures recorded with `otelsight record` from staging, redacted, with their
             measured volume (`*.volume.json`). The PII scan passed. Review the fixtures
             and the golden file changes before merging.

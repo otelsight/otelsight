@@ -69,7 +69,7 @@ func BaseConfig(ctx context.Context, ref, path string) (string, func(), error) {
 		}
 		return "", nil, err
 	}
-	f, err := createTemp(dir, ".pipetest-base-*.yaml")
+	f, err := createTemp(dir, ".otelsight-base-*.yaml")
 	if err != nil {
 		return "", nil, err
 	}

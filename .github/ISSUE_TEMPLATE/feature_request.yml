@@ -1,5 +1,5 @@
 name: Feature request
-description: An idea for pipetest
+description: An idea for otelsight
 labels: [enhancement]
 body:
   - type: textarea

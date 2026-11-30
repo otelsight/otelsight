@@ -1,14 +1,14 @@
 # Adding a processor or connector
 
-pipetest builds components from a registry compiled into the binary
-([`internal/engine/registry.go`](https://github.com/paulojmdias/pipetest/blob/main/internal/engine/registry.go)). A pipeline that uses a type
+otelsight builds components from a registry compiled into the binary
+([`internal/engine/registry.go`](https://github.com/otelsight/otelsight/blob/main/internal/engine/registry.go)). A pipeline that uses a type
 outside it fails with exit code 2:
 
 ```
-processor "spanmetrics" (type spanmetrics) is not supported by pipetest; to add it, see .../docs/adding-a-processor.md
+processor "spanmetrics" (type spanmetrics) is not supported by otelsight; to add it, see .../docs/adding-a-processor.md
 ```
 
-pipetest never skips a component silently: the output would not be what the Collector produces.
+otelsight never skips a component silently: the output would not be what the Collector produces.
 
 ## Steps
 
@@ -24,7 +24,7 @@ pipetest never skips a component silently: the output would not be what the Coll
    in the same file so normalization masks them. If it only emits on a ticker, check whether its
    factory takes the clock from the context (`clockwork.FromContext(ctx)`): then add it to `timed`
    with its flush interval and how many flushes show its output, like `spanmetrics` (see
-   [decisions](decisions.md) 9). If it takes its time from `time.Now`, pipetest has no clock to drive yet: open an issue.
+   [decisions](decisions.md) 9). If it takes its time from `time.Now`, otelsight has no clock to drive yet: open an issue.
 4. Add a test in `internal/engine/engine_test.go` that feeds a fixture through it, and keep coverage
    at 100% (`make cover`).
 5. List it in the README and in `docs/history.md`.

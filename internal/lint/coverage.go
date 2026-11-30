@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/paulojmdias/pipetest/internal/assert"
-	"github.com/paulojmdias/pipetest/internal/config"
-	"github.com/paulojmdias/pipetest/internal/engine"
-	"github.com/paulojmdias/pipetest/internal/fixture"
+	"github.com/otelsight/otelsight/internal/assert"
+	"github.com/otelsight/otelsight/internal/config"
+	"github.com/otelsight/otelsight/internal/engine"
+	"github.com/otelsight/otelsight/internal/fixture"
 )
 
 // Coverage is what the fixtures exercise in one pipeline.
@@ -36,7 +36,7 @@ type Condition struct {
 	Text    string `json:"condition"`
 	Matched int    `json:"matched"`
 	Of      int    `json:"of"`
-	Error   string `json:"error,omitempty"` // pipetest could not evaluate it
+	Error   string `json:"error,omitempty"` // otelsight could not evaluate it
 }
 
 // Route is a pipeline a connector of this one feeds, and the records it got.

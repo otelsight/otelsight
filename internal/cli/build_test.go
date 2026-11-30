@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/paulojmdias/pipetest/internal/upgrade"
+	"github.com/otelsight/otelsight/internal/upgrade"
 )
 
 // fakeBuild answers go commands and writes the binary go build names.
@@ -43,7 +43,7 @@ receivers: [{gomod: go.opentelemetry.io/collector/receiver/otlpreceiver v0.167.0
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	pipetest("build", "--manifest", manifest, "--source", src, "-o", out, "--keep").want(t, 0,
+	otelsight("build", "--manifest", manifest, "--source", src, "-o", out, "--keep").want(t, 0,
 		"info: scratch directory", "against Collector v0.167.0 with 1 processors and connectors", "(1 receivers, exporters and extensions are replaced in tests)", "wrote "+out)
 	if fi, err := os.Stat(out); err != nil || fi.Mode()&0o111 == 0 {
 		t.Errorf("binary: %v %v", fi, err)
@@ -54,9 +54,9 @@ receivers: [{gomod: go.opentelemetry.io/collector/receiver/otlpreceiver v0.167.0
 	if err := os.Chdir(dir); err != nil {
 		t.Fatal(err)
 	}
-	pipetest("build", "--manifest", manifest, "--source", src).want(t, 0, "wrote pipetest-otelcol-shop")
+	otelsight("build", "--manifest", manifest, "--source", src).want(t, 0, "wrote otelsight-otelcol-shop")
 	write(t, filepath.Join(dir, "release.yaml"), "dist: {otelcol_version: 0.150.0}\n")
-	pipetest("build", "--manifest", "release.yaml", "--source", src).want(t, 0, "wrote pipetest-v0.150.0")
+	otelsight("build", "--manifest", "release.yaml", "--source", src).want(t, 0, "wrote otelsight-v0.150.0")
 
 	boom := errors.New("boom")
 	for _, tc := range []struct {
@@ -70,7 +70,7 @@ receivers: [{gomod: go.opentelemetry.io/collector/receiver/otlpreceiver v0.167.0
 		{"bad", []string{"--manifest", write(t, filepath.Join(dir, "bad.yaml"), "dist: {}\n")}, nil, "bad.yaml: builder manifest"},
 		{"tempdir", []string{"--manifest", manifest}, func() { mkdirTemp = func(string, string) (string, error) { return "", boom } }, "boom"},
 		{"go build", []string{"--manifest", manifest, "--source", src}, func() { runCommand = fakeBuild("go build") }, "go build failed"},
-		{"no binary", []string{"--manifest", manifest, "--source", src}, func() { runCommand = fakeBuild("no binary") }, "pipetest-otelcol-shop: no such file"},
+		{"no binary", []string{"--manifest", manifest, "--source", src}, func() { runCommand = fakeBuild("no binary") }, "otelsight-otelcol-shop: no such file"},
 		{"write", []string{"--manifest", manifest, "--source", src, "-o", filepath.Join(dir, "missing", "pt")}, nil, "missing/pt"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -78,7 +78,7 @@ receivers: [{gomod: go.opentelemetry.io/collector/receiver/otlpreceiver v0.167.0
 			if tc.set != nil {
 				tc.set()
 			}
-			pipetest(append([]string{"build"}, tc.args...)...).want(t, 2, tc.want)
+			otelsight(append([]string{"build"}, tc.args...)...).want(t, 2, tc.want)
 		})
 	}
 }

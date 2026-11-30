@@ -83,7 +83,7 @@ func canonical(v string) (string, error) {
 	return "v" + m[1] + "." + m[2] + "." + m[3], nil
 }
 
-// Drift explains how a target release differs from the one pipetest is
+// Drift explains how a target release differs from the one otelsight is
 // built against, or is empty when they share major and minor: patch
 // releases do not change component behavior.
 func Drift(target string) string {
@@ -91,6 +91,6 @@ func Drift(target string) string {
 	if t == nil || b == nil || (t[1] == b[1] && t[2] == b[2]) {
 		return ""
 	}
-	return fmt.Sprintf("the config targets Collector %s but pipetest runs %s components, so results may differ: "+
-		"use a pipetest release built on %s.%s, or `pipetest upgrade --to %s`", target, Collector, "v"+t[1], t[2], target)
+	return fmt.Sprintf("the config targets Collector %s but otelsight runs %s components, so results may differ: "+
+		"use a otelsight release built on %s.%s, or `otelsight upgrade --to %s`", target, Collector, "v"+t[1], t[2], target)
 }

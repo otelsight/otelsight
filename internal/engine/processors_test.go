@@ -7,7 +7,7 @@ import (
 
 	"go.opentelemetry.io/collector/component"
 
-	"github.com/paulojmdias/pipetest/internal/fixture"
+	"github.com/otelsight/otelsight/internal/fixture"
 )
 
 // runCompact runs a compact YAML fixture through one pipeline and returns

@@ -4,9 +4,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/paulojmdias/pipetest/internal/config"
-	"github.com/paulojmdias/pipetest/internal/fixture"
-	"github.com/paulojmdias/pipetest/internal/human"
+	"github.com/otelsight/otelsight/internal/config"
+	"github.com/otelsight/otelsight/internal/fixture"
+	"github.com/otelsight/otelsight/internal/human"
 )
 
 // Cost estimates what a pipeline's output costs to ship and store.
@@ -15,7 +15,7 @@ type Cost struct {
 	// the cost model off.
 	PerGB float64 `json:"per_gb"`
 	// VolumeFactor is how many times a month of production traffic is larger
-	// than the fixtures. Zero means: the volume `pipetest record` measured
+	// than the fixtures. Zero means: the volume `otelsight record` measured
 	// for each fixture, or 1 for fixtures without one.
 	VolumeFactor float64 `json:"volume_factor"`
 	// MonthlyInput is how many bytes of OTLP the pipelines receive a month.
@@ -135,9 +135,9 @@ func (c Cost) withBasis(fixtures []fixture.Named) Cost {
 	switch {
 	case measured == 0:
 	case measured == len(fixtures):
-		c.Basis = "the traffic volume pipetest record measured"
+		c.Basis = "the traffic volume otelsight record measured"
 	default:
-		c.Basis = "the volume pipetest record measured where recorded, 1x the fixture elsewhere"
+		c.Basis = "the volume otelsight record measured where recorded, 1x the fixture elsewhere"
 	}
 	return c
 }

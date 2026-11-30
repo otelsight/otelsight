@@ -35,7 +35,7 @@
                       {
                         "key": "collector.instance.id",
                         "value": {
-                          "stringValue": "pipetest"
+                          "stringValue": "otelsight"
                         }
                       },
                       {
@@ -83,7 +83,7 @@
                       {
                         "key": "collector.instance.id",
                         "value": {
-                          "stringValue": "pipetest"
+                          "stringValue": "otelsight"
                         }
                       },
                       {
@@ -131,7 +131,7 @@
                       {
                         "key": "collector.instance.id",
                         "value": {
-                          "stringValue": "pipetest"
+                          "stringValue": "otelsight"
                         }
                       },
                       {
@@ -179,7 +179,7 @@
                       {
                         "key": "collector.instance.id",
                         "value": {
-                          "stringValue": "pipetest"
+                          "stringValue": "otelsight"
                         }
                       },
                       {
@@ -228,7 +228,7 @@
                       {
                         "key": "collector.instance.id",
                         "value": {
-                          "stringValue": "pipetest"
+                          "stringValue": "otelsight"
                         }
                       },
                       {
@@ -277,7 +277,7 @@
                       {
                         "key": "collector.instance.id",
                         "value": {
-                          "stringValue": "pipetest"
+                          "stringValue": "otelsight"
                         }
                       },
                       {
@@ -337,7 +337,7 @@
                       {
                         "key": "collector.instance.id",
                         "value": {
-                          "stringValue": "pipetest"
+                          "stringValue": "otelsight"
                         }
                       },
                       {
@@ -374,7 +374,7 @@
                       {
                         "key": "collector.instance.id",
                         "value": {
-                          "stringValue": "pipetest"
+                          "stringValue": "otelsight"
                         }
                       },
                       {
@@ -411,7 +411,7 @@
                       {
                         "key": "collector.instance.id",
                         "value": {
-                          "stringValue": "pipetest"
+                          "stringValue": "otelsight"
                         }
                       },
                       {
@@ -448,7 +448,7 @@
                       {
                         "key": "collector.instance.id",
                         "value": {
-                          "stringValue": "pipetest"
+                          "stringValue": "otelsight"
                         }
                       },
                       {
@@ -485,7 +485,7 @@
                       {
                         "key": "collector.instance.id",
                         "value": {
-                          "stringValue": "pipetest"
+                          "stringValue": "otelsight"
                         }
                       },
                       {
@@ -522,7 +522,7 @@
                       {
                         "key": "collector.instance.id",
                         "value": {
-                          "stringValue": "pipetest"
+                          "stringValue": "otelsight"
                         }
                       },
                       {

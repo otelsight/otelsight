@@ -17,8 +17,8 @@ import (
 	"go.opentelemetry.io/collector/pipeline"
 	"go.opentelemetry.io/collector/processor/processortest"
 
-	"github.com/paulojmdias/pipetest/internal/config"
-	"github.com/paulojmdias/pipetest/internal/fixture"
+	"github.com/otelsight/otelsight/internal/config"
+	"github.com/otelsight/otelsight/internal/fixture"
 )
 
 // Graph is the in-memory chain of one entry pipeline: its processors, any

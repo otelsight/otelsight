@@ -140,3 +140,10 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   - **GitLab page steps:** the code blocks sit inside the numbered list, so the steps read 1, 2, 3 (they restarted at 1 after each block).
   - **CI fix:** setup-go sets `GOTOOLCHAIN=local`, and goreleaser v2.20.3 needs Go 1.27.4 to build: `install-tools` now runs `go install` with `GOTOOLCHAIN=auto`.
   - **Landing page:** the feature card and "How it works" name GitLab next to GitHub.
+  - **Renamed to otelsight** (owner: "otelsight vai ser o nome, já comprei o domínio"; the
+    `otelsight` organization; the site on otelsight.io): module `github.com/otelsight/otelsight`,
+    binary `otelsight`, `otelsight.yaml` test files, `otelsight.settings.yaml`, `OTELSIGHT_*`
+    variables, the `<!-- otelsight-diff -->` marker, the Action `otelsight/otelsight`, the image
+    `ghcr.io/otelsight/otelsight` and the GitLab include `ci/gitlab/otelsight.yml`. Entries above
+    this one keep the name pipetest. CONTRIBUTING's launch checklist starts with the transfer to
+    the organization and the custom domain (decision 41).

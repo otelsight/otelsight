@@ -5,8 +5,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/paulojmdias/pipetest/internal/human"
-	"github.com/paulojmdias/pipetest/internal/version"
+	"github.com/otelsight/otelsight/internal/human"
+	"github.com/otelsight/otelsight/internal/version"
 )
 
 // Markdown renders the report for a PR comment, readable on a phone and
@@ -48,7 +48,7 @@ func (r *Report) Markdown() string {
 			r.details(&sb, p)
 		}
 	}
-	fmt.Fprintf(&sb, "\n<sub>pipetest %s on Collector %s. This comment is updated on every push.</sub>\n", version.Version, version.Collector)
+	fmt.Fprintf(&sb, "\n<sub>otelsight %s on Collector %s. This comment is updated on every push.</sub>\n", version.Version, version.Collector)
 	return sb.String()
 }
 

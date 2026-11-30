@@ -1,4 +1,4 @@
-// Package cli implements the pipetest commands.
+// Package cli implements the otelsight commands.
 package cli
 
 import (
@@ -9,9 +9,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/paulojmdias/pipetest/internal/config"
-	"github.com/paulojmdias/pipetest/internal/engine"
-	"github.com/paulojmdias/pipetest/internal/version"
+	"github.com/otelsight/otelsight/internal/config"
+	"github.com/otelsight/otelsight/internal/engine"
+	"github.com/otelsight/otelsight/internal/version"
 )
 
 // Exit codes.
@@ -41,7 +41,7 @@ func usage(err error) error { return &exitError{code: ExitUsage, err: err} }
 // registry is the component registry the commands build with.
 var registry = engine.Default
 
-// Execute runs pipetest with args and returns the exit code.
+// Execute runs otelsight with args and returns the exit code.
 func Execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	root := newRoot()
 	root.SetArgs(args)
@@ -64,9 +64,9 @@ func Execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 
 func newRoot() *cobra.Command {
 	root := &cobra.Command{
-		Use:           "pipetest",
+		Use:           "otelsight",
 		Short:         "Unit test OpenTelemetry Collector pipeline configs",
-		Long:          "pipetest replays OTLP JSON fixtures through the processors of a Collector pipeline and checks the output\nwith assertions, snapshots and diffs between two config versions.",
+		Long:          "otelsight replays OTLP JSON fixtures through the processors of a Collector pipeline and checks the output\nwith assertions, snapshots and diffs between two config versions.",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
@@ -93,7 +93,7 @@ func newRoot() *cobra.Command {
 func newVersion() *cobra.Command {
 	return &cobra.Command{
 		Use:   "version",
-		Short: "Print the pipetest and Collector versions",
+		Short: "Print the otelsight and Collector versions",
 		Args:  cobra.NoArgs,
 		Run: func(cmd *cobra.Command, _ []string) {
 			fmt.Fprint(cmd.OutOrStdout(), version.String())

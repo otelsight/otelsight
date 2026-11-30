@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write # release artifacts
-      packages: write # ghcr.io/paulojmdias/pipetest
+      packages: write # ghcr.io/otelsight/otelsight
       id-token: write # keyless signing and provenance
       attestations: write
     steps:

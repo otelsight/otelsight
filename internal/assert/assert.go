@@ -14,8 +14,8 @@ import (
 	"go.opentelemetry.io/collector/component/componenttest"
 	"go.opentelemetry.io/collector/pdata/pmetric"
 
-	"github.com/paulojmdias/pipetest/internal/config"
-	"github.com/paulojmdias/pipetest/internal/fixture"
+	"github.com/otelsight/otelsight/internal/config"
+	"github.com/otelsight/otelsight/internal/fixture"
 )
 
 // MaxExamples is how many offending records a failure shows.
@@ -48,7 +48,7 @@ func Compile(sig fixture.Signal, text string) (*Condition, error) {
 	set := componenttest.NewNopTelemetrySettings()
 	var eval func(context.Context, any) (bool, error)
 	var err error
-	// The parsers only fail on bad options, and pipetest passes none.
+	// The parsers only fail on bad options, and otelsight passes none.
 	switch sig {
 	case fixture.Logs:
 		f := ottlfuncs.StandardConverters[*ottllog.TransformContext]()

@@ -14,10 +14,10 @@ import (
 	"go.opentelemetry.io/collector/component"
 	"go.opentelemetry.io/collector/pipeline"
 
-	"github.com/paulojmdias/pipetest/internal/assert"
-	"github.com/paulojmdias/pipetest/internal/config"
-	"github.com/paulojmdias/pipetest/internal/engine"
-	"github.com/paulojmdias/pipetest/internal/fixture"
+	"github.com/otelsight/otelsight/internal/assert"
+	"github.com/otelsight/otelsight/internal/config"
+	"github.com/otelsight/otelsight/internal/engine"
+	"github.com/otelsight/otelsight/internal/fixture"
 )
 
 // Severities.
@@ -89,7 +89,7 @@ func lintPipeline(ctx context.Context, cfg *config.Collector, p config.Pipeline,
 	for _, id := range p.Processors {
 		if _, ok := opts.Registry.Processors[id.Type()]; !ok {
 			out = append(out, Finding{Rule: "unsupported-processor", Severity: Error, Pipeline: name, Component: id.String(),
-				Message: fmt.Sprintf("type %s is not in the pipetest registry; see %s", id.Type(), engine.DocsURL)})
+				Message: fmt.Sprintf("type %s is not in the otelsight registry; see %s", id.Type(), engine.DocsURL)})
 		}
 	}
 	if len(out) > 0 {
@@ -158,7 +158,7 @@ type condition struct {
 	filter bool // a filter condition: matching drops the record
 }
 
-// recordContexts are the OTTL contexts pipetest evaluates per record.
+// recordContexts are the OTTL contexts otelsight evaluates per record.
 var recordContexts = map[fixture.Signal]string{fixture.Logs: "log", fixture.Traces: "span", fixture.Metrics: "datapoint"}
 
 // conditions extracts the record level OTTL conditions of a filter or
@@ -238,7 +238,7 @@ func checkCondition(ctx context.Context, pipe string, id component.ID, c conditi
 	}
 	comp, err := assert.Compile(doc.Signal, c.text)
 	if err != nil {
-		return []Finding{{Rule: "ottl-unparsed", Severity: Warning, Pipeline: pipe, Component: id.String(), Message: fmt.Sprintf("pipetest could not evaluate %q: %v", c.text, errors.Unwrap(err))}}
+		return []Finding{{Rule: "ottl-unparsed", Severity: Warning, Pipeline: pipe, Component: id.String(), Message: fmt.Sprintf("otelsight could not evaluate %q: %v", c.text, errors.Unwrap(err))}}
 	}
 	m, err := comp.Matches(ctx, doc)
 	if err != nil {

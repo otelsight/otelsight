@@ -1,4 +1,4 @@
-# CLAUDE.md: pipetest
+# CLAUDE.md: otelsight
 
 Rules every task needs. At the end of a task: an entry in `docs/history.md`, and a
 durable rule here (or in `docs/decisions.md`) only if it is short.
@@ -32,7 +32,7 @@ in [`docs/decisions.md`](docs/decisions.md), the log in [`docs/history.md`](docs
 7. **Exit codes:** 0 ok, 1 test failure or `--fail-on`, 2 usage, config or setup error.
 8. **Errors wrap their context:** `fmt.Errorf("test %q: %w", name, err)`.
 9. **No em or en dashes** in docs, comments or output (`test/repo` enforces it).
-10. **The PR comment starts with `<!-- pipetest-diff -->`** and follows the Infracost layout
+10. **The PR comment starts with `<!-- otelsight-diff -->`** and follows the Infracost layout
     (verdict, rule callout, table, details, footer). Changing the Markdown means updating
     `test/e2e/testdata/golden` (`go test ./test/e2e -update`) and the README demo.
 11. **`--fail-on` rules are two-sided** (`drop`/`grow`, `bytes-up`/`bytes-down`,
@@ -41,14 +41,14 @@ in [`docs/decisions.md`](docs/decisions.md), the log in [`docs/history.md`](docs
     scan (`lint`, the Action) is on by default. Test data uses documentation values
     (`example.com`, `192.0.2.0/24`), which the scan accepts.
 13. Never include a model identifier in commits, PRs or code.
-14. **Copy promotes pipetest, never knocks others:** no comparisons with `otelcol validate` and
-    nothing that reads as a fault of the OpenTelemetry Collector; a gap is pipetest's own limit.
+14. **Copy promotes otelsight, never knocks others:** no comparisons with `otelcol validate` and
+    nothing that reads as a fault of the OpenTelemetry Collector; a gap is otelsight's own limit.
 
 ## Layout
 
 ```
-cmd/pipetest/          main: os.Exit(cli.Execute(...)); main_test re-executes itself
-internal/cli/          cobra commands, pipetest.settings.yaml; seams for upgrade (executable, mkdirTemp, runCommand)
+cmd/otelsight/         main: os.Exit(cli.Execute(...)); main_test re-executes itself
+internal/cli/          cobra commands, otelsight.settings.yaml; seams for upgrade (executable, mkdirTemp, runCommand)
 internal/config/       Collector config via confmap (env, --set; Helm values, manifests), test file
 internal/engine/       registry, graph (processors, connectors, fan-out, sinks), Run
 internal/fixture/      OTLP JSON and compact YAML, pdata, Doc tree, Normalize, Records
@@ -63,8 +63,8 @@ internal/human/        thousands separators, kB/MB
 internal/lint/         findings over config + fixtures; coverage (per processor, condition, route)
 internal/scaffold/     init (a snapshot test per entry pipeline), fanout (the recording overlay)
 internal/upgrade/      rebuild at another release (upgrade) or from an ocb manifest (build)
-internal/version/      pipetest and Collector versions
-action.yml, action/    composite Action: install.sh, run.sh (pipetest report); comment via pipetest comment
+internal/version/      otelsight and Collector versions
+action.yml, action/    composite Action: install.sh, run.sh (otelsight report); comment via otelsight comment
 ci/gitlab/             GitLab CI include (inputs; runs report and comment)
 examples/              basic, connectors (routing, count, spanmetrics), helm, kube-stack, operator, kubernetes, workflows
 Dockerfile             distroless image, built by goreleaser dockers_v2
@@ -95,12 +95,12 @@ test/repo/             CLAUDE.md budget and links, dashes, schema vs Go types
 - **CLI goldens mask** durations and temp dirs; regenerate with `go test ./test/e2e -update`
   and review the diff.
 - **Coverage gate:** `go test -cover -coverpkg=./... ./... -args -test.gocoverdir=...` plus
-  `PIPETEST_E2E_COVERDIR` for the e2e binary, merged with `go tool covdata`.
+  `OTELSIGHT_E2E_COVERDIR` for the e2e binary, merged with `go tool covdata`.
 - **`record` in CI: never.** Recordings are committed (fixture plus `.volume.json`); tests bind
   `127.0.0.1:0`, stop by record count, inject the clock. `grpc` `GracefulStop` waits for clients
   that keep connections open: always pair it with a forced `Stop` after a grace.
 - **Compression codecs must be linked by the binary**, not just a test: `test/repo` checks
-  `go list -deps ./cmd/pipetest`. Exporters are `otlp_grpc` (`otlp` is a deprecated alias).
+  `go list -deps ./cmd/otelsight`. Exporters are `otlp_grpc` (`otlp` is a deprecated alias).
 - **actionlint runs shellcheck** on `run:` scripts in CI: have `shellcheck` on PATH locally too.
 - **Releases:** release-please on `main`, then goreleaser (cosign, SBOM) and provenance. Actions are
   pinned by SHA (`# vX` comment); resolve annotated tags to the commit (`^{}`).

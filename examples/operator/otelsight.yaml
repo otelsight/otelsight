@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=../../schema/pipetest.schema.json
+# yaml-language-server: $schema=../../schema/otelsight.schema.json
 # The config is the gateway's OpenTelemetryCollector manifest itself.
 config: collector.yaml#gateway
 tests:

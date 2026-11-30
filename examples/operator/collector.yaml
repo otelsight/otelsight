@@ -1,6 +1,6 @@
 # Two OpenTelemetryCollector resources of the OpenTelemetry Operator
 # (https://github.com/open-telemetry/opentelemetry-operator), as kept in git and
-# applied with kubectl or Argo CD. pipetest reads spec.config of the one named
+# applied with kubectl or Argo CD. otelsight reads spec.config of the one named
 # after the #: collector.yaml#gateway. No cluster or operator is needed.
 apiVersion: opentelemetry.io/v1beta1
 kind: OpenTelemetryCollector

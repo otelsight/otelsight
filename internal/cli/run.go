@@ -11,11 +11,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/paulojmdias/pipetest/internal/config"
-	"github.com/paulojmdias/pipetest/internal/fixture"
-	"github.com/paulojmdias/pipetest/internal/runner"
-	"github.com/paulojmdias/pipetest/internal/snapshot"
-	"github.com/paulojmdias/pipetest/internal/version"
+	"github.com/otelsight/otelsight/internal/config"
+	"github.com/otelsight/otelsight/internal/fixture"
+	"github.com/otelsight/otelsight/internal/runner"
+	"github.com/otelsight/otelsight/internal/snapshot"
+	"github.com/otelsight/otelsight/internal/version"
 )
 
 type runFlags struct {
@@ -29,7 +29,7 @@ type runFlags struct {
 func newRun() *cobra.Command {
 	var f runFlags
 	cmd := &cobra.Command{
-		Use:   "run [pipetest.yaml]",
+		Use:   "run [otelsight.yaml]",
 		Short: "Run the tests of a test file",
 		Long:  "Run feeds each test's fixture through its pipeline and checks expect and snapshot.\nExit codes: 0 all tests pass, 1 a test failed, 2 usage, config or setup error.",
 		Args:  cobra.MaximumNArgs(1),
@@ -136,7 +136,7 @@ func writeText(w io.Writer, results []runner.Result, verbose bool) {
 			case s.Updated:
 				fmt.Fprintf(w, "      wrote %s\n", s.Path)
 			case s.Missing:
-				fmt.Fprintf(w, "      snapshot %s is missing: run `pipetest run --update` to create it\n", s.Path)
+				fmt.Fprintf(w, "      snapshot %s is missing: run `otelsight run --update` to create it\n", s.Path)
 			case s.Diff != "":
 				fmt.Fprintf(w, "      snapshot %s differs from the output:\n", s.Path)
 				d := s.Diff
@@ -228,7 +228,7 @@ type junitProblem struct {
 func seconds(d time.Duration) string { return fmt.Sprintf("%.3f", d.Seconds()) }
 
 func writeJUnit(w io.Writer, results []runner.Result) {
-	suite := junitSuite{Name: "pipetest"}
+	suite := junitSuite{Name: "otelsight"}
 	var total time.Duration
 	for _, r := range results {
 		total += r.Duration
@@ -247,7 +247,7 @@ func writeJUnit(w io.Writer, results []runner.Result) {
 		suite.Cases = append(suite.Cases, c)
 	}
 	suite.Time = seconds(total)
-	doc := junitSuites{Name: "pipetest", Tests: suite.Tests, Failures: suite.Failures, Errors: suite.Errors, Time: suite.Time, Suites: []junitSuite{suite}}
+	doc := junitSuites{Name: "otelsight", Tests: suite.Tests, Failures: suite.Failures, Errors: suite.Errors, Time: suite.Time, Suites: []junitSuite{suite}}
 	b, _ := xml.MarshalIndent(doc, "", "  ") // plain values only
 	fmt.Fprintln(w, xml.Header+string(b))
 }
@@ -264,7 +264,7 @@ func failureSummary(r runner.Result) string {
 }
 
 // driftNote prints a warning when target, a Collector release or a builder
-// manifest path (relative to dir), differs from the release pipetest runs,
+// manifest path (relative to dir), differs from the release otelsight runs,
 // and returns it (empty when there is none).
 func driftNote(cmd *cobra.Command, target, dir string) (string, error) {
 	if target == "" {

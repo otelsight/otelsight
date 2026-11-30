@@ -1,11 +1,11 @@
 # Add to the Collector config of ONE replica (or a canary), temporarily: a
-# second pipeline per signal fans out from the same receiver to pipetest
+# second pipeline per signal fans out from the same receiver to otelsight
 # record. The fan-out clones every batch, so remove it when the recording
-# is done. The otlp exporter's default compression (gzip) is fine: pipetest
+# is done. The otlp exporter's default compression (gzip) is fine: otelsight
 # decompresses gzip, zstd and snappy like the otlp receiver.
 exporters:
-  otlp_grpc/pipetest:
-    endpoint: pipetest-record.observability.svc:4317
+  otlp_grpc/otelsight:
+    endpoint: otelsight-record.observability.svc:4317
     tls:
       insecure: true
     sending_queue:
@@ -13,12 +13,12 @@ exporters:
 
 service:
   pipelines:
-    logs/pipetest:
+    logs/otelsight:
       receivers: [otlp] # the receiver of your real logs pipeline
-      exporters: [otlp_grpc/pipetest]
-    traces/pipetest:
+      exporters: [otlp_grpc/otelsight]
+    traces/otelsight:
       receivers: [otlp]
-      exporters: [otlp_grpc/pipetest]
-    metrics/pipetest:
+      exporters: [otlp_grpc/otelsight]
+    metrics/otelsight:
       receivers: [otlp]
-      exporters: [otlp_grpc/pipetest]
+      exporters: [otlp_grpc/otelsight]

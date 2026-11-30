@@ -8,9 +8,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/paulojmdias/pipetest/internal/capture"
-	"github.com/paulojmdias/pipetest/internal/fixture"
-	"github.com/paulojmdias/pipetest/internal/human"
+	"github.com/otelsight/otelsight/internal/capture"
+	"github.com/otelsight/otelsight/internal/fixture"
+	"github.com/otelsight/otelsight/internal/human"
 )
 
 type captureFlags struct {
@@ -32,7 +32,7 @@ func newCapture() *cobra.Command {
 			"from the measured volume; the window is --window or the span of the record timestamps.\n" +
 			"Default redaction (unless --no-default-redact): values of keys like password, secret, token, authorization,\n" +
 			"cookie or api_key; emails, bearer tokens and JWTs, card numbers (Luhn checked), URL query values, IPv4 and IPv6.\n" +
-			"Hash rules are HMAC-SHA256 keyed by $PIPETEST_HASH_KEY.",
+			"Hash rules are HMAC-SHA256 keyed by $OTELSIGHT_HASH_KEY.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return doCapture(cmd, f) },
 	}

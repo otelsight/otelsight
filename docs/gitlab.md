@@ -1,6 +1,6 @@
 # GitLab
 
-pipetest runs on GitLab merge requests like on GitHub pull requests: the diff against the target
+otelsight runs on GitLab merge requests like on GitHub pull requests: the diff against the target
 branch, your test files and the PII scan, in one merge request note that is updated on every push.
 The note is the same Markdown as the GitHub comment, and the job fails when a `--fail-on` rule
 triggers or a test fails.
@@ -17,36 +17,36 @@ triggers or a test fails.
     ```
 
 3. Put the config, fixtures, prices and rules in a [settings file](settings.md) at the repository
-   root, the same one `pipetest` reads on your laptop:
+   root, the same one `otelsight` reads on your laptop:
 
-    ```yaml title="pipetest.settings.yaml"
-    --8<-- "examples/workflows/pipetest.settings.yaml"
+    ```yaml title="otelsight.settings.yaml"
+    --8<-- "examples/workflows/otelsight.settings.yaml"
     ```
 
 The job runs on `merge_request_event` pipelines, fetches the whole history (`GIT_DEPTH: 0`, for
 `git show` of the base config) and diffs against `$CI_MERGE_REQUEST_DIFF_BASE_SHA`. The report is
-also kept as a job artifact (`pipetest-report.md`).
+also kept as a job artifact (`otelsight-report.md`).
 
 ## Inputs
 
 | Input | Default | What it does |
 |---|---|---|
-| `version` | the template's release | pipetest release to download |
+| `version` | the template's release | otelsight release to download |
 | `stage` | `test` | stage of the job |
-| `settings` | `pipetest.settings.yaml`, found by pipetest | another settings file |
+| `settings` | `otelsight.settings.yaml`, found by otelsight | another settings file |
 | `config`, `fixtures`, `fail-on` | from the settings file | the same as the `diff` flags |
 | `test-files` | none | test files to run, one per line |
 | `behavior` | `update` | `update` (one note, edited), `new` (a note per push), `delete-and-new` |
 | `comment` | `true` | `false` keeps the report as an artifact only |
 
 The job uses `alpine`, downloads the release archive and checks it against the release's
-`checksums.txt` before running it. An image that already has `pipetest` on `PATH` (and `git`)
-skips the download: set `image:` on the `pipetest` job.
+`checksums.txt` before running it. An image that already has `otelsight` on `PATH` (and `git`)
+skips the download: set `image:` on the `otelsight` job.
 
 ## Self-managed GitLab
 
 Nothing to change: the template reads `$CI_API_V4_URL`. If the runners cannot reach GitHub,
-mirror the release archive and its `checksums.txt` and set the `PIPETEST_DOWNLOAD_URL` variable to
+mirror the release archive and its `checksums.txt` and set the `OTELSIGHT_DOWNLOAD_URL` variable to
 the mirror (the part before `/v<version>/`).
 
 ## Without the template
@@ -54,13 +54,13 @@ the mirror (the part before `/v<version>/`).
 The template is two commands, which any CI can run:
 
 ```sh
-pipetest report --base "$CI_MERGE_REQUEST_DIFF_BASE_SHA" --test-file otel/pipetest.yaml -o pipetest-report.md
-pipetest comment gitlab --path pipetest-report.md
+otelsight report --base "$CI_MERGE_REQUEST_DIFF_BASE_SHA" --test-file otel/otelsight.yaml -o otelsight-report.md
+otelsight comment gitlab --path otelsight-report.md
 ```
 
-`pipetest comment gitlab` reads `GITLAB_TOKEN`, `CI_PROJECT_ID`, `CI_MERGE_REQUEST_IID` and
+`otelsight comment gitlab` reads `GITLAB_TOKEN`, `CI_PROJECT_ID`, `CI_MERGE_REQUEST_IID` and
 `CI_API_V4_URL`; outside GitLab CI pass `--project`, `--merge-request` and `--api-url`.
-`pipetest comment github` does the same for a pull request, and is what the
+`otelsight comment github` does the same for a pull request, and is what the
 [GitHub Action](action.md) runs.
 
 ## What differs from GitHub

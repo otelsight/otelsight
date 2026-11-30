@@ -17,7 +17,7 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// gitlabTemplate is ci/gitlab/pipetest.yml: the spec and the job.
+// gitlabTemplate is ci/gitlab/otelsight.yml: the spec and the job.
 type gitlabTemplate struct {
 	Inputs map[string]struct {
 		Default any `yaml:"default"`
@@ -28,7 +28,7 @@ type gitlabTemplate struct {
 
 func loadGitLabTemplate(t *testing.T) gitlabTemplate {
 	t.Helper()
-	dec := yaml.NewDecoder(bytes.NewReader([]byte(read(t, filepath.Join(root, "ci", "gitlab", "pipetest.yml")))))
+	dec := yaml.NewDecoder(bytes.NewReader([]byte(read(t, filepath.Join(root, "ci", "gitlab", "otelsight.yml")))))
 	var spec struct {
 		Spec struct {
 			Inputs map[string]struct {
@@ -46,11 +46,11 @@ func loadGitLabTemplate(t *testing.T) gitlabTemplate {
 	if err := dec.Decode(&jobs); err != nil {
 		t.Fatal(err)
 	}
-	job := jobs["pipetest"]
+	job := jobs["otelsight"]
 	return gitlabTemplate{Inputs: spec.Spec.Inputs, Variables: job.Variables, Script: strings.Join(job.Script, "\n")}
 }
 
-// TestGitLabTemplate runs the template's job script with pipetest on PATH
+// TestGitLabTemplate runs the template's job script with otelsight on PATH
 // against a fake GitLab API: the report is written, the merge request note
 // is posted, and the job fails on the triggered rule.
 func TestGitLabTemplate(t *testing.T) {
@@ -62,7 +62,7 @@ func TestGitLabTemplate(t *testing.T) {
 			used[m[1]] = true
 		}
 	}
-	raw := read(t, filepath.Join(root, "ci", "gitlab", "pipetest.yml"))
+	raw := read(t, filepath.Join(root, "ci", "gitlab", "otelsight.yml"))
 	for _, m := range inputRef.FindAllStringSubmatch(raw, -1) {
 		used[m[1]] = true
 		if _, ok := tpl.Inputs[m[1]]; !ok {
@@ -103,14 +103,14 @@ func TestGitLabTemplate(t *testing.T) {
 	defer api.Close()
 
 	pathDir := t.TempDir()
-	if err := os.Symlink(bin, filepath.Join(pathDir, "pipetest")); err != nil {
+	if err := os.Symlink(bin, filepath.Join(pathDir, "otelsight")); err != nil {
 		t.Fatal(err)
 	}
 	values := map[string]string{"config": "collector.yaml", "fixtures": "fixtures/*.otlp.json", "fail-on": "drop>30%",
-		"test-files": "  pipetest.yaml\n\n", "settings": "", "behavior": "update", "comment": "true", "version": "0.1.0", "stage": "test"}
+		"test-files": "  otelsight.yaml\n\n", "settings": "", "behavior": "update", "comment": "true", "version": "0.1.0", "stage": "test"}
 	env := append(os.Environ(), "PATH="+pathDir+":"+os.Getenv("PATH"), "CI_PROJECT_DIR="+repo, "CI_PROJECT_ID=42",
-		"CI_MERGE_REQUEST_IID=3", "CI_API_V4_URL="+api.URL+"/api/v4", "CI_MERGE_REQUEST_DIFF_BASE_SHA="+base, "GITLAB_TOKEN=glpat-test", "PIPETEST_SETTINGS=")
-	if d := os.Getenv("PIPETEST_E2E_COVERDIR"); d != "" {
+		"CI_MERGE_REQUEST_IID=3", "CI_API_V4_URL="+api.URL+"/api/v4", "CI_MERGE_REQUEST_DIFF_BASE_SHA="+base, "GITLAB_TOKEN=glpat-test", "OTELSIGHT_SETTINGS=")
+	if d := os.Getenv("OTELSIGHT_E2E_COVERDIR"); d != "" {
 		env = append(env, "GOCOVERDIR="+d)
 	}
 	for k, v := range tpl.Variables {
@@ -126,13 +126,13 @@ func TestGitLabTemplate(t *testing.T) {
 	if !strings.Contains(string(out), "posted a comment") {
 		t.Errorf("job output:\n%s", out)
 	}
-	report := read(t, filepath.Join(repo, "pipetest-report.md"))
+	report := read(t, filepath.Join(repo, "otelsight-report.md"))
 	mu.Lock()
 	defer mu.Unlock()
 	if len(notes) != 1 || notes[0] != report {
 		t.Fatalf("notes = %d, want the report", len(notes))
 	}
-	for _, w := range []string{"<!-- pipetest-diff -->", "records out fell", ":x: <b>pipetest.yaml</b>", "#### PII"} {
+	for _, w := range []string{"<!-- otelsight-diff -->", "records out fell", ":x: <b>otelsight.yaml</b>", "#### PII"} {
 		if !strings.Contains(report, w) {
 			t.Errorf("report lacks %q", w)
 		}

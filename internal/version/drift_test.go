@@ -55,7 +55,7 @@ func TestDrift(t *testing.T) {
 	Collector = "v0.166.0"
 	for in, want := range map[string]string{
 		"v0.166.0": "", "v0.166.3": "", "junk": "",
-		"v0.160.0": "the config targets Collector v0.160.0 but pipetest runs v0.166.0 components, so results may differ: use a pipetest release built on v0.160, or `pipetest upgrade --to v0.160.0`",
+		"v0.160.0": "the config targets Collector v0.160.0 but otelsight runs v0.166.0 components, so results may differ: use a otelsight release built on v0.160, or `otelsight upgrade --to v0.160.0`",
 		"v1.166.0": "v1.166",
 	} {
 		got := Drift(in)

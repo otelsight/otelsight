@@ -7,7 +7,7 @@ import (
 // Level is where an attribute lives.
 type Level string
 
-// The attribute levels pipetest reports on.
+// The attribute levels otelsight reports on.
 const (
 	ResourceLevel Level = "resource"
 	ScopeLevel    Level = "scope"

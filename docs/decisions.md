@@ -28,11 +28,11 @@ Choices made where the spec left room, simplest option first.
    are deterministic.
 9. **Timed components run on a fake clock.** `spanmetrics` only emits on a flush ticker and stamps
    the clock, but its factory takes the clock from the create context (`clockwork.FromContext`).
-   pipetest passes a `clockwork.FakeClock` starting at `engine.FlushEpoch` (2025-01-01T00:00:00Z),
+   otelsight passes a `clockwork.FakeClock` starting at `engine.FlushEpoch` (2025-01-01T00:00:00Z),
    and after the fixture advances it one interval per flush, waiting for each export (readiness
    with `BlockUntilContext`, a bounded wait, no sleeps). Flushes run upstream first. Cumulative
    `spanmetrics` gets two flushes, because the Collector exports a new series first as a zero start
-   point; delta gets one. Connectors also see a fixed `collector.instance.id` (`pipetest`), which
+   point; delta gets one. Connectors also see a fixed `collector.instance.id` (`otelsight`), which
    `spanmetrics` would otherwise replace with a random UUID. Components that read `time.Now`
    directly (for example `servicegraph`) cannot be driven this way and stay unsupported.
 10. **Connectors.** A connector in a pipeline's exporters is built with every pipeline that lists it
@@ -51,7 +51,7 @@ Choices made where the spec left room, simplest option first.
     monthly amount. Measure rules skip one-sided pipelines, which have `added` and `removed`.
 15. **Cost model.** Monthly cost = protobuf bytes x volume factor / 10^9 x price per GB. It is an
     estimate of relative change, not a bill.
-16. **`upgrade` rebuilds pipetest.** Components are compiled in, so another Collector release needs
+16. **`upgrade` rebuilds otelsight.** Components are compiled in, so another Collector release needs
     another build: a copy of the source with `go get` at the target, then both builds write each
     test's normalized output (hidden `outputs` command) and the diff report compares them. It is the
     only command that needs the network.
@@ -74,7 +74,7 @@ Choices made where the spec left room, simplest option first.
     caller owns the listeners and tests bind `127.0.0.1:0`) writes fixtures and a `.volume.json`
     file; `diff` turns it into a per-fixture volume factor. Stops are count, time, inactivity,
     signal or `POST /stop`, and are bounded: a client's open gRPC connection is closed after a grace.
-22. **Weaver is complementary, not built in.** Its live-check validates semantic conventions; pipetest
+22. **Weaver is complementary, not built in.** Its live-check validates semantic conventions; otelsight
     does not require them. `record` borrows its run controls (`GET /health`, `POST /stop`,
     inactivity timeout); the docs show running both. A `lint --weaver-registry` hook can come later,
     verified against the real binary.
@@ -87,7 +87,7 @@ Choices made where the spec left room, simplest option first.
     examples run the gate so captures are standard `.zst` files; drop the length prefixed reader
     once the gate is stable. Decompression is capped (`fixture.MaxDecompressed`, 1 GiB).
 25. **PII: HMAC hashes, more patterns, allowlist, policy, scan on by default** (owner). Hash rules
-    are keyed by `$PIPETEST_HASH_KEY`; built-in rules add JWTs, Luhn checked cards, URL query values
+    are keyed by `$OTELSIGHT_HASH_KEY`; built-in rules add JWTs, Luhn checked cards, URL query values
     and IPv6; `--keep-keys` drops what is not listed; `--redact-config` shares rules. `lint` and the
     Action scan fixtures by default and fail on values the rules would still redact. Values reserved
     for documentation (RFC 2606, 5737, 3849) pass, so fixtures that test redaction can hold them.
@@ -111,7 +111,7 @@ Choices made where the spec left room, simplest option first.
     inline fixture, run once with `--update`: it pins today's behavior so the next change shows as
     a diff. Expectations need intent, so the user adds them. Pipelines it cannot build are named.
 31. **Collector version drift is a warning.** `collector_version` (a release or a builder manifest)
-    makes `run` warn and `diff` add a note when its minor version differs from pipetest's: results
+    makes `run` warn and `diff` add a note when its minor version differs from otelsight's: results
     may differ, but the tests still say something. Patch releases do not warn.
 32. **`k8s_attributes` is a passthrough without a factory.** Without a cluster it can only pass data
     through, and its module would link client-go into the binary. The fixture carries the `k8s.*`
@@ -120,19 +120,19 @@ Choices made where the spec left room, simplest option first.
 33. **`build` generates one registration file** (`internal/engine/zz_manifest.go`) in a copy of the
     source, like `ocb` generates its `components.go`, and reuses `upgrade`'s rebuild. Collector
     modules go to the manifest's release; other modules stay at their manifest versions.
-34. **Collector bumps are PRs, not pushes.** The weekly workflow attaches `pipetest upgrade` reports
+34. **Collector bumps are PRs, not pushes.** The weekly workflow attaches `otelsight upgrade` reports
     of the examples so upstream behavior changes are read before merging.
 35. **A Helm values file is a config.** The chart merges `config` over defaults and presets; of
     those, only the default `memory_limiter` and `batch` reach processors (presets add receivers
-    and `k8s_attributes`, both replaced in tests), so pipetest fills in those two and needs no
+    and `k8s_attributes`, both replaced in tests), so otelsight fills in those two and needs no
     helm binary. A rendered ConfigMap stays the exact alternative.
 36. **`--monthly-input` beats a raw factor.** People know their monthly volume from the bill; a
     "volume factor" asks them to divide it by fixture bytes. The fixtures' input bytes stand for
     that volume; `--volume-factor` and measured volumes remain for those who have them.
-37. **The pitch is what pipetest does**, never what other tools miss: the site, README and design
-    system describe pipetest's results (the data kept, the conditions that match, the cost) and
+37. **The pitch is what otelsight does**, never what other tools miss: the site, README and design
+    system describe otelsight's results (the data kept, the conditions that match, the cost) and
     do not compare it with `otelcol validate` or anything else (owner). Nothing reads as a fault of
-    the OpenTelemetry Collector or its components: what pipetest cannot do yet is pipetest's limit.
+    the OpenTelemetry Collector or its components: what otelsight cannot do yet is otelsight's limit.
 38. **Recording is an overlay, never an edit.** `fanout` adds pipelines with the same receivers and
     no processors in a second file (`--config`, or a Helm `-f`), because a receiver feeds every
     pipeline that lists it: the recorder sees what the processors see, and removing the file undoes
@@ -140,7 +140,11 @@ Choices made where the spec left room, simplest option first.
 39. **`fixture-processed` needs every record to match.** A processor that sets a value some input
     already has is normal; every record already holding the exact literal it writes is the sign of
     recorded output. Only literal string writes count, to keep false alarms out.
-40. **The CLI owns the report and the comment** (`pipetest report`, `pipetest comment github|gitlab`),
+40. **The CLI owns the report and the comment** (`otelsight report`, `otelsight comment github|gitlab`),
     like Infracost: every CI is a few lines of YAML around two commands, and one Go implementation
     (tested against fake APIs) replaces shell glue per platform. The GitHub Action and the GitLab
     template are thin wrappers. The token only comes from the environment, never a flag.
+41. **The name is otelsight** (otelsight.io, the `otelsight` GitHub organization). It says what the
+    tool gives (sight of a Collector change before it ships) and where it belongs (OTel), and
+    the organization leaves room for the Action, the GitLab template and later tools. Earlier
+    entries in `history.md` keep the old name, pipetest.

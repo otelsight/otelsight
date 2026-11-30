@@ -14,15 +14,15 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// SettingsFile is the CLI settings file pipetest finds in the working
+// SettingsFile is the CLI settings file otelsight finds in the working
 // directory or a parent, up to the repository root.
-const SettingsFile = "pipetest.settings.yaml"
+const SettingsFile = "otelsight.settings.yaml"
 
 // SettingsEnv names a settings file explicitly, like --settings.
-const SettingsEnv = "PIPETEST_SETTINGS"
+const SettingsEnv = "OTELSIGHT_SETTINGS"
 
 // pathFlags take a path: a relative one in the settings file is relative to
-// the file's folder, wherever pipetest runs.
+// the file's folder, wherever otelsight runs.
 var pathFlags = map[string]bool{
 	"base-config": true, "config": true, "fixtures": true, "input": true, "keep-keys-from": true, "manifest": true,
 	"out": true, "out-dir": true, "output": true, "redact-config": true, "source": true, "dir": true, "collector-version": true,
@@ -35,7 +35,7 @@ var versionLike = regexp.MustCompile(`^v?\d+\.\d+\.\d+$`)
 var getwd = os.Getwd
 
 // findSettings returns the settings file to use: --settings, else
-// $PIPETEST_SETTINGS, else the nearest pipetest.settings.yaml from the
+// $OTELSIGHT_SETTINGS, else the nearest otelsight.settings.yaml from the
 // working directory up to the directory holding .git. Empty: none.
 func findSettings(explicit string) (string, error) {
 	if explicit != "" {

@@ -1,6 +1,6 @@
-# Getting real telemetry into pipetest
+# Getting real telemetry into otelsight
 
-pipetest's tests are only as good as their fixtures. This page is about turning real traffic into
+otelsight's tests are only as good as their fixtures. This page is about turning real traffic into
 fixtures safely, and about the one rule that keeps CI reliable:
 
 **CI never listens for live traffic.** Recording happens where telemetry already flows (a laptop,
@@ -10,9 +10,9 @@ same on every run, and CI needs no network access to your Collectors.
 
 ```
 where telemetry flows                    the repository               CI, on every PR
-  Collector ──otlp──▶ pipetest record ──▶ fixtures/*.otlp.json ─────▶ pipetest run / diff / lint
+  Collector ──otlp──▶ otelsight record ──▶ fixtures/*.otlp.json ─────▶ otelsight run / diff / lint
                        (or file exporter    *.volume.json                (offline, deterministic)
-                        ──▶ pipetest capture)
+                        ──▶ otelsight capture)
              once, or refreshed on a schedule, reviewed as a PR
 ```
 
@@ -20,33 +20,33 @@ where telemetry flows                    the repository               CI, on eve
 
 | You have | Do this | Notes |
 |---|---|---|
-| An app or Collector on your laptop | `pipetest record --out-dir fixtures` and point it at `localhost:4317` / `:4318` | the quickest start |
-| A Kubernetes cluster | run [`examples/kubernetes/pipetest-record.yaml`](https://github.com/paulojmdias/pipetest/blob/main/examples/kubernetes/pipetest-record.yaml) and load the overlay [`pipetest fanout`](fanout.md) writes on one Collector replica; `kubectl cp` the results | image `ghcr.io/paulojmdias/pipetest` |
-| No new ports allowed | a temporary `file` exporter, then `pipetest capture` | see [capture](capture.md) |
-| Fixtures that should stay current | the [refresh workflow](https://github.com/paulojmdias/pipetest/blob/main/examples/workflows/refresh-fixtures.yml): record in staging, open a PR | a self-hosted runner with `kubectl` |
+| An app or Collector on your laptop | `otelsight record --out-dir fixtures` and point it at `localhost:4317` / `:4318` | the quickest start |
+| A Kubernetes cluster | run [`examples/kubernetes/otelsight-record.yaml`](https://github.com/otelsight/otelsight/blob/main/examples/kubernetes/otelsight-record.yaml) and load the overlay [`otelsight fanout`](fanout.md) writes on one Collector replica; `kubectl cp` the results | image `ghcr.io/otelsight/otelsight` |
+| No new ports allowed | a temporary `file` exporter, then `otelsight capture` | see [capture](capture.md) |
+| Fixtures that should stay current | the [refresh workflow](https://github.com/otelsight/otelsight/blob/main/examples/workflows/refresh-fixtures.yml): record in staging, open a PR | a self-hosted runner with `kubectl` |
 
 ### Kubernetes, step by step
 
 ```sh
-kubectl -n observability create secret generic pipetest-hash-key --from-literal=key="$(openssl rand -hex 32)"
-kubectl -n observability apply -f examples/kubernetes/pipetest-record.yaml
+kubectl -n observability create secret generic otelsight-hash-key --from-literal=key="$(openssl rand -hex 32)"
+kubectl -n observability apply -f examples/kubernetes/otelsight-record.yaml
 # the overlay that copies what enters your processors to the recorder (your config is not edited):
 # --insecure: the recorder serves plain gRPC inside the cluster; keep TLS for anything else
-pipetest fanout --config deploy/otel/values.yaml --endpoint pipetest-record.observability.svc:4317 --insecure -o pipetest-fanout.yaml
-# load it on ONE Collector replica, for example: helm upgrade ... -f values.yaml -f pipetest-fanout.yaml
-kubectl -n observability wait pod/pipetest-record --timeout=15m \
+otelsight fanout --config deploy/otel/values.yaml --endpoint otelsight-record.observability.svc:4317 --insecure -o otelsight-fanout.yaml
+# load it on ONE Collector replica, for example: helm upgrade ... -f values.yaml -f otelsight-fanout.yaml
+kubectl -n observability wait pod/otelsight-record --timeout=15m \
   --for=jsonpath='{.status.containerStatuses[?(@.name=="record")].state.terminated.reason}'=Completed
-kubectl -n observability cp -c files pipetest-record:/out ./fixtures
-kubectl -n observability delete -f examples/kubernetes/pipetest-record.yaml
+kubectl -n observability cp -c files otelsight-record:/out ./fixtures
+kubectl -n observability delete -f examples/kubernetes/otelsight-record.yaml
 # take the overlay out of the Collector again
-pipetest lint --config deploy/otel/values.yaml --fixtures 'fixtures/*'   # PII scan, fixture-processed
-pipetest coverage --config deploy/otel/values.yaml --fixtures 'fixtures/*'  # gaps to fill
+otelsight lint --config deploy/otel/values.yaml --fixtures 'fixtures/*'   # PII scan, fixture-processed
+otelsight coverage --config deploy/otel/values.yaml --fixtures 'fixtures/*'  # gaps to fill
 git add fixtures && git commit
 ```
 
 The recorder stops at 5,000 records, 10 minutes or 2 minutes without traffic, whichever comes first,
 or on `POST /stop` to its admin port. Its readiness probe is `GET /health`.
-[`examples/kubernetes/demo`](https://github.com/paulojmdias/pipetest/tree/main/examples/kubernetes/demo) adds a demo Collector and telemetrygen
+[`examples/kubernetes/demo`](https://github.com/otelsight/otelsight/tree/main/examples/kubernetes/demo) adds a demo Collector and telemetrygen
 traffic (with fake personal data) to try it end to end.
 
 The fan-out clones every batch for each pipeline: keep it on one replica and only while recording.
@@ -61,8 +61,8 @@ counts and bytes only. What is applied:
   checked, so order IDs stay); URL query values (`?user=[REDACTED]`, the shape stays); IPv4 and IPv6.
 - **Your rules**: `--redact key:user.email`, `--redact regex:<pattern>`, and `--redact hash:user.id`
   for values whose cardinality you want to keep.
-- **Keyed hashes**: hash rules are HMAC-SHA256 keyed by `$PIPETEST_HASH_KEY`. Without the key they
-  are plain SHA-256, which a list of likely values (emails, user IDs) reverses, so pipetest warns.
+- **Keyed hashes**: hash rules are HMAC-SHA256 keyed by `$OTELSIGHT_HASH_KEY`. Without the key they
+  are plain SHA-256, which a list of likely values (emails, user IDs) reverses, so otelsight warns.
   Keep the key in a secret; the same key gives the same hashes across recordings.
 - **Allowlist**: `--keep-keys 'service.name,k8s.*,http.*'` or `--keep-keys-from keys.txt` drops
   every attribute that matches none of the patterns: the strongest guarantee, because a blocklist
@@ -71,7 +71,7 @@ counts and bytes only. What is applied:
   recorder and the refresh workflow all apply the same ones:
 
   ```yaml
-  # pipetest-redact.yaml
+  # otelsight-redact.yaml
   rules: [ "hash:user.id", "key:user.email", "regex:ord-[0-9]{8}" ]
   default_rules: true
   keep_keys: [ "service.name", "k8s.*", "http.*", "url.path" ]   # optional
@@ -79,7 +79,7 @@ counts and bytes only. What is applied:
 
 ### The PII scan
 
-`pipetest lint --fixtures '<glob>'` scans fixtures with the built-in rules (and `--redact-config`)
+`otelsight lint --fixtures '<glob>'` scans fixtures with the built-in rules (and `--redact-config`)
 and fails on values they would still redact. It is **on by default**, in `lint` and in the
 [GitHub Action](action.md) (`pii-check: true`), so a raw dump committed by mistake fails its PR.
 
@@ -92,7 +92,7 @@ The scan finds patterns, not meaning: a name in free text passes. Review before 
 
 ## Compression
 
-| Where | What pipetest accepts |
+| Where | What otelsight accepts |
 |---|---|
 | `record`, gRPC | gzip (the `otlp_grpc` exporter's default), zstd, snappy: the same codecs as the otlp receiver |
 | `record`, HTTP | gzip, zstd, zlib, deflate, snappy, lz4 |
@@ -102,7 +102,7 @@ The scan finds patterns, not meaning: a name in free text passes. Review before 
 For `file` exporter captures, run the Collector with
 `--feature-gates=exporter.file.nativeCompression`: `compression: zstd` then writes a standard `.zst`
 file of JSON lines that `zstd -d` opens for review. Without the gate (alpha in v0.166.0) it writes
-one length prefixed zstd message per export, which pipetest also reads.
+one length prefixed zstd message per export, which otelsight also reads.
 
 Commit plain JSON fixtures where you can: reviewers see their diffs. Compress only large ones
 (`*.otlp.json.zst`), and match them with a glob like `'fixtures/*.otlp.json*'`.
@@ -117,10 +117,10 @@ should cover typical traffic: record a few minutes at a representative time, not
 
 ## Before you commit: a checklist
 
-- `pipetest lint --config <collector> --fixtures 'fixtures/*'` passes: the PII scan, and
+- `otelsight lint --config <collector> --fixtures 'fixtures/*'` passes: the PII scan, and
   `fixture-processed`, which warns when the fixtures look like the pipeline's output rather than
   what enters it.
 - Skim the fixtures: `[REDACTED]` where you expect it, nothing that identifies a person or a customer.
-- `pipetest run --update`, then review the golden file diffs: they are your pipeline's real output.
+- `otelsight run --update`, then review the golden file diffs: they are your pipeline's real output.
 - The fan-out is removed from the Collector and the recorder is deleted.
 - Refresh on a schedule (weekly or per release) so fixtures follow what your services emit.

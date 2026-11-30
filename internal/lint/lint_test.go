@@ -10,10 +10,10 @@ import (
 
 	"go.opentelemetry.io/collector/component"
 
-	"github.com/paulojmdias/pipetest/internal/capture"
-	"github.com/paulojmdias/pipetest/internal/config"
-	"github.com/paulojmdias/pipetest/internal/engine"
-	"github.com/paulojmdias/pipetest/internal/fixture"
+	"github.com/otelsight/otelsight/internal/capture"
+	"github.com/otelsight/otelsight/internal/config"
+	"github.com/otelsight/otelsight/internal/engine"
+	"github.com/otelsight/otelsight/internal/fixture"
 )
 
 func load(t *testing.T, yaml string) *config.Collector {

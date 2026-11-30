@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/paulojmdias/pipetest/internal/config"
-	"github.com/paulojmdias/pipetest/internal/engine"
-	"github.com/paulojmdias/pipetest/internal/fixture"
+	"github.com/otelsight/otelsight/internal/config"
+	"github.com/otelsight/otelsight/internal/engine"
+	"github.com/otelsight/otelsight/internal/fixture"
 )
 
 const collector = `
@@ -42,13 +42,13 @@ func setup(t *testing.T, tests string) *config.File {
 		"logs.json":      logs,
 		"bad.json":       "{",
 		"bad-pdata.json": `{"resourceLogs":[{"resource":{"attributes":"x"}}]}`,
-		"pipetest.yaml":  "config: collector.yaml\ntests:\n" + tests,
+		"otelsight.yaml": "config: collector.yaml\ntests:\n" + tests,
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	f, err := config.ReadTestFile(filepath.Join(dir, "pipetest.yaml"))
+	f, err := config.ReadTestFile(filepath.Join(dir, "otelsight.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}

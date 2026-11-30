@@ -1,6 +1,6 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/paulojmdias/pipetest/main/schema/pipetest.settings.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/otelsight/otelsight/main/schema/otelsight.settings.schema.json
 # Copy to the root of the repository that holds your Collector config, next to
-# .github/. The GitHub Action and pipetest on a laptop both read it.
+# .github/. The GitHub Action and otelsight on a laptop both read it.
 config: otel/collector.yaml            # or Helm values: deploy/otel/values.yaml
 fixtures: otel/fixtures/*.otlp.json
 

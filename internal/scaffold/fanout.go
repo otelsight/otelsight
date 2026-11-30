@@ -9,14 +9,14 @@ import (
 	"go.opentelemetry.io/collector/pipeline"
 	"go.yaml.in/yaml/v3"
 
-	"github.com/paulojmdias/pipetest/internal/config"
+	"github.com/otelsight/otelsight/internal/config"
 )
 
 // FanoutExporter names the exporter the overlay adds.
-const FanoutExporter = "otlp_grpc/pipetest-record"
+const FanoutExporter = "otlp_grpc/otelsight-record"
 
 // Fanout writes a config overlay that copies what enters the processors of
-// the selected pipelines (default: every entry pipeline) to pipetest record
+// the selected pipelines (default: every entry pipeline) to otelsight record
 // at endpoint. Per signal it adds one pipeline with the same receivers and
 // no processors: a receiver feeds every pipeline that lists it, so the
 // recorder gets the receivers' output, untouched. The overlay is loaded next
@@ -60,7 +60,7 @@ func Fanout(cfg *config.Collector, configPath, endpoint string, pipelines []stri
 			list = append(list, r)
 		}
 		sort.Strings(list)
-		pipes[sig.String()+"/pipetest-record"] = map[string]any{"receivers": list, "exporters": []string{FanoutExporter}}
+		pipes[sig.String()+"/otelsight-record"] = map[string]any{"receivers": list, "exporters": []string{FanoutExporter}}
 	}
 	exporter := map[string]any{
 		"endpoint": endpoint,
@@ -80,20 +80,20 @@ func Fanout(cfg *config.Collector, configPath, endpoint string, pipelines []stri
 	switch cfg.Origin.Kind {
 	case config.KindHelmConfig:
 		doc = map[string]any{"config": overlay}
-		how = "helm upgrade <release> open-telemetry/opentelemetry-collector -f " + strip(configPath) + " -f pipetest-fanout.yaml"
+		how = "helm upgrade <release> open-telemetry/opentelemetry-collector -f " + strip(configPath) + " -f otelsight-fanout.yaml"
 	case config.KindHelmAlt:
 		doc = map[string]any{"alternateConfig": overlay}
-		how = "helm upgrade <release> open-telemetry/opentelemetry-collector -f " + strip(configPath) + " -f pipetest-fanout.yaml"
+		how = "helm upgrade <release> open-telemetry/opentelemetry-collector -f " + strip(configPath) + " -f otelsight-fanout.yaml"
 	case config.KindHelmCollector:
 		doc = map[string]any{"collectors": map[string]any{cfg.Origin.Name: map[string]any{"config": overlay}}}
-		how = "helm upgrade <release> open-telemetry/opentelemetry-kube-stack -f " + strip(configPath) + " -f pipetest-fanout.yaml"
+		how = "helm upgrade <release> open-telemetry/opentelemetry-kube-stack -f " + strip(configPath) + " -f otelsight-fanout.yaml"
 	case config.KindConfigMap, config.KindOperator:
 		how = "merge it into " + cfg.Source + " (a manifest has no overlay file), and take it out again after recording"
 	default:
-		how = "otelcol --config " + configPath + " --config pipetest-fanout.yaml"
+		how = "otelcol --config " + configPath + " --config otelsight-fanout.yaml"
 	}
 	var b bytes.Buffer
-	fmt.Fprintf(&b, "# pipetest fanout: copies what enters the processors of %s to pipetest record at %s.\n", strip(configPath), endpoint)
+	fmt.Fprintf(&b, "# otelsight fanout: copies what enters the processors of %s to otelsight record at %s.\n", strip(configPath), endpoint)
 	fmt.Fprintf(&b, "# Load it next to the config, on ONE replica, only while recording:\n#   %s\n", how)
 	b.WriteString("# Each pipeline below has the same receivers as yours and no processors, so the\n")
 	b.WriteString("# recorder sees the data your processors receive. Your own pipelines are unchanged.\n")

@@ -1,11 +1,11 @@
-# A demo Collector for trying pipetest record and capture on kind:
+# A demo Collector for trying otelsight record and capture on kind:
 #
-#   kind create cluster --name pipetest
+#   kind create cluster --name otelsight
 #   kubectl create namespace observability
-#   kubectl -n observability apply -f ../pipetest-record.yaml -f collector.yaml -f telemetrygen.yaml
+#   kubectl -n observability apply -f ../otelsight-record.yaml -f collector.yaml -f telemetrygen.yaml
 #
-# It fans out from one otlp receiver to (1) pipetest record and (2) a file
-# exporter with native zstd compression, the input of pipetest capture.
+# It fans out from one otlp receiver to (1) otelsight record and (2) a file
+# exporter with native zstd compression, the input of otelsight capture.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -21,10 +21,10 @@ data:
       memory_limiter: { check_interval: 1s, limit_mib: 200 }
     exporters:
       debug: {}
-      otlp_grpc/pipetest:
-        endpoint: pipetest-record:4317
+      otlp_grpc/otelsight:
+        endpoint: otelsight-record:4317
         tls: { insecure: true }
-        # compression: gzip is the default; pipetest decompresses it.
+        # compression: gzip is the default; otelsight decompresses it.
       file/capture:
         path: /capture/logs.jsonl.zst
         format: json
@@ -35,15 +35,15 @@ data:
           receivers: [otlp]
           processors: [memory_limiter]
           exporters: [debug]
-        logs/pipetest:
+        logs/otelsight:
           receivers: [otlp]
-          exporters: [otlp_grpc/pipetest, file/capture]
-        traces/pipetest:
+          exporters: [otlp_grpc/otelsight, file/capture]
+        traces/otelsight:
           receivers: [otlp]
-          exporters: [otlp_grpc/pipetest]
-        metrics/pipetest:
+          exporters: [otlp_grpc/otelsight]
+        metrics/otelsight:
           receivers: [otlp]
-          exporters: [otlp_grpc/pipetest]
+          exporters: [otlp_grpc/otelsight]
 ---
 apiVersion: apps/v1
 kind: Deployment

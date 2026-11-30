@@ -1,12 +1,12 @@
-# pipetest
+# otelsight
 
-[![CI](https://github.com/paulojmdias/pipetest/actions/workflows/ci.yml/badge.svg)](https://github.com/paulojmdias/pipetest/actions/workflows/ci.yml)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/paulojmdias/pipetest/badge)](https://scorecard.dev/viewer/?uri=github.com/paulojmdias/pipetest)
-[![Docs](https://img.shields.io/badge/docs-paulojmdias.github.io%2Fpipetest-blue)](https://paulojmdias.github.io/pipetest/)
+[![CI](https://github.com/otelsight/otelsight/actions/workflows/ci.yml/badge.svg)](https://github.com/otelsight/otelsight/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/otelsight/otelsight/badge)](https://scorecard.dev/viewer/?uri=github.com/otelsight/otelsight)
+[![Docs](https://img.shields.io/badge/docs-otelsight.io-blue)](https://otelsight.io/)
 
 Unit tests for OpenTelemetry Collector pipeline configs.
 
-pipetest runs real telemetry through the processors and connectors of your Collector pipelines,
+otelsight runs real telemetry through the processors and connectors of your Collector pipelines,
 in CI, and shows what a config change does before it merges: which records are kept, dropped or
 changed, which attributes appear or disappear, and what the change costs a month. Tests use
 assertions and snapshots; `diff` compares two versions of a config and posts the result as one
@@ -16,7 +16,7 @@ comment on the pull request.
 
 ```console
 $ cd examples/basic
-$ pipetest run
+$ otelsight run
 info: processor memory_limiter replaced by a passthrough in test mode: it changes timing, not content
 PASS  drops k8s health checks (2ms)
 PASS  keeps application logs (3ms)
@@ -39,12 +39,12 @@ but every kubelet health check now ships. `diff` prices the change at your real 
 (`--monthly-input`: what your Collectors receive a month) and blocks the merge:
 
 ```console
-$ pipetest diff --base-config collector.yaml --config collector.no-health-filter.yaml \
+$ otelsight diff --base-config collector.yaml --config collector.no-health-filter.yaml \
     --fixtures 'fixtures/*.otlp.json' --format markdown \
     --cost-per-gb 0.30 --monthly-input 50TB --fail-on 'cost-up>$1000'
 ```
 
-### pipetest diff
+### otelsight diff
 
 :chart_with_upwards_trend: **Monthly estimate up $4,412** ($8,370 → $12,782)<br>
 1 of 2 pipelines changed. Records out: 39 → 67 (+72%).
@@ -70,7 +70,7 @@ $ pipetest diff --base-config collector.yaml --config collector.no-health-filter
 
 </details>
 
-<sub>pipetest v0.1.0 on Collector v0.166.0. This comment is updated on every push.</sub>
+<sub>otelsight v0.1.0 on Collector v0.166.0. This comment is updated on every push.</sub>
 
 In CI this is one comment on the pull request, updated on every push, in the layout
 [Infracost](https://github.com/infracost/infracost) made familiar: the verdict first, then triggered
@@ -79,10 +79,10 @@ rules, a narrow summary table that reads on a phone, and one collapsed block per
 ## In CI
 
 Put the config, fixtures, prices and rules in a [settings file](docs/settings.md) at the repository
-root, the one `pipetest` reads on your laptop too:
+root, the one `otelsight` reads on your laptop too:
 
 ```yaml
-# pipetest.settings.yaml
+# otelsight.settings.yaml
 config: otel/collector.yaml            # or Helm values: deploy/otel/values.yaml
 fixtures: otel/fixtures/*.otlp.json
 cost-per-gb: 0.30
@@ -94,21 +94,21 @@ diff:
 **GitHub:** one step with the [GitHub Action](docs/action.md):
 
 ```yaml
-# .github/workflows/pipetest.yml
+# .github/workflows/otelsight.yml
 on: pull_request
 permissions:
   contents: read
   pull-requests: write
 jobs:
-  pipetest:
+  otelsight:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: paulojmdias/pipetest@v0.1.0
+      - uses: otelsight/otelsight@v0.1.0
         with:
-          test-files: otel/pipetest.yaml
+          test-files: otel/otelsight.yaml
 ```
 
 **GitLab:** one [include](docs/gitlab.md), plus a masked `GITLAB_TOKEN` CI/CD variable (a project
@@ -117,26 +117,26 @@ access token with the `api` scope) for the merge request note:
 ```yaml
 # .gitlab-ci.yml
 include:
-  - remote: https://raw.githubusercontent.com/paulojmdias/pipetest/v0.1.0/ci/gitlab/pipetest.yml
+  - remote: https://raw.githubusercontent.com/otelsight/otelsight/v0.1.0/ci/gitlab/otelsight.yml
     inputs:
-      test-files: otel/pipetest.yaml
+      test-files: otel/otelsight.yaml
 ```
 
-**Any other CI:** `pipetest report --base <target commit> -o report.md`, then
-`pipetest comment github|gitlab --path report.md`.
+**Any other CI:** `otelsight report --base <target commit> -o report.md`, then
+`otelsight comment github|gitlab --path report.md`.
 
 ## Install
 
 ```sh
-go install github.com/paulojmdias/pipetest/cmd/pipetest@latest
+go install github.com/otelsight/otelsight/cmd/otelsight@latest
 ```
 
 or download a binary (linux and darwin, amd64 and arm64) from the
-[releases](https://github.com/paulojmdias/pipetest/releases), or use the image
-`ghcr.io/paulojmdias/pipetest` (linux/amd64 and linux/arm64).
+[releases](https://github.com/otelsight/otelsight/releases), or use the image
+`ghcr.io/otelsight/otelsight` (linux/amd64 and linux/arm64).
 
-pipetest v0.1 is built against **Collector v0.166.0** (core and contrib; `pkg/ottl` v1.5.0, pdata
-v1.72.0). `pipetest version` prints both versions; `pipetest upgrade --to <version>` runs your tests
+otelsight v0.1 is built against **Collector v0.166.0** (core and contrib; `pkg/ottl` v1.5.0, pdata
+v1.72.0). `otelsight version` prints both versions; `otelsight upgrade --to <version>` runs your tests
 against another release.
 
 ## Commands
@@ -152,12 +152,12 @@ against another release.
 | `record` | an OTLP receiver that saves real traffic as fixtures with its measured volume, for real cost estimates | [record](docs/record.md) |
 | `lint` | conditions that never match, unknown attributes, high cardinality, fixtures recorded after the processors, and the PII scan of the fixtures (on by default) | [lint](docs/lint.md) |
 | `upgrade` | the same tests against another Collector release | [upgrade](docs/upgrade.md) |
-| `build` | a pipetest binary for your distribution, from its `ocb` builder manifest | [build](docs/build.md) |
+| `build` | a otelsight binary for your distribution, from its `ocb` builder manifest | [build](docs/build.md) |
 | `report` | the pull request report: the diff, the test files and the PII scan in one Markdown | [Action](docs/action.md), [GitLab](docs/gitlab.md) |
 | `comment` | post the report as a GitHub PR comment or a GitLab MR note, and keep one up to date (GitHub Enterprise and self-managed GitLab too) | [Action](docs/action.md), [GitLab](docs/gitlab.md) |
 
-Start with `pipetest init --config collector.yaml` or [getting started](docs/getting-started.md).
-Flags you use on every run can live in a [settings file](docs/settings.md) (`pipetest.settings.yaml`).
+Start with `otelsight init --config collector.yaml` or [getting started](docs/getting-started.md).
+Flags you use on every run can live in a [settings file](docs/settings.md) (`otelsight.settings.yaml`).
 The config can be a Collector config, [Helm values or a Kubernetes manifest](docs/helm.md).
 [Examples](docs/examples.md) cover each: a plain config, connectors, the collector chart, the
 kube-stack chart, the Operator, recording in Kubernetes, and the GitHub and GitLab workflows.
@@ -182,7 +182,7 @@ in-memory sinks. Need another one? See [adding a processor](docs/adding-a-proces
 - `comment` for Bitbucket and Azure Repos.
 - A GitLab CI/CD Catalog component (needs a GitLab-hosted mirror of the template).
 - OpAMP: pull the live config of a running Collector to test it.
-- `servicegraph` support: pipetest drives timed components with a fake clock, and needs a way to
+- `servicegraph` support: otelsight drives timed components with a fake clock, and needs a way to
   drive this one's clock too (see [decisions](docs/decisions.md)).
 
 ## License

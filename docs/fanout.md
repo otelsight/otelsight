@@ -1,32 +1,32 @@
 # fanout
 
 ```
-pipetest fanout --config <collector.yaml | values.yaml | manifest> [--endpoint host:4317]
-  [--insecure] [--pipeline <id>]... [-o pipetest-fanout.yaml]
+otelsight fanout --config <collector.yaml | values.yaml | manifest> [--endpoint host:4317]
+  [--insecure] [--pipeline <id>]... [-o otelsight-fanout.yaml]
 ```
 
 To record real traffic, the Collector has to send a copy of what enters its processors to
-[`pipetest record`](record.md). `fanout` writes that change as an overlay, so your config itself
+[`otelsight record`](record.md). `fanout` writes that change as an overlay, so your config itself
 is never edited:
 
 ```
-$ pipetest fanout --config otel/collector.yaml --endpoint pipetest-record.observability.svc:4317 -o pipetest-fanout.yaml
-wrote pipetest-fanout.yaml: a config to load as one more --config
+$ otelsight fanout --config otel/collector.yaml --endpoint otelsight-record.observability.svc:4317 -o otelsight-fanout.yaml
+wrote otelsight-fanout.yaml: a config to load as one more --config
 ```
 
 ```yaml
 # Load it next to the config, on ONE replica, only while recording:
-#   otelcol --config otel/collector.yaml --config pipetest-fanout.yaml
+#   otelcol --config otel/collector.yaml --config otelsight-fanout.yaml
 exporters:
-  otlp_grpc/pipetest-record:
-    endpoint: pipetest-record.observability.svc:4317
+  otlp_grpc/otelsight-record:
+    endpoint: otelsight-record.observability.svc:4317
     retry_on_failure: {enabled: false}
     sending_queue: {queue_size: 100}
 service:
   pipelines:
-    logs/pipetest-record:
+    logs/otelsight-record:
       receivers: [filelog, otlp]
-      exporters: [otlp_grpc/pipetest-record]
+      exporters: [otlp_grpc/otelsight-record]
 ```
 
 Per signal, the overlay adds one pipeline with the receivers of your pipelines and **no

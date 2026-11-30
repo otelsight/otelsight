@@ -1,8 +1,8 @@
 {
-  "$id": "https://raw.githubusercontent.com/paulojmdias/pipetest/main/schema/pipetest.settings.schema.json",
+  "$id": "https://raw.githubusercontent.com/otelsight/otelsight/main/schema/otelsight.settings.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "pipetest.settings.yaml: defaults for pipetest flags. A top-level key sets a flag for every command that has it; a command section sets it for that command. Flags on the command line win.",
+  "description": "otelsight.settings.yaml: defaults for otelsight flags. A top-level key sets a flag for every command that has it; a command section sets it for that command. Flags on the command line win.",
   "properties": {
     "admin": {
       "description": "admin listen address: GET /health for readiness, POST /stop to end (\"\" turns it off)",
@@ -41,7 +41,7 @@
     },
     "build": {
       "additionalProperties": false,
-      "description": "Settings for pipetest build only; they win over the top level.",
+      "description": "Settings for otelsight build only; they win over the top level.",
       "properties": {
         "keep": {
           "description": "keep the scratch directory and print its path",
@@ -55,14 +55,14 @@
           ]
         },
         "out": {
-          "description": "binary to write (default: ./pipetest-\u003cdist name or release\u003e)",
+          "description": "binary to write (default: ./otelsight-\u003cdist name or release\u003e)",
           "type": [
             "string",
             "number"
           ]
         },
         "source": {
-          "description": "pipetest source tree to build from (default: this release from the Go module cache)",
+          "description": "otelsight source tree to build from (default: this release from the Go module cache)",
           "type": [
             "string",
             "number"
@@ -73,7 +73,7 @@
     },
     "capture": {
       "additionalProperties": false,
-      "description": "Settings for pipetest capture only; they win over the top level.",
+      "description": "Settings for otelsight capture only; they win over the top level.",
       "properties": {
         "dedup": {
           "description": "drop records identical after ignoring timestamps and trace and span IDs",
@@ -154,7 +154,7 @@
       "type": "object"
     },
     "collector-version": {
-      "description": "the Collector release the config runs on, or its builder manifest: a note when pipetest's differs",
+      "description": "the Collector release the config runs on, or its builder manifest: a note when otelsight's differs",
       "type": [
         "string",
         "number"
@@ -162,7 +162,7 @@
     },
     "comment": {
       "additionalProperties": false,
-      "description": "Settings for pipetest comment only; they win over the top level.",
+      "description": "Settings for otelsight comment only; they win over the top level.",
       "properties": {
         "api-url": {
           "description": "REST API base URL (default: $GITHUB_API_URL or $CI_API_V4_URL, else the public service)",
@@ -230,7 +230,7 @@
     },
     "coverage": {
       "additionalProperties": false,
-      "description": "Settings for pipetest coverage only; they win over the top level.",
+      "description": "Settings for otelsight coverage only; they win over the top level.",
       "properties": {
         "config": {
           "description": "Collector config, Helm values or a manifest (required)",
@@ -294,7 +294,7 @@
     },
     "diff": {
       "additionalProperties": false,
-      "description": "Settings for pipetest diff only; they win over the top level.",
+      "description": "Settings for otelsight diff only; they win over the top level.",
       "properties": {
         "base": {
           "description": "git ref of the base config: `git show \u003cref\u003e:\u003cconfig\u003e`",
@@ -311,7 +311,7 @@
           ]
         },
         "collector-version": {
-          "description": "the Collector release the config runs on, or its builder manifest: a note when pipetest's differs",
+          "description": "the Collector release the config runs on, or its builder manifest: a note when otelsight's differs",
           "type": [
             "string",
             "number"
@@ -403,7 +403,7 @@
           ]
         },
         "volume-factor": {
-          "description": "how many times a month of production traffic is larger than the fixtures (0: the volume pipetest record measured for each fixture, else 1)",
+          "description": "how many times a month of production traffic is larger than the fixtures (0: the volume otelsight record measured for each fixture, else 1)",
           "type": "number"
         }
       },
@@ -417,7 +417,7 @@
       ]
     },
     "endpoint": {
-      "description": "OTLP gRPC address of pipetest record, as the Collector reaches it",
+      "description": "OTLP gRPC address of otelsight record, as the Collector reaches it",
       "type": [
         "string",
         "number"
@@ -446,7 +446,7 @@
     },
     "fanout": {
       "additionalProperties": false,
-      "description": "Settings for pipetest fanout only; they win over the top level.",
+      "description": "Settings for otelsight fanout only; they win over the top level.",
       "properties": {
         "config": {
           "description": "Collector config, Helm values or a manifest (required)",
@@ -456,7 +456,7 @@
           ]
         },
         "endpoint": {
-          "description": "OTLP gRPC address of pipetest record, as the Collector reaches it",
+          "description": "OTLP gRPC address of otelsight record, as the Collector reaches it",
           "type": [
             "string",
             "number"
@@ -556,7 +556,7 @@
     },
     "init": {
       "additionalProperties": false,
-      "description": "Settings for pipetest init only; they win over the top level.",
+      "description": "Settings for otelsight init only; they win over the top level.",
       "properties": {
         "config": {
           "description": "Collector config (required)",
@@ -621,7 +621,7 @@
     },
     "lint": {
       "additionalProperties": false,
-      "description": "Settings for pipetest lint only; they win over the top level.",
+      "description": "Settings for otelsight lint only; they win over the top level.",
       "properties": {
         "config": {
           "description": "Collector config (without it, lint only scans the fixtures for PII)",
@@ -733,7 +733,7 @@
       "type": "boolean"
     },
     "out": {
-      "description": "binary to write (default: ./pipetest-\u003cdist name or release\u003e)",
+      "description": "binary to write (default: ./otelsight-\u003cdist name or release\u003e)",
       "type": [
         "string",
         "number"
@@ -798,7 +798,7 @@
     },
     "record": {
       "additionalProperties": false,
-      "description": "Settings for pipetest record only; they win over the top level.",
+      "description": "Settings for otelsight record only; they win over the top level.",
       "properties": {
         "admin": {
           "description": "admin listen address: GET /health for readiness, POST /stop to end (\"\" turns it off)",
@@ -944,7 +944,7 @@
     },
     "report": {
       "additionalProperties": false,
-      "description": "Settings for pipetest report only; they win over the top level.",
+      "description": "Settings for otelsight report only; they win over the top level.",
       "properties": {
         "base": {
           "description": "git ref of the base config, like the target branch's commit (required)",
@@ -954,7 +954,7 @@
           ]
         },
         "collector-version": {
-          "description": "the Collector release the config runs on: a note when pipetest's differs",
+          "description": "the Collector release the config runs on: a note when otelsight's differs",
           "type": [
             "string",
             "number"
@@ -986,7 +986,7 @@
           ]
         },
         "fail-on": {
-          "description": "rules that make the report fail, like pipetest diff --fail-on",
+          "description": "rules that make the report fail, like otelsight diff --fail-on",
           "type": [
             "string",
             "number"
@@ -1061,7 +1061,7 @@
     },
     "run": {
       "additionalProperties": false,
-      "description": "Settings for pipetest run only; they win over the top level.",
+      "description": "Settings for otelsight run only; they win over the top level.",
       "properties": {
         "format": {
           "description": "output format: text, json or junit",
@@ -1111,7 +1111,7 @@
       ]
     },
     "source": {
-      "description": "pipetest source tree to build from (default: this release from the Go module cache)",
+      "description": "otelsight source tree to build from (default: this release from the Go module cache)",
       "type": [
         "string",
         "number"
@@ -1148,7 +1148,7 @@
     },
     "upgrade": {
       "additionalProperties": false,
-      "description": "Settings for pipetest upgrade only; they win over the top level.",
+      "description": "Settings for otelsight upgrade only; they win over the top level.",
       "properties": {
         "fail-on": {
           "description": "comma-separated --fail-on rules, as in diff",
@@ -1169,7 +1169,7 @@
           "type": "boolean"
         },
         "source": {
-          "description": "pipetest source tree to build from (default: this release from the Go module cache)",
+          "description": "otelsight source tree to build from (default: this release from the Go module cache)",
           "type": [
             "string",
             "number"
@@ -1191,12 +1191,12 @@
     },
     "version": {
       "additionalProperties": false,
-      "description": "Settings for pipetest version only; they win over the top level.",
+      "description": "Settings for otelsight version only; they win over the top level.",
       "properties": {},
       "type": "object"
     },
     "volume-factor": {
-      "description": "how many times a month of production traffic is larger than the fixtures (0: the volume pipetest record measured for each fixture, else 1)",
+      "description": "how many times a month of production traffic is larger than the fixtures (0: the volume otelsight record measured for each fixture, else 1)",
       "type": "number"
     },
     "window": {
@@ -1207,6 +1207,6 @@
       ]
     }
   },
-  "title": "pipetest CLI settings",
+  "title": "otelsight CLI settings",
   "type": "object"
 }

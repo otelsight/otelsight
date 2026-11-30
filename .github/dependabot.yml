@@ -16,7 +16,7 @@ updates:
     directory: /
     schedule: { interval: weekly }
     # Collector core and contrib move in lockstep: the "collector bump"
-    # workflow updates them together and runs pipetest upgrade.
+    # workflow updates them together and runs otelsight upgrade.
     ignore:
       - dependency-name: "go.opentelemetry.io/collector*"
       - dependency-name: "github.com/open-telemetry/opentelemetry-collector-contrib/*"

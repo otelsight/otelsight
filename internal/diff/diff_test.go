@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/paulojmdias/pipetest/internal/config"
-	"github.com/paulojmdias/pipetest/internal/engine"
-	"github.com/paulojmdias/pipetest/internal/fixture"
+	"github.com/otelsight/otelsight/internal/config"
+	"github.com/otelsight/otelsight/internal/engine"
+	"github.com/otelsight/otelsight/internal/fixture"
 )
 
 func errContains(err error, want string) bool {
@@ -215,12 +215,12 @@ func TestCost(t *testing.T) {
 		want string
 	}{
 		{auto, []fixture.Named{none}, "1x the fixture volume"},
-		{auto, []fixture.Named{one, one}, "the traffic volume pipetest record measured"},
-		{auto, []fixture.Named{one, none}, "the volume pipetest record measured where recorded, 1x the fixture elsewhere"},
+		{auto, []fixture.Named{one, one}, "the traffic volume otelsight record measured"},
+		{auto, []fixture.Named{one, none}, "the volume otelsight record measured where recorded, 1x the fixture elsewhere"},
 		{Cost{PerGB: 1, VolumeFactor: 43200}, []fixture.Named{one}, "43,200x the fixture volume"},
-		{Cost{PerGB: 1, VolumeFactor: 2, MonthlyInput: 5e13}, []fixture.Named{one}, "2x the fixture volume"},      // explicit wins
-		{Cost{PerGB: 1, MonthlyInput: 5e13}, []fixture.Named{none}, "1x the fixture volume"},                      // no input bytes
-		{Cost{PerGB: 1, MonthlyInput: 5e13}, []fixture.Named{one}, "the traffic volume pipetest record measured"}, // no input bytes
+		{Cost{PerGB: 1, VolumeFactor: 2, MonthlyInput: 5e13}, []fixture.Named{one}, "2x the fixture volume"},       // explicit wins
+		{Cost{PerGB: 1, MonthlyInput: 5e13}, []fixture.Named{none}, "1x the fixture volume"},                       // no input bytes
+		{Cost{PerGB: 1, MonthlyInput: 5e13}, []fixture.Named{one}, "the traffic volume otelsight record measured"}, // no input bytes
 	} {
 		if got := tc.c.withBasis(tc.fx).basis(); got != tc.want {
 			t.Errorf("basis = %q, want %q", got, tc.want)
@@ -265,7 +265,7 @@ func TestCompareMeasuredVolume(t *testing.T) {
 	if math.Abs(got-100*one) > 1e-12 || rep.Cost.Basis == "" || ref.Cost.Basis != "" {
 		t.Errorf("measured %v, 1x %v, basis %q / %q", got, one, rep.Cost.Basis, ref.Cost.Basis)
 	}
-	if md := rep.Markdown(); !strings.Contains(md, "at $1.00 per GB of OTLP output and the traffic volume pipetest record measured") {
+	if md := rep.Markdown(); !strings.Contains(md, "at $1.00 per GB of OTLP output and the traffic volume otelsight record measured") {
 		t.Errorf("markdown:\n%s", md)
 	}
 }
@@ -329,7 +329,7 @@ func TestViolations(t *testing.T) {
 }
 
 func sampleReport() *Report {
-	return &Report{Title: "pipetest diff", Cost: Cost{PerGB: 0.3, VolumeFactor: 1000}, Pipelines: []Pipeline{
+	return &Report{Title: "otelsight diff", Cost: Cost{PerGB: 0.3, VolumeFactor: 1000}, Pipelines: []Pipeline{
 		{Name: "logs/app", Status: StatusChanged, RecordsIn: 28, Base: Side{Records: 14, Bytes: 3000, Cost: 1}, Head: Side{Records: 2, Bytes: 500, Cost: 0.2},
 			AttrsRemoved: map[string][]string{"record": {"user.email", "order.id"}}, AttrsAdded: map[string][]string{"resource": {"team"}},
 			Cardinality: []KeyCount{{Level: "record", Key: "user.id", Base: 10, Head: 90, Warn: true}, {Level: "record", Key: "k", Base: 2, Head: 3}},
@@ -378,7 +378,7 @@ func TestMarkdown(t *testing.T) {
 	}
 	got := rep.Markdown()
 	for _, want := range []string{
-		"<!-- pipetest-diff -->\n### pipetest diff\n\n",
+		"<!-- otelsight-diff -->\n### otelsight diff\n\n",
 		":chart_with_downwards_trend: **Monthly estimate down $0.30** ($2.50 → $2.20)<br>\n5 of 6 pipelines changed. Records out: 21 → 8 (-62%).",
 		"> [!WARNING]\n> **1 fail-on rule triggered**\n> - logs/app: records out fell 85.7% (more than 50%)\n",
 		"| Pipeline | Records out | Output size | Monthly cost |\n|---|--:|--:|--:|\n",
@@ -397,7 +397,7 @@ func TestMarkdown(t *testing.T) {
 		"<details><summary><b>logs/new</b>: new pipeline, 1 record out</summary>\n\n- **Records out:** 1, from 1 in\n- **Output size:** 5 B\n- **Monthly cost:** $0.00\n",
 		"<details><summary><b>logs/old</b>: pipeline removed, it had 2 records out</summary>",
 		"<details><summary><b>logs/same</b>: output changed</summary>",
-		"<sub>pipetest dev on Collector v0.166.0. This comment is updated on every push.</sub>",
+		"<sub>otelsight dev on Collector v0.166.0. This comment is updated on every push.</sub>",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in\n%s", want, got)
@@ -413,7 +413,7 @@ func TestMarkdown(t *testing.T) {
 		!strings.Contains(md, "**3 of 4 pipelines changed**. Records out") || strings.Contains(md, "Monthly cost") {
 		t.Errorf("markdown without cost:\n%s", md)
 	}
-	one := &Report{Title: "pipetest diff", Cost: Cost{PerGB: 1, VolumeFactor: 1.5}, Pipelines: []Pipeline{{Name: "a", Status: StatusUnchanged, Base: Side{Records: 2, Cost: 2}, Head: Side{Records: 2, Cost: 2}}}}
+	one := &Report{Title: "otelsight diff", Cost: Cost{PerGB: 1, VolumeFactor: 1.5}, Pipelines: []Pipeline{{Name: "a", Status: StatusUnchanged, Base: Side{Records: 2, Cost: 2}, Head: Side{Records: 2, Cost: 2}}}}
 	if md := one.Markdown(); !strings.Contains(md, "**Monthly estimate unchanged** at $2.00<br>\nNo output changes in 1 pipeline. Records out: 2.") {
 		t.Errorf("flat:\n%s", md)
 	}
@@ -422,7 +422,7 @@ func TestMarkdown(t *testing.T) {
 	if md := one.Markdown(); !strings.Contains(md, "at $1.00 per GB of OTLP output and 1.5x the fixture volume") || !strings.Contains(md, "Monthly estimate up $1.00") {
 		t.Errorf("up:\n%s", md)
 	}
-	if (&Report{Title: "pipetest upgrade"}).Marker() != "<!-- pipetest-upgrade -->" {
+	if (&Report{Title: "otelsight upgrade"}).Marker() != "<!-- otelsight-upgrade -->" {
 		t.Error("marker")
 	}
 	if !strings.Contains(rep.JSON(), `"pipeline": "logs/app"`) || !strings.Contains(rep.JSON(), `"failed_rules"`) {
@@ -520,7 +520,7 @@ func TestBaseConfig(t *testing.T) {
 }
 
 func TestNotes(t *testing.T) {
-	r := &Report{Title: "pipetest diff", Notes: []string{"the config targets Collector v0.150.0"}}
+	r := &Report{Title: "otelsight diff", Notes: []string{"the config targets Collector v0.150.0"}}
 	if md := r.Markdown(); !strings.Contains(md, "> [!NOTE]\n> the config targets Collector v0.150.0\n") {
 		t.Errorf("markdown:\n%s", md)
 	}

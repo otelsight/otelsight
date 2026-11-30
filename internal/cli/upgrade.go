@@ -7,11 +7,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/paulojmdias/pipetest/internal/config"
-	"github.com/paulojmdias/pipetest/internal/diff"
-	"github.com/paulojmdias/pipetest/internal/fixture"
-	"github.com/paulojmdias/pipetest/internal/runner"
-	"github.com/paulojmdias/pipetest/internal/upgrade"
+	"github.com/otelsight/otelsight/internal/config"
+	"github.com/otelsight/otelsight/internal/diff"
+	"github.com/otelsight/otelsight/internal/fixture"
+	"github.com/otelsight/otelsight/internal/runner"
+	"github.com/otelsight/otelsight/internal/upgrade"
 )
 
 // Seams for the upgrade command: the binary, scratch space and command runner.
@@ -30,9 +30,9 @@ type upgradeFlags struct {
 func newUpgrade() *cobra.Command {
 	var f upgradeFlags
 	cmd := &cobra.Command{
-		Use:   "upgrade [pipetest.yaml] --to <collector-version>",
+		Use:   "upgrade [otelsight.yaml] --to <collector-version>",
 		Short: "Run the same tests against another Collector release and diff the outputs",
-		Long: "Upgrade builds pipetest with every Collector core and contrib module at --to (this needs Go and network access\n" +
+		Long: "Upgrade builds otelsight with every Collector core and contrib module at --to (this needs Go and network access\n" +
 			"to download modules), runs every test of the test file with both builds and reports how each test's output\n" +
 			"changed, in the diff formats. Exit codes: 0 ok, 1 a --fail-on rule triggered, 2 usage, build or config error.",
 		Args: cobra.MaximumNArgs(1),
@@ -46,7 +46,7 @@ func newUpgrade() *cobra.Command {
 	}
 	fl := cmd.Flags()
 	fl.StringVar(&f.to, "to", "", "target Collector release, for example v0.167.0 (required)")
-	fl.StringVar(&f.source, "source", "", "pipetest source tree to build from (default: this release from the Go module cache)")
+	fl.StringVar(&f.source, "source", "", "otelsight source tree to build from (default: this release from the Go module cache)")
 	fl.StringVar(&f.format, "format", "text", "output format: text, markdown or json")
 	fl.StringVar(&f.failOn, "fail-on", "", "comma-separated --fail-on rules, as in diff")
 	fl.BoolVar(&f.keep, "keep", false, "keep the scratch directory and print its path")
@@ -73,7 +73,7 @@ func doUpgrade(cmd *cobra.Command, path string, f upgradeFlags) error {
 	if err != nil {
 		return usage(err)
 	}
-	work, err := mkdirTemp("", "pipetest-upgrade-")
+	work, err := mkdirTemp("", "otelsight-upgrade-")
 	if err != nil {
 		return usage(err)
 	}
@@ -82,7 +82,7 @@ func doUpgrade(cmd *cobra.Command, path string, f upgradeFlags) error {
 	} else {
 		defer os.RemoveAll(work)
 	}
-	fmt.Fprintf(cmd.ErrOrStderr(), "info: building pipetest against Collector %s\n", f.to)
+	fmt.Fprintf(cmd.ErrOrStderr(), "info: building otelsight against Collector %s\n", f.to)
 	bin, err := upgrade.Build(ctx, upgrade.Options{To: f.to, Source: f.source, Work: work, Run: runCommand})
 	if err != nil {
 		return usage(err)
@@ -106,7 +106,7 @@ func doUpgrade(cmd *cobra.Command, path string, f upgradeFlags) error {
 func newOutputs() *cobra.Command {
 	var dir string
 	cmd := &cobra.Command{
-		Use:    "outputs [pipetest.yaml] --dir <dir>",
+		Use:    "outputs [otelsight.yaml] --dir <dir>",
 		Short:  "Write each test's normalized output to a directory (used by upgrade)",
 		Hidden: true,
 		Args:   cobra.MaximumNArgs(1),

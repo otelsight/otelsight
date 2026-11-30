@@ -1,5 +1,5 @@
 exit 2
 ERROR unsupported-processor (Xms)
-      test "unsupported-processor": processor "spanmetrics" (type spanmetrics) is not supported by pipetest; to add it, see https://github.com/paulojmdias/pipetest/blob/main/docs/adding-a-processor.md
+      test "unsupported-processor": processor "spanmetrics" (type spanmetrics) is not supported by otelsight; to add it, see https://github.com/otelsight/otelsight/blob/main/docs/adding-a-processor.md
 
 0 passed, 0 failed, 1 errors

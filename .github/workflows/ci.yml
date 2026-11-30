@@ -42,7 +42,7 @@ jobs:
         uses: kjanat/actionlint@220b76cfa568e00ed8b3c476898f849a722b88e2 # v1.17.1
         with:
           files: |
-            examples/workflows/pipetest.yml
+            examples/workflows/otelsight.yml
             examples/workflows/refresh-fixtures.yml
       - name: goreleaser check
         run: make goreleaser-check

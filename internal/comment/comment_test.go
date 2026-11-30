@@ -73,7 +73,7 @@ func (f *fake) log() string {
 	return strings.Join(f.calls, "\n")
 }
 
-const report = "<!-- pipetest-diff -->\n### pipetest diff\nnew\n"
+const report = "<!-- otelsight-diff -->\n### otelsight diff\nnew\n"
 
 func seed(n int, marked ...int) []map[string]any {
 	var out []map[string]any
@@ -81,7 +81,7 @@ func seed(n int, marked ...int) []map[string]any {
 		body := "looks good"
 		for _, m := range marked {
 			if m == i {
-				body = "<!-- pipetest-diff -->\nold " + strconv.Itoa(i)
+				body = "<!-- otelsight-diff -->\nold " + strconv.Itoa(i)
 			}
 		}
 		out = append(out, map[string]any{"id": i, "node_id": "N" + strconv.Itoa(i), "body": body})
@@ -141,7 +141,7 @@ func TestGitLab(t *testing.T) {
 	ctx := context.Background()
 	notes := func(marked ...int) []map[string]any {
 		s := seed(3, marked...)
-		s = append(s, map[string]any{"id": 9, "body": "<!-- pipetest-diff -->\nsystem", "system": true})
+		s = append(s, map[string]any{"id": 9, "body": "<!-- otelsight-diff -->\nsystem", "system": true})
 		return s
 	}
 	path := "/api/v4/projects/group%2Fproj/merge_requests/5/notes"
@@ -255,7 +255,7 @@ func TestAPIMessage(t *testing.T) {
 }
 
 func TestMarker(t *testing.T) {
-	if m, err := Marker("<!-- pipetest-upgrade -->\n### x"); err != nil || m != "<!-- pipetest-upgrade -->" {
+	if m, err := Marker("<!-- otelsight-upgrade -->\n### x"); err != nil || m != "<!-- otelsight-upgrade -->" {
 		t.Errorf("Marker = %q, %v", m, err)
 	}
 }

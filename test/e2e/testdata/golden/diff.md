@@ -1,5 +1,5 @@
-<!-- pipetest-diff -->
-### pipetest diff
+<!-- otelsight-diff -->
+### otelsight diff
 
 **1 of 1 pipeline changed**. Records out: 14 → 2 (-86%).
 
@@ -17,4 +17,4 @@
 
 </details>
 
-<sub>pipetest dev on Collector v0.166.0. This comment is updated on every push.</sub>
+<sub>otelsight dev on Collector v0.166.0. This comment is updated on every push.</sub>

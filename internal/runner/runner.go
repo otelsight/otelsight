@@ -8,11 +8,11 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/paulojmdias/pipetest/internal/assert"
-	"github.com/paulojmdias/pipetest/internal/config"
-	"github.com/paulojmdias/pipetest/internal/engine"
-	"github.com/paulojmdias/pipetest/internal/fixture"
-	"github.com/paulojmdias/pipetest/internal/snapshot"
+	"github.com/otelsight/otelsight/internal/assert"
+	"github.com/otelsight/otelsight/internal/config"
+	"github.com/otelsight/otelsight/internal/engine"
+	"github.com/otelsight/otelsight/internal/fixture"
+	"github.com/otelsight/otelsight/internal/snapshot"
 )
 
 // Status is the outcome of a test.

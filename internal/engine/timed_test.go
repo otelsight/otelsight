@@ -15,7 +15,7 @@ import (
 	"go.opentelemetry.io/collector/pdata/pmetric"
 	"go.opentelemetry.io/collector/pdata/ptrace"
 
-	"github.com/paulojmdias/pipetest/internal/fixture"
+	"github.com/otelsight/otelsight/internal/fixture"
 )
 
 var spansJSON = strings.Replace(tracesJSON, `"resource":{}`, `"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"checkout"}}]}`, 1)

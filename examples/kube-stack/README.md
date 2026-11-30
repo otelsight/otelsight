@@ -1,10 +1,10 @@
 # Helm: the opentelemetry-kube-stack chart
 
 The kube-stack chart deploys several Collectors through the Operator, each under
-`collectors.<name>.config`. `pipetest.yaml` picks one with `config: values.yaml#daemon`.
+`collectors.<name>.config`. `otelsight.yaml` picks one with `config: values.yaml#daemon`.
 
 ```sh
-cd examples/kube-stack && pipetest run
+cd examples/kube-stack && otelsight run
 ```
 
 ## Recording real traffic
@@ -13,8 +13,8 @@ cd examples/kube-stack && pipetest run
 over yours:
 
 ```sh
-pipetest fanout --config values.yaml#daemon --endpoint pipetest-record.observability.svc:4317 --insecure -o pipetest-fanout.yaml
-helm upgrade <release> open-telemetry/opentelemetry-kube-stack -f values.yaml -f pipetest-fanout.yaml
+otelsight fanout --config values.yaml#daemon --endpoint otelsight-record.observability.svc:4317 --insecure -o otelsight-fanout.yaml
+helm upgrade <release> open-telemetry/opentelemetry-kube-stack -f values.yaml -f otelsight-fanout.yaml
 # record, then roll back to the values alone
 helm upgrade <release> open-telemetry/opentelemetry-kube-stack -f values.yaml
 ```

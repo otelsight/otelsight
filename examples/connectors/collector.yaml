@@ -13,7 +13,7 @@ connectors:
       - context: resource
         condition: 'attributes["k8s.namespace.name"] == "payments"'
         pipelines: [logs/payments]
-  # RED metrics from spans. pipetest drives its flush ticker with a fake
+  # RED metrics from spans. otelsight drives its flush ticker with a fake
   # clock, so the output is the same on every run.
   spanmetrics:
     namespace: red

@@ -12,7 +12,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/paulojmdias/pipetest/internal/comment"
+	"github.com/otelsight/otelsight/internal/comment"
 )
 
 type commentFlags struct {
@@ -29,8 +29,8 @@ func newComment() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "comment github|gitlab --path <report.md>",
 		Short: "Post a report as a pull request comment (GitHub) or a merge request note (GitLab), and keep one up to date",
-		Long: "Comment posts a report written by pipetest report (or diff --format markdown). The report's first line,\n" +
-			"<!-- pipetest-diff -->, finds the comments it posted before, so --behavior update edits one comment on every push.\n\n" +
+		Long: "Comment posts a report written by otelsight report (or diff --format markdown). The report's first line,\n" +
+			"<!-- otelsight-diff -->, finds the comments it posted before, so --behavior update edits one comment on every push.\n\n" +
 			"github: the token is $GITHUB_TOKEN or $GH_TOKEN (pull-requests: write). --repo defaults to $GITHUB_REPOSITORY,\n" +
 			"  --pr to the pull request of $GITHUB_EVENT_PATH, --api-url to $GITHUB_API_URL (GitHub Enterprise Server works).\n" +
 			"gitlab: the token is $GITLAB_TOKEN (a project, group or personal access token with the api scope).\n" +

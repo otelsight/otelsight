@@ -1,7 +1,7 @@
-site_name: pipetest
+site_name: otelsight
 site_description: Unit tests for OpenTelemetry Collector pipeline configs, with the cost of every change on the pull request.
-site_url: https://paulojmdias.github.io/pipetest/
-repo_url: https://github.com/paulojmdias/pipetest
+site_url: https://otelsight.io/
+repo_url: https://github.com/otelsight/otelsight
 edit_uri: edit/main/docs/
 docs_dir: docs
 strict: true
@@ -25,9 +25,9 @@ extra_css: [assets/stylesheets/home.css]
 extra:
   social:
     - icon: fontawesome/brands/github
-      link: https://github.com/paulojmdias/pipetest
+      link: https://github.com/otelsight/otelsight
 
-copyright: pipetest is Apache 2.0 licensed
+copyright: otelsight is Apache 2.0 licensed
 
 markdown_extensions:
   - admonition

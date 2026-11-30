@@ -1,7 +1,7 @@
 # capture
 
 ```
-pipetest capture --input <file-exporter-output> -o <fixture> [--samples n] [--dedup] [--window d]
+otelsight capture --input <file-exporter-output> -o <fixture> [--samples n] [--dedup] [--window d]
   [--redact key:<attr-key> | hash:<attr-key> | regex:<pattern>]... [--no-default-redact]
   [--keep-keys patterns] [--keep-keys-from file] [--redact-config policy.yaml]
 ```
@@ -20,7 +20,7 @@ messages do not say which signal they hold.
   events and links, nested maps and lists) and, for `regex`, to log bodies:
   - `key:user.email` replaces the value with `"[REDACTED]"`;
   - `hash:user.id` replaces it with the first 12 hex characters of an HMAC-SHA256 keyed by
-    `$PIPETEST_HASH_KEY` (plain SHA-256, with a warning, without it), stable across runs, so joins
+    `$OTELSIGHT_HASH_KEY` (plain SHA-256, with a warning, without it), stable across runs, so joins
     and cardinality survive;
   - `regex:<pattern>` replaces matches inside string values and bodies with `"[REDACTED]"`.
 - Default redaction runs after your rules unless `--no-default-redact`: the values of keys like
@@ -44,7 +44,7 @@ volume         23.4 kB over 35s (from the first and last record timestamps): fix
 wrote fixtures/orders.otlp.json (logs)
 ```
 
-Review a capture before you commit it, and run `pipetest lint --fixtures 'fixtures/*'`: the PII
+Review a capture before you commit it, and run `otelsight lint --fixtures 'fixtures/*'`: the PII
 scan fails on values the rules would still redact. The defaults catch patterns, not every secret.
 
 ## Collecting fixtures in production
@@ -84,12 +84,12 @@ service:
 ```
 
 Run that Collector with `--feature-gates=exporter.file.nativeCompression`, then
-`pipetest capture --input logs.jsonl.zst --samples 100 --dedup -o fixtures/app.otlp.json`.
+`otelsight capture --input logs.jsonl.zst --samples 100 --dedup -o fixtures/app.otlp.json`.
 
-Prefer [`pipetest record`](record.md) where you can open a port: it needs no file access on the
+Prefer [`otelsight record`](record.md) where you can open a port: it needs no file access on the
 Collector and measures the volume while it listens.
 
-Capture what enters the pipeline (before your processors), because that is what pipetest replays.
+Capture what enters the pipeline (before your processors), because that is what otelsight replays.
 
 **Warning: the fan-out costs CPU and memory.** When a receiver feeds several pipelines and any
 consumer mutates data (the sampler and redaction both do), the Collector clones every batch for each

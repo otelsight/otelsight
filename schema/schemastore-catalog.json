@@ -1,22 +1,22 @@
 [
   {
-    "name": "pipetest",
-    "description": "pipetest test file: unit tests for OpenTelemetry Collector pipeline configs",
+    "name": "otelsight",
+    "description": "otelsight test file: unit tests for OpenTelemetry Collector pipeline configs",
     "fileMatch": [
-      "pipetest.yaml",
-      "pipetest.yml",
-      "*.pipetest.yaml",
-      "*.pipetest.yml"
+      "otelsight.yaml",
+      "otelsight.yml",
+      "*.otelsight.yaml",
+      "*.otelsight.yml"
     ],
-    "url": "https://raw.githubusercontent.com/paulojmdias/pipetest/main/schema/pipetest.schema.json"
+    "url": "https://raw.githubusercontent.com/otelsight/otelsight/main/schema/otelsight.schema.json"
   },
   {
-    "name": "pipetest settings",
-    "description": "pipetest CLI settings: flag defaults for pipetest commands",
+    "name": "otelsight settings",
+    "description": "otelsight CLI settings: flag defaults for otelsight commands",
     "fileMatch": [
-      "pipetest.settings.yaml",
-      "pipetest.settings.yml"
+      "otelsight.settings.yaml",
+      "otelsight.settings.yml"
     ],
-    "url": "https://raw.githubusercontent.com/paulojmdias/pipetest/main/schema/pipetest.settings.schema.json"
+    "url": "https://raw.githubusercontent.com/otelsight/otelsight/main/schema/otelsight.settings.schema.json"
   }
 ]

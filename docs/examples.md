@@ -1,13 +1,13 @@
 # Examples
 
 Every example is a directory in
-[`examples/`](https://github.com/paulojmdias/pipetest/tree/main/examples) that runs in CI
+[`examples/`](https://github.com/otelsight/otelsight/tree/main/examples) that runs in CI
 (`make examples` and the PR workflow). The files below are included from the repository as they
 are, so what you read is what runs. To try one:
 
 ```sh
-git clone https://github.com/paulojmdias/pipetest && cd pipetest/examples/operator
-pipetest run
+git clone https://github.com/otelsight/otelsight && cd otelsight/examples/operator
+otelsight run
 ```
 
 | Example | Config | Shows |
@@ -17,17 +17,17 @@ pipetest run
 | [Helm: collector chart](#helm-the-opentelemetry-collector-chart) | Helm values | the chart's `config` block, the `fanout` values file |
 | [Helm: kube-stack chart](#helm-the-opentelemetry-kube-stack-chart) | Helm values | one of several collectors, `values.yaml#daemon` |
 | [Operator](#the-opentelemetry-operator) | an `OpenTelemetryCollector` manifest | one of two resources, `collector.yaml#gateway` |
-| [Kubernetes recording](#recording-in-kubernetes) | manifests | `pipetest record` in a cluster |
+| [Kubernetes recording](#recording-in-kubernetes) | manifests | `otelsight record` in a cluster |
 | [Workflows](#workflows) | GitHub Actions, GitLab CI | the PR check, the MR check and a fixture refresh |
 
 ## basic
 
 Logs and traces through `filter`, `transform`, `redaction` and `attributes`, with OTLP JSON
 fixtures, compact `data:` fixtures and snapshots. `collector.no-health-filter.yaml` is the change
-the [README](https://github.com/paulojmdias/pipetest#readme) diffs.
+the [README](https://github.com/otelsight/otelsight#readme) diffs.
 
-```yaml title="examples/basic/pipetest.yaml"
---8<-- "examples/basic/pipetest.yaml"
+```yaml title="examples/basic/otelsight.yaml"
+--8<-- "examples/basic/otelsight.yaml"
 ```
 
 ## connectors
@@ -35,28 +35,28 @@ the [README](https://github.com/paulojmdias/pipetest#readme) diffs.
 A `routing` connector splits logs by namespace, `count` turns logs into metrics and
 `spanmetrics` turns spans into RED metrics; `output:` checks the pipeline a connector feeds.
 
-```yaml title="examples/connectors/pipetest.yaml"
---8<-- "examples/connectors/pipetest.yaml"
+```yaml title="examples/connectors/otelsight.yaml"
+--8<-- "examples/connectors/otelsight.yaml"
 ```
 
 ## Helm: the opentelemetry-collector chart
 
-The values file you pass to `helm install` is the config. pipetest reads its `config` block,
+The values file you pass to `helm install` is the config. otelsight reads its `config` block,
 merged over the chart's default `memory_limiter` and `batch`.
 
 ```yaml title="examples/helm/values.yaml"
 --8<-- "examples/helm/values.yaml"
 ```
 
-```yaml title="examples/helm/pipetest.yaml"
---8<-- "examples/helm/pipetest.yaml"
+```yaml title="examples/helm/otelsight.yaml"
+--8<-- "examples/helm/otelsight.yaml"
 ```
 
 To record real traffic, [`fanout`](fanout.md) writes a second values file; yours stays as it is:
 
 ```sh
-pipetest fanout --config values.yaml --endpoint pipetest-record.observability.svc:4317 --insecure -o pipetest-fanout.yaml
-helm upgrade <release> open-telemetry/opentelemetry-collector -f values.yaml -f pipetest-fanout.yaml
+otelsight fanout --config values.yaml --endpoint otelsight-record.observability.svc:4317 --insecure -o otelsight-fanout.yaml
+helm upgrade <release> open-telemetry/opentelemetry-collector -f values.yaml -f otelsight-fanout.yaml
 ```
 
 ## Helm: the opentelemetry-kube-stack chart
@@ -68,15 +68,15 @@ The kube-stack chart deploys several Collectors, each under `collectors.<name>.c
 --8<-- "examples/kube-stack/values.yaml"
 ```
 
-```yaml title="examples/kube-stack/pipetest.yaml"
---8<-- "examples/kube-stack/pipetest.yaml"
+```yaml title="examples/kube-stack/otelsight.yaml"
+--8<-- "examples/kube-stack/otelsight.yaml"
 ```
 
 The `fanout` values file has the same `collectors.daemon.config` path, so Helm merges it over yours:
 
 ```sh
-pipetest fanout --config values.yaml#daemon --endpoint pipetest-record.observability.svc:4317 --insecure -o pipetest-fanout.yaml
-helm upgrade <release> open-telemetry/opentelemetry-kube-stack -f values.yaml -f pipetest-fanout.yaml
+otelsight fanout --config values.yaml#daemon --endpoint otelsight-record.observability.svc:4317 --insecure -o otelsight-fanout.yaml
+helm upgrade <release> open-telemetry/opentelemetry-kube-stack -f values.yaml -f otelsight-fanout.yaml
 ```
 
 ## The OpenTelemetry Operator
@@ -88,20 +88,20 @@ test. No cluster or Operator is needed.
 --8<-- "examples/operator/collector.yaml"
 ```
 
-```yaml title="examples/operator/pipetest.yaml"
---8<-- "examples/operator/pipetest.yaml"
+```yaml title="examples/operator/otelsight.yaml"
+--8<-- "examples/operator/otelsight.yaml"
 ```
 
 A manifest has no overlay file, so `fanout` prints a snippet to merge into `spec.config`; apply it,
 record, then revert the commit:
 
 ```sh
-pipetest fanout --config collector.yaml#gateway --endpoint pipetest-record.observability.svc:4317 --insecure
+otelsight fanout --config collector.yaml#gateway --endpoint otelsight-record.observability.svc:4317 --insecure
 ```
 
 ## Recording in Kubernetes
 
-`pipetest record` as a Job next to the Collector, and the overlay that sends it a copy of the
+`otelsight record` as a Job next to the Collector, and the overlay that sends it a copy of the
 traffic. The steps are in [getting real telemetry](getting-real-telemetry.md).
 
 ```yaml title="examples/kubernetes/collector-fanout.yaml"
@@ -112,12 +112,12 @@ traffic. The steps are in [getting real telemetry](getting-real-telemetry.md).
 
 The PR check, with the config, fixtures, prices and rules in a [settings file](settings.md):
 
-```yaml title="examples/workflows/pipetest.yml"
---8<-- "examples/workflows/pipetest.yml"
+```yaml title="examples/workflows/otelsight.yml"
+--8<-- "examples/workflows/otelsight.yml"
 ```
 
-```yaml title="examples/workflows/pipetest.settings.yaml"
---8<-- "examples/workflows/pipetest.settings.yaml"
+```yaml title="examples/workflows/otelsight.settings.yaml"
+--8<-- "examples/workflows/otelsight.settings.yaml"
 ```
 
 On GitLab, the same settings file and an include of the template ([GitLab](gitlab.md)):

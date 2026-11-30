@@ -7,9 +7,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/paulojmdias/pipetest/internal/config"
-	"github.com/paulojmdias/pipetest/internal/fixture"
-	"github.com/paulojmdias/pipetest/internal/lint"
+	"github.com/otelsight/otelsight/internal/config"
+	"github.com/otelsight/otelsight/internal/fixture"
+	"github.com/otelsight/otelsight/internal/lint"
 )
 
 type lintFlags struct {
@@ -26,13 +26,13 @@ func newLint() *cobra.Command {
 		Use:   "lint --fixtures <glob> [--config <path>]",
 		Short: "Check a config against fixtures for conditions that never match and similar mistakes",
 		Long: "Lint runs the fixtures through each pipeline and reports:\n" +
-			"  unsupported-processor  a processor pipetest cannot build (error)\n" +
+			"  unsupported-processor  a processor otelsight cannot build (error)\n" +
 			"  ottl-never-matches     a filter or transform condition that matches no record reaching it\n" +
 			"  ottl-always-matches    a filter condition that matches every record: it drops everything\n" +
 			"  unknown-attribute      a condition reads an attribute no fixture has, with semconv rename hints\n" +
 			"  high-cardinality       an output attribute with more than --max-distinct values\n" +
 			"  fixture-processed      every fixture record already holds a value a processor writes: output, not input\n" +
-			"  ottl-unparsed          a condition pipetest could not evaluate\n" +
+			"  ottl-unparsed          a condition otelsight could not evaluate\n" +
 			"  pii                    a fixture value the redaction rules would still redact (error; on by default)\n" +
 			"Exit codes: 0 ok, 1 an error finding (or any finding with --strict), 2 usage or config error.",
 		Args: cobra.NoArgs,

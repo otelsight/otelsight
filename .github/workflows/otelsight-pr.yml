@@ -1,0 +1,40 @@
+# Dogfooding: every PR runs the example suites with the otelsight built from
+# the PR, diffs the example configs against the PR base on the committed
+# fixtures, and posts or updates one PR comment.
+name: otelsight on the examples
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: otelsight-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  otelsight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # diff reads the base config with git show
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Build otelsight from this PR
+        run: make build BIN="$RUNNER_TEMP/otelsight"
+      - name: otelsight diff and run
+        uses: ./
+        with:
+          binary: ${{ runner.temp }}/otelsight
+          # Config, fixtures, prices and rules: .github/otelsight.settings.yaml.
+          settings: .github/otelsight.settings.yaml
+          test-files: |
+            examples/basic/otelsight.yaml
+            examples/connectors/otelsight.yaml
+            examples/helm/otelsight.yaml
+            examples/kube-stack/otelsight.yaml
+            examples/operator/otelsight.yaml

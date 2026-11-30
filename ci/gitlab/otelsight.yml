@@ -1,0 +1,100 @@
+# otelsight for GitLab merge requests: runs the diff against the target
+# branch, the test files and the PII scan, and keeps one merge request note
+# up to date. Include it from your .gitlab-ci.yml:
+#
+#   include:
+#     - remote: https://raw.githubusercontent.com/otelsight/otelsight/v0.1.0/ci/gitlab/otelsight.yml
+#       inputs:
+#         test-files: otel/otelsight.yaml
+#
+# The note needs a GITLAB_TOKEN CI/CD variable (masked): a project access
+# token with the api scope and at least the Reporter role. The config,
+# fixtures, prices and rules come from otelsight.settings.yaml, or the inputs.
+# Docs: https://otelsight.io/gitlab/
+spec:
+  inputs:
+    version:
+      description: otelsight release to download (the job skips the download when otelsight is on PATH)
+      default: "0.1.0"
+    stage:
+      description: stage of the otelsight job
+      default: test
+    settings:
+      description: settings file (default otelsight.settings.yaml found by otelsight)
+      default: ""
+    config:
+      description: Collector config, Helm values or manifest (default from the settings file)
+      default: ""
+    fixtures:
+      description: glob of fixture files (default from the settings file)
+      default: ""
+    test-files:
+      description: test files to run, one per line
+      default: ""
+    fail-on:
+      description: --fail-on rules, like drop>30%,cost-up>$1000
+      default: ""
+    behavior:
+      description: update, new or delete-and-new
+      default: update
+      options: [update, new, delete-and-new]
+    comment:
+      description: post the report as a merge request note
+      type: boolean
+      default: true
+---
+otelsight:
+  stage: $[[ inputs.stage ]]
+  image: alpine:3.22
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  variables:
+    GIT_DEPTH: "0" # the diff reads the base config with git show
+    OTELSIGHT_VERSION: $[[ inputs.version ]]
+    OTELSIGHT_SETTINGS_FILE: $[[ inputs.settings ]]
+    OTELSIGHT_CONFIG: $[[ inputs.config ]]
+    OTELSIGHT_FIXTURES: $[[ inputs.fixtures ]]
+    OTELSIGHT_TEST_FILES: $[[ inputs.test-files ]]
+    OTELSIGHT_FAIL_ON: $[[ inputs.fail-on ]]
+    OTELSIGHT_BEHAVIOR: $[[ inputs.behavior ]]
+    OTELSIGHT_COMMENT: "$[[ inputs.comment ]]"
+  script:
+    - |
+      set -eu
+      if ! command -v otelsight >/dev/null; then
+        apk add --no-cache git >/dev/null
+        case "$(uname -m)" in x86_64) arch=amd64 ;; aarch64) arch=arm64 ;; *) echo "unsupported architecture $(uname -m)"; exit 2 ;; esac
+        v="${OTELSIGHT_VERSION#v}"
+        archive="otelsight_${v}_linux_${arch}.tar.gz"
+        url="${OTELSIGHT_DOWNLOAD_URL:-https://github.com/otelsight/otelsight/releases/download}/v${v}"
+        mkdir -p /tmp/otelsight && cd /tmp/otelsight
+        wget -q "$url/$archive" && wget -q "$url/checksums.txt"
+        grep " ${archive}\$" checksums.txt | sha256sum -c -
+        tar -xzf "$archive" otelsight && mv otelsight /usr/local/bin/
+        cd "$CI_PROJECT_DIR"
+      fi
+      otelsight version
+      [ -n "$OTELSIGHT_SETTINGS_FILE" ] && export OTELSIGHT_SETTINGS="$OTELSIGHT_SETTINGS_FILE"
+      set -- report --base "$CI_MERGE_REQUEST_DIFF_BASE_SHA" -o otelsight-report.md
+      [ -n "$OTELSIGHT_CONFIG" ] && set -- "$@" --config "$OTELSIGHT_CONFIG"
+      [ -n "$OTELSIGHT_FIXTURES" ] && set -- "$@" --fixtures "$OTELSIGHT_FIXTURES"
+      [ -n "$OTELSIGHT_FAIL_ON" ] && set -- "$@" --fail-on "$OTELSIGHT_FAIL_ON"
+      old_ifs="$IFS"
+      IFS='
+      '
+      for f in $OTELSIGHT_TEST_FILES; do
+        f="$(echo "$f" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+        [ -n "$f" ] && set -- "$@" --test-file "$f"
+      done
+      IFS="$old_ifs"
+      rc=0
+      otelsight "$@" || rc=$?
+      [ "$rc" -ge 2 ] && exit "$rc"
+      if [ "$OTELSIGHT_COMMENT" = "true" ]; then
+        otelsight comment gitlab --path otelsight-report.md --behavior "$OTELSIGHT_BEHAVIOR"
+      fi
+      exit "$rc"
+  artifacts:
+    when: always
+    expose_as: otelsight report
+    paths: [otelsight-report.md]

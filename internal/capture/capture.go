@@ -11,7 +11,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/paulojmdias/pipetest/internal/fixture"
+	"github.com/otelsight/otelsight/internal/fixture"
 )
 
 // Redacted replaces redacted values.

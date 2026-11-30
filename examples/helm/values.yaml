@@ -1,5 +1,5 @@
 # Values for the opentelemetry-collector Helm chart
-# (https://github.com/open-telemetry/opentelemetry-helm-charts). pipetest reads
+# (https://github.com/open-telemetry/opentelemetry-helm-charts). otelsight reads
 # the `config` block directly: no helm, no cluster. The chart's own default
 # processors (memory_limiter, batch) are filled in, as the chart merges them.
 mode: deployment
@@ -7,7 +7,7 @@ image:
   repository: otel/opentelemetry-collector-contrib
 presets:
   kubernetesAttributes:
-    enabled: true # adds receivers and k8s_attributes: pipetest replaces both
+    enabled: true # adds receivers and k8s_attributes: otelsight replaces both
 
 config:
   processors:

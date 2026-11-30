@@ -6,7 +6,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/paulojmdias/pipetest/internal/human"
+	"github.com/otelsight/otelsight/internal/human"
 )
 
 // Marker is the first line of the Markdown report; the GitHub Action finds

@@ -11,7 +11,7 @@ import (
 	"os"
 )
 
-// Signal is a telemetry signal pipetest can replay.
+// Signal is a telemetry signal otelsight can replay.
 type Signal string
 
 // The supported signals.

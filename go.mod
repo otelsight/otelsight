@@ -1,4 +1,4 @@
-module github.com/paulojmdias/pipetest
+module github.com/otelsight/otelsight
 
 go 1.26.0
 

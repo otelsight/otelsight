@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=../../schema/pipetest.schema.json
+# yaml-language-server: $schema=../../schema/otelsight.schema.json
 config: collector.yaml
 tests:
   - name: drops k8s health checks

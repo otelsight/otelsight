@@ -27,7 +27,7 @@ func TestRedactOptions(t *testing.T) {
 	if strings.Join(o.KeepKeys, ",") != "http.*,url.path,service.name,k8s.*" {
 		t.Errorf("keep keys %v", o.KeepKeys)
 	}
-	if !strings.Contains(warn.String(), "hash rules without $PIPETEST_HASH_KEY are plain SHA-256") || o.HashKey != nil {
+	if !strings.Contains(warn.String(), "hash rules without $OTELSIGHT_HASH_KEY are plain SHA-256") || o.HashKey != nil {
 		t.Errorf("warning %q, key %q", warn.String(), o.HashKey)
 	}
 
@@ -52,12 +52,12 @@ func TestRedactOptions(t *testing.T) {
 func TestCaptureAllowlist(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "f.otlp.json")
-	pipetest("capture", "--input", "../../testdata/capture/file-exporter.jsonl", "--keep-keys", "service.name,http.*", "-o", out).
+	otelsight("capture", "--input", "../../testdata/capture/file-exporter.jsonl", "--keep-keys", "service.name,http.*", "-o", out).
 		want(t, 0, "attributes outside the allowlist")
 	b, _ := os.ReadFile(out)
 	if strings.Contains(string(b), "user.email") || !strings.Contains(string(b), "http.request.method") {
 		t.Errorf("allowlist not applied:\n%s", b)
 	}
-	pipetest("capture", "--input", "../../testdata/capture/file-exporter.jsonl", "--keep-keys", "a[", "-o", out).want(t, 2, "keep key")
-	pipetest("record", "--out-dir", dir, "--keep-keys", "a[").want(t, 2, "keep key")
+	otelsight("capture", "--input", "../../testdata/capture/file-exporter.jsonl", "--keep-keys", "a[", "-o", out).want(t, 2, "keep key")
+	otelsight("record", "--out-dir", dir, "--keep-keys", "a[").want(t, 2, "keep key")
 }

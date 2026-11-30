@@ -1,0 +1,27 @@
+# Copy to .github/workflows/otelsight.yml in the repository that holds your
+# Collector config. Adjust the paths.
+name: otelsight
+
+on:
+  pull_request:
+    paths:
+      - "otel/**"
+
+permissions:
+  contents: read
+  pull-requests: write # post or update the otelsight comment
+
+jobs:
+  otelsight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # diff reads the base config with git show
+
+      # Diff the PR against its base, run the test suite, and post one comment.
+      # Config, fixtures, prices and rules come from otelsight.settings.yaml at
+      # the repository root (see otelsight.settings.yaml next to this file).
+      - uses: otelsight/otelsight@v0.1.0 # or a commit SHA
+        with:
+          test-files: otel/otelsight.yaml

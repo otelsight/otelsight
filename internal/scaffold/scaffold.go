@@ -11,8 +11,8 @@ import (
 
 	"go.opentelemetry.io/collector/pipeline"
 
-	"github.com/paulojmdias/pipetest/internal/config"
-	"github.com/paulojmdias/pipetest/internal/engine"
+	"github.com/otelsight/otelsight/internal/config"
+	"github.com/otelsight/otelsight/internal/engine"
 )
 
 // Skipped is a pipeline init wrote no test for, and why.
@@ -53,13 +53,13 @@ var samples = map[pipeline.Signal]string{
 
 // Generate builds the test file for cfg, whose path relative to the test
 // file is configPath. Entry pipelines (with a receiver that is not a
-// connector) get a test; one pipetest cannot build is skipped with its error.
+// connector) get a test; one otelsight cannot build is skipped with its error.
 func Generate(ctx context.Context, cfg *config.Collector, configPath string, reg engine.Registry) Result {
 	var b strings.Builder
-	fmt.Fprintf(&b, "# yaml-language-server: $schema=https://raw.githubusercontent.com/paulojmdias/pipetest/main/schema/pipetest.schema.json\n")
-	fmt.Fprintf(&b, "# Written by pipetest init. Replace each data: with records like your services send\n")
-	fmt.Fprintf(&b, "# (or capture real ones: pipetest capture / record), add expect: checks, then\n")
-	fmt.Fprintf(&b, "# pipetest run --update and review the golden files.\n")
+	fmt.Fprintf(&b, "# yaml-language-server: $schema=https://raw.githubusercontent.com/otelsight/otelsight/main/schema/otelsight.schema.json\n")
+	fmt.Fprintf(&b, "# Written by otelsight init. Replace each data: with records like your services send\n")
+	fmt.Fprintf(&b, "# (or capture real ones: otelsight capture / record), add expect: checks, then\n")
+	fmt.Fprintf(&b, "# otelsight run --update and review the golden files.\n")
 	fmt.Fprintf(&b, "config: %s\ntests:\n", strconv.Quote(configPath))
 	var r Result
 	names := cfg.PipelineNames()

@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/paulojmdias/pipetest/internal/human"
+	"github.com/otelsight/otelsight/internal/human"
 )
 
 // Rule is one --fail-on rule.

@@ -26,11 +26,11 @@ var reportForward = []string{"config", "fixtures", "base", "pipeline", "fail-on"
 func newReport() *cobra.Command {
 	var f reportFlags
 	cmd := &cobra.Command{
-		Use:   "report --base <git-ref> [--test-file <pipetest.yaml>]... [-o report.md]",
+		Use:   "report --base <git-ref> [--test-file <otelsight.yaml>]... [-o report.md]",
 		Short: "Write the pull request report: the diff against the base, the test files and the PII scan",
-		Long: "Report writes the Markdown that the GitHub Action and the GitLab template post: pipetest diff against the base\n" +
-			"ref, then one section per test file (pipetest run), then the PII scan of the fixtures (pipetest lint), with the\n" +
-			"footer last. Post it with pipetest comment. The diff flags are those of pipetest diff, settings file included.\n" +
+		Long: "Report writes the Markdown that the GitHub Action and the GitLab template post: otelsight diff against the base\n" +
+			"ref, then one section per test file (otelsight run), then the PII scan of the fixtures (otelsight lint), with the\n" +
+			"footer last. Post it with otelsight comment. The diff flags are those of otelsight diff, settings file included.\n" +
 			"Exit codes: 0 ok, 1 a --fail-on rule triggered, a test failed or the fixtures hold PII (the report is still\n" +
 			"written), 2 usage error.",
 		Args: cobra.NoArgs,
@@ -41,12 +41,12 @@ func newReport() *cobra.Command {
 	fl.String("fixtures", "", "glob of fixture files (default: the settings file's)")
 	fl.String("base", "", "git ref of the base config, like the target branch's commit (required)")
 	fl.StringSlice("pipeline", nil, "pipeline to compare, repeatable")
-	fl.String("fail-on", "", "rules that make the report fail, like pipetest diff --fail-on")
+	fl.String("fail-on", "", "rules that make the report fail, like otelsight diff --fail-on")
 	fl.Float64("cost-per-gb", 0, "price of one GB of OTLP output, enables the cost model")
 	fl.Float64("volume-factor", 0, "how many times a month of production traffic is larger than the fixtures")
 	fl.String("monthly-input", "", "OTLP the pipelines receive a month, like 50TB, or per signal")
 	fl.StringArray("exporter-cost", nil, "price per GB for one exporter, by ID or type, repeatable")
-	fl.String("collector-version", "", "the Collector release the config runs on: a note when pipetest's differs")
+	fl.String("collector-version", "", "the Collector release the config runs on: a note when otelsight's differs")
 	fl.StringArrayVar(&f.testFiles, "test-file", nil, "test file to run and report, repeatable")
 	fl.BoolVar(&f.pii, "pii-check", true, "scan the fixtures for personal or secret data")
 	fl.String("redact-config", "", "redaction policy file whose rules the PII scan also applies")
@@ -84,7 +84,7 @@ func doReport(cmd *cobra.Command, f reportFlags) error {
 		failedAny = true
 	default:
 		// Execute ends every error with a newline.
-		fmt.Fprintf(&b, "<!-- pipetest-diff -->\n### pipetest diff\n\npipetest diff failed (exit %d):\n\n```text\n%s```\n", code, errb.String())
+		fmt.Fprintf(&b, "<!-- otelsight-diff -->\n### otelsight diff\n\notelsight diff failed (exit %d):\n\n```text\n%s```\n", code, errb.String())
 		failedAny = true
 	}
 
@@ -114,7 +114,7 @@ func doReport(cmd *cobra.Command, f reportFlags) error {
 			b.WriteString("\n#### PII\n\n:white_check_mark: No personal or secret data found in the fixtures.\n")
 		} else {
 			failedAny = true
-			b.WriteString("\n#### PII\n\n> [!CAUTION]\n> The fixtures hold values that look like personal or secret data. Redact them with `pipetest capture`, " +
+			b.WriteString("\n#### PII\n\n> [!CAUTION]\n> The fixtures hold values that look like personal or secret data. Redact them with `otelsight capture`, " +
 				"or use documentation values (example.com, 192.0.2.0/24) for test data.\n\n```text\n" + text + "\n```\n")
 		}
 	}
@@ -162,7 +162,7 @@ func forwarded(cmd *cobra.Command, names ...string) []string {
 	return out
 }
 
-// combined runs pipetest with args and returns stdout and stderr together,
+// combined runs otelsight with args and returns stdout and stderr together,
 // without trailing newlines, and the exit code.
 func combined(ctx context.Context, args []string) (string, int) {
 	var buf bytes.Buffer

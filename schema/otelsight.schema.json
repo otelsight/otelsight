@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/paulojmdias/pipetest/main/schema/pipetest.schema.json",
-  "title": "pipetest test file",
+  "$id": "https://raw.githubusercontent.com/otelsight/otelsight/main/schema/otelsight.schema.json",
+  "title": "otelsight test file",
   "description": "Tests that replay OTLP JSON fixtures through OpenTelemetry Collector pipelines.",
   "type": "object",
   "additionalProperties": false,
@@ -24,7 +24,7 @@
     },
     "collector_version": {
       "type": "string",
-      "description": "The Collector release the config runs on (v0.166.0), or the path of its builder manifest. pipetest warns when its own release differs."
+      "description": "The Collector release the config runs on (v0.166.0), or the path of its builder manifest. otelsight warns when its own release differs."
     },
     "tests": {
       "type": "array",

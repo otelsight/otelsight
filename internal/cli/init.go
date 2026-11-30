@@ -9,10 +9,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/paulojmdias/pipetest/internal/config"
-	"github.com/paulojmdias/pipetest/internal/fixture"
-	"github.com/paulojmdias/pipetest/internal/runner"
-	"github.com/paulojmdias/pipetest/internal/scaffold"
+	"github.com/otelsight/otelsight/internal/config"
+	"github.com/otelsight/otelsight/internal/fixture"
+	"github.com/otelsight/otelsight/internal/runner"
+	"github.com/otelsight/otelsight/internal/scaffold"
 )
 
 // runTests runs the generated file; a seam, since its only error (the config
@@ -76,7 +76,7 @@ func doInit(cmd *cobra.Command, f initFlags) error {
 	out := cmd.OutOrStdout()
 	fmt.Fprintf(out, "wrote %s: %d tests\n", f.out, res.Tests)
 	if f.noRun {
-		fmt.Fprintf(out, "next: pipetest run --update %s\n", f.out)
+		fmt.Fprintf(out, "next: otelsight run --update %s\n", f.out)
 		return nil
 	}
 	file, _ := config.ParseTestFile(res.YAML)  // generated files always parse

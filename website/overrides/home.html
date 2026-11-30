@@ -9,23 +9,23 @@
       <p class="pt-eyebrow">Open source &middot; OpenTelemetry Collector</p>
       <h1>See what a Collector config change does <span>before it ships</span></h1>
       <p class="pt-lede">
-        pipetest replays real telemetry through your pipelines in CI and posts the result on the pull
+        otelsight replays real telemetry through your pipelines in CI and posts the result on the pull
         request: which records are dropped, which attributes disappear, and what it does to the bill.
       </p>
       <div class="pt-cta">
         <a class="md-button md-button--primary" href="{{ 'getting-started/' | url }}">Get started</a>
         <a class="md-button" href="{{ config.repo_url }}">View on GitHub</a>
       </div>
-      <pre class="pt-install"><code><span class="pt-prompt">$</span> go install github.com/paulojmdias/pipetest/cmd/pipetest@latest</code></pre>
+      <pre class="pt-install"><code><span class="pt-prompt">$</span> go install github.com/otelsight/otelsight/cmd/otelsight@latest</code></pre>
     </div>
 
-    <figure class="pt-comment" aria-label="A pipetest pull request comment">
+    <figure class="pt-comment" aria-label="A otelsight pull request comment">
       <header class="pt-comment__head">
         <span class="pt-avatar" aria-hidden="true"></span>
         <strong>github-actions</strong>&nbsp;commented
       </header>
       <div class="pt-comment__body">
-        <h3>pipetest diff</h3>
+        <h3>otelsight diff</h3>
         <p><span aria-hidden="true">&#128200;</span> <strong>Monthly estimate up $4,412</strong> ($8,370 &rarr; $12,782)<br>
           1 of 2 pipelines changed. Records out: 39 &rarr; 67 (+72%).</p>
         <div class="pt-callout">
@@ -42,7 +42,7 @@
           </table>
         </div>
         <p class="pt-details">At $0.30 per GB: the fixtures' 15.1 kB in and 12.9 kB out scale to 42.6 TB out a month, at 50 TB of OTLP input.</p>
-        <p class="pt-foot">pipetest v0.1.0 on Collector v0.166.0. This comment is updated on every push.</p>
+        <p class="pt-foot">otelsight v0.1.0 on Collector v0.166.0. This comment is updated on every push.</p>
       </div>
     </figure>
   </div>
@@ -52,9 +52,9 @@
 {% block content %}
 <section class="pt-section">
   <div class="pt-wrap">
-    <h2>What a pull request shows with pipetest</h2>
+    <h2>What a pull request shows with otelsight</h2>
     <p class="pt-sub">
-      pipetest runs your real processors on real telemetry, so every config change comes with its
+      otelsight runs your real processors on real telemetry, so every config change comes with its
       effect on the data and on the bill.
     </p>
     <div class="pt-grid pt-grid--3">
@@ -70,9 +70,9 @@
     <h2>How it works</h2>
     <ol class="pt-steps">
       <li><span class="pt-step">1</span><h3>Capture real telemetry</h3>
-        <p><code>pipetest record</code> or <code>capture</code> turns real traffic into fixtures, redacted before anything is written, with the volume it measured.</p></li>
+        <p><code>otelsight record</code> or <code>capture</code> turns real traffic into fixtures, redacted before anything is written, with the volume it measured.</p></li>
       <li><span class="pt-step">2</span><h3>Write tests, or let init write them</h3>
-        <p>Counts, OTTL conditions and snapshots, in a YAML file next to your config. <code>pipetest init</code> starts one for every pipeline.</p></li>
+        <p>Counts, OTTL conditions and snapshots, in a YAML file next to your config. <code>otelsight init</code> starts one for every pipeline.</p></li>
       <li><span class="pt-step">3</span><h3>Review the change on the PR</h3>
         <p>The GitHub Action or the GitLab include runs the tests, diffs the change against its base and keeps one comment up to date, with <code>--fail-on</code> rules that block a merge.</p></li>
     </ol>
@@ -89,7 +89,7 @@
       </p>
       <a class="md-button" href="{{ 'test-file/' | url }}">The test file</a>
     </div>
-<pre class="pt-code"><code><span class="c"># pipetest.yaml</span>
+<pre class="pt-code"><code><span class="c"># otelsight.yaml</span>
 <span class="k">config</span>: collector.yaml
 <span class="k">tests</span>:
   - <span class="k">name</span>: drops k8s health checks
@@ -115,9 +115,9 @@
       <a class="pt-card pt-card--link" href="{{ 'capture/' | url }}"><h3>PII safe by default</h3><p>Keyed hashes, allowlists and a team policy; a scan fails a PR that commits raw data.</p></a>
       <a class="pt-card pt-card--link" href="{{ 'helm/' | url }}"><h3>Helm and the Operator</h3><p>Point it at your values file or <code>OpenTelemetryCollector</code> manifest. No cluster needed.</p></a>
       <a class="pt-card pt-card--link" href="{{ 'upgrade/' | url }}"><h3>Collector upgrades</h3><p>Run the same suite on the next release and see what upstream changed.</p></a>
-      <a class="pt-card pt-card--link" href="{{ 'build/' | url }}"><h3>Your distribution</h3><p><code>pipetest build</code> reads your <code>ocb</code> manifest, custom processors included.</p></a>
+      <a class="pt-card pt-card--link" href="{{ 'build/' | url }}"><h3>Your distribution</h3><p><code>otelsight build</code> reads your <code>ocb</code> manifest, custom processors included.</p></a>
       <a class="pt-card pt-card--link" href="{{ 'action/' | url }}"><h3>GitHub and GitLab</h3><p>One comment per pull or merge request, updated on every push, readable on a phone.</p></a>
-      <a class="pt-card pt-card--link" href="{{ 'init/' | url }}"><h3>Start in one command</h3><p><code>pipetest init</code> writes a snapshot test for every pipeline.</p></a>
+      <a class="pt-card pt-card--link" href="{{ 'init/' | url }}"><h3>Start in one command</h3><p><code>otelsight init</code> writes a snapshot test for every pipeline.</p></a>
     </div>
   </div>
 </section>
@@ -127,13 +127,13 @@
     <h2>Add it to a pull request workflow</h2>
     <p class="pt-sub">
       One step in the workflow. The config, fixtures, prices and rules live in the repository, in a
-      settings file that pipetest on your laptop reads too.
+      settings file that otelsight on your laptop reads too.
     </p>
     <div class="pt-split pt-split--even">
-<pre class="pt-code"><code><span class="c"># .github/workflows/pipetest.yml</span>
+<pre class="pt-code"><code><span class="c"># .github/workflows/otelsight.yml</span>
 <span class="k">on</span>: pull_request
 <span class="k">jobs</span>:
-  <span class="k">pipetest</span>:
+  <span class="k">otelsight</span>:
     <span class="k">runs-on</span>: ubuntu-latest
     <span class="k">permissions</span>:
       <span class="k">contents</span>: read
@@ -141,9 +141,9 @@
     <span class="k">steps</span>:
       - <span class="k">uses</span>: actions/checkout@&lt;sha&gt;
         <span class="k">with</span>: { fetch-depth: 0 }
-      - <span class="k">uses</span>: paulojmdias/pipetest@v0.1.0
+      - <span class="k">uses</span>: otelsight/otelsight@v0.1.0
 </code></pre>
-<pre class="pt-code"><code><span class="c"># pipetest.settings.yaml</span>
+<pre class="pt-code"><code><span class="c"># otelsight.settings.yaml</span>
 <span class="k">config</span>: otel/collector.yaml
 <span class="k">fixtures</span>: otel/fixtures/*.otlp.json
 <span class="k">cost-per-gb</span>: 0.30
@@ -156,7 +156,7 @@
 </code></pre>
     </div>
     <p class="pt-sub">
-      Binaries for Linux and macOS, a container image (<code>ghcr.io/paulojmdias/pipetest</code>), signed
+      Binaries for Linux and macOS, a container image (<code>ghcr.io/otelsight/otelsight</code>), signed
       releases with SBOMs and build provenance. Apache 2.0.
     </p>
   </div>

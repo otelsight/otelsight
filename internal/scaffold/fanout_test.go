@@ -9,7 +9,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/paulojmdias/pipetest/internal/config"
+	"github.com/otelsight/otelsight/internal/config"
 )
 
 func load(t *testing.T, name, content string) (*config.Collector, string) {
@@ -52,16 +52,16 @@ func TestFanout(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.Exporters[FanoutExporter]["endpoint"] != "rec:4317" || len(got.Service.Pipelines) != 2 ||
-		strings.Join(got.Service.Pipelines["logs/pipetest-record"].Receivers, ",") != "filelog,otlp" ||
-		strings.Join(got.Service.Pipelines["traces/pipetest-record"].Receivers, ",") != "otlp" {
+		strings.Join(got.Service.Pipelines["logs/otelsight-record"].Receivers, ",") != "filelog,otlp" ||
+		strings.Join(got.Service.Pipelines["traces/otelsight-record"].Receivers, ",") != "otlp" {
 		t.Errorf("overlay:\n%s", b)
 	}
-	if strings.Contains(string(b), "insecure") || !strings.Contains(string(b), "#   otelcol --config "+path+" --config pipetest-fanout.yaml") || FanoutHint(c) != "a config to load as one more --config" {
+	if strings.Contains(string(b), "insecure") || !strings.Contains(string(b), "#   otelcol --config "+path+" --config otelsight-fanout.yaml") || FanoutHint(c) != "a config to load as one more --config" {
 		t.Errorf("header:\n%s", b)
 	}
 	// --pipeline picks the input of one pipeline, even one fed by a connector.
 	b, _ = Fanout(c, path, "rec:4317", []string{"logs/files"}, true)
-	if strings.Contains(string(b), "traces/pipetest-record") || strings.Contains(string(b), "- otlp\n") || !strings.Contains(string(b), "insecure: true") || !strings.Contains(string(b), "TLS is off (--insecure)") {
+	if strings.Contains(string(b), "traces/otelsight-record") || strings.Contains(string(b), "- otlp\n") || !strings.Contains(string(b), "insecure: true") || !strings.Contains(string(b), "TLS is off (--insecure)") {
 		t.Errorf("one pipeline:\n%s", b)
 	}
 	if b, err := Fanout(c, path, "rec:4317", []string{"logs/after"}, false); err == nil || !strings.Contains(err.Error(), "takes data from a receiver") {
@@ -75,7 +75,7 @@ func TestFanout(t *testing.T) {
 func TestFanoutWrapping(t *testing.T) {
 	pipes := "service: {pipelines: {logs: {receivers: [otlp]}}}"
 	for _, tc := range []struct{ file, content, sel, prefix, how, hint string }{
-		{"values.yaml", "config: {" + pipes + "}", "", "config:\n  exporters:", "open-telemetry/opentelemetry-collector -f VALUES -f pipetest-fanout.yaml", "a Helm values file"},
+		{"values.yaml", "config: {" + pipes + "}", "", "config:\n  exporters:", "open-telemetry/opentelemetry-collector -f VALUES -f otelsight-fanout.yaml", "a Helm values file"},
 		{"values.yaml", "alternateConfig: {" + pipes + "}", "", "alternateConfig:\n  exporters:", "open-telemetry/opentelemetry-collector -f VALUES", "a Helm values file"},
 		{"values.yaml", "collectors: {daemon: {config: {" + pipes + "}}}", "#daemon", "collectors:\n  daemon:\n    config:\n      exporters:", "open-telemetry/opentelemetry-kube-stack -f VALUES -f", "a Helm values file"},
 		{"cr.yaml", "kind: OpenTelemetryCollector\nmetadata: {name: gw}\nspec: {config: {" + pipes + "}}", "", "exporters:", "merge it into OpenTelemetryCollector gw", "a snippet to merge"},

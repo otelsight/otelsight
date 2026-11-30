@@ -1,4 +1,4 @@
-// Package upgrade builds pipetest against another Collector release and
+// Package upgrade builds otelsight against another Collector release and
 // compares every test's output between the two builds.
 package upgrade
 
@@ -13,13 +13,13 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/paulojmdias/pipetest/internal/diff"
-	"github.com/paulojmdias/pipetest/internal/fixture"
-	"github.com/paulojmdias/pipetest/internal/version"
+	"github.com/otelsight/otelsight/internal/diff"
+	"github.com/otelsight/otelsight/internal/fixture"
+	"github.com/otelsight/otelsight/internal/version"
 )
 
-// Module is pipetest's module path.
-const Module = "github.com/paulojmdias/pipetest"
+// Module is otelsight's module path.
+const Module = "github.com/otelsight/otelsight"
 
 // collectorModules are the module prefixes whose v0 releases move together.
 var collectorModules = []string{"go.opentelemetry.io/collector", "github.com/open-telemetry/opentelemetry-collector-contrib"}
@@ -41,7 +41,7 @@ func Exec(ctx context.Context, dir, name string, args ...string) ([]byte, error)
 // Options control a build.
 type Options struct {
 	To         string // the target Collector release, for example v0.167.0
-	Source     string // a pipetest source tree; empty: the running release from the module cache
+	Source     string // a otelsight source tree; empty: the running release from the module cache
 	Work       string // scratch directory
 	Run        Runner
 	Components []Component // processors and connectors to add, from a builder manifest
@@ -51,7 +51,7 @@ type Options struct {
 // GeneratedFile is where Build registers Components in the source copy.
 const GeneratedFile = "internal/engine/zz_manifest.go"
 
-// Build compiles pipetest with every Collector module at opts.To and returns
+// Build compiles otelsight with every Collector module at opts.To and returns
 // the binary's path. It needs the network to download modules.
 func Build(ctx context.Context, opts Options) (string, error) {
 	if !strings.HasPrefix(opts.To, "v0.") {
@@ -60,7 +60,7 @@ func Build(ctx context.Context, opts Options) (string, error) {
 	src := opts.Source
 	if src == "" {
 		if version.Version == "dev" {
-			return "", errors.New("a dev build does not know its source release: pass --source <pipetest checkout>")
+			return "", errors.New("a dev build does not know its source release: pass --source <otelsight checkout>")
 		}
 		out, err := opts.Run(ctx, opts.Work, "go", "mod", "download", "-json", Module+"@"+version.Version)
 		if err != nil {
@@ -110,9 +110,9 @@ func Build(ctx context.Context, opts Options) (string, error) {
 	if label == "" {
 		label = opts.To
 	}
-	bin := filepath.Join(opts.Work, "pipetest-"+label)
+	bin := filepath.Join(opts.Work, "otelsight-"+label)
 	ldflags := fmt.Sprintf("-X %s/internal/version.Collector=%s -X %s/internal/version.Version=%s+%s", Module, opts.To, Module, version.Version, label)
-	for _, step := range [][]string{args, {"mod", "tidy"}, {"build", "-ldflags", ldflags, "-o", bin, "./cmd/pipetest"}} {
+	for _, step := range [][]string{args, {"mod", "tidy"}, {"build", "-ldflags", ldflags, "-o", bin, "./cmd/otelsight"}} {
 		if _, err := opts.Run(ctx, dir, "go", step...); err != nil {
 			return "", err
 		}
@@ -129,7 +129,7 @@ func collector(path string) bool {
 	return false
 }
 
-// Entry is one test's output, as written by `pipetest outputs`.
+// Entry is one test's output, as written by `otelsight outputs`.
 type Entry struct {
 	Name      string `json:"name"`
 	Signal    string `json:"signal,omitempty"`
@@ -138,7 +138,7 @@ type Entry struct {
 	Error     string `json:"error,omitempty"`
 }
 
-// ManifestName is the manifest file `pipetest outputs` writes.
+// ManifestName is the manifest file `otelsight outputs` writes.
 const ManifestName = "manifest.json"
 
 // WriteManifest writes entries to dir.
@@ -169,7 +169,7 @@ func Outputs(ctx context.Context, run Runner, bin, testFile, dir string) ([]Entr
 // Compare builds a report with one row per test, from the outputs of the
 // current build (base) and the target build (head).
 func Compare(baseDir string, base []Entry, headDir string, head []Entry, cost diff.Cost) (*diff.Report, error) {
-	rep := &diff.Report{Title: "pipetest upgrade", Cost: cost}
+	rep := &diff.Report{Title: "otelsight upgrade", Cost: cost}
 	heads := map[string]Entry{}
 	for _, e := range head {
 		heads[e.Name] = e

@@ -1,7 +1,6 @@
-# yaml-language-server: $schema=../../schema/pipetest.schema.json
-# The config is the Helm values file itself. For an exact copy of what the
-# chart deploys, point config at `helm template` output instead (a ConfigMap).
-config: values.yaml
+# yaml-language-server: $schema=../../schema/otelsight.schema.json
+# The config is the daemon collector of the kube-stack values file.
+config: values.yaml#daemon
 tests:
   - name: drops health checks and debug logs
     pipeline: logs

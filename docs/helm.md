@@ -1,33 +1,33 @@
 # Helm and Kubernetes
 
 Most Collectors on Kubernetes are deployed with a Helm chart or the OpenTelemetry Operator, so the
-config is not a file of its own: it sits inside Helm values or a manifest. pipetest reads it from
+config is not a file of its own: it sits inside Helm values or a manifest. otelsight reads it from
 there. Point `config` (in a test file, `--config`, or the Action's `config` input) at the file you
 already keep in git:
 
-| You deploy with | Point pipetest at | It reads |
+| You deploy with | Point otelsight at | It reads |
 |---|---|---|
-| the `opentelemetry-collector` chart ([example](https://github.com/paulojmdias/pipetest/tree/main/examples/helm)) | your values file | `config`, merged over the chart's default `memory_limiter` and `batch`; or `alternateConfig` |
-| the `opentelemetry-kube-stack` chart ([example](https://github.com/paulojmdias/pipetest/tree/main/examples/kube-stack)) | your values file, `values.yaml#<collector>` | `collectors.<collector>.config` |
-| the OpenTelemetry Operator ([example](https://github.com/paulojmdias/pipetest/tree/main/examples/operator)) | the manifest | `spec.config` of the `OpenTelemetryCollector` (v1beta1 map or v1alpha1 string) |
+| the `opentelemetry-collector` chart ([example](https://github.com/otelsight/otelsight/tree/main/examples/helm)) | your values file | `config`, merged over the chart's default `memory_limiter` and `batch`; or `alternateConfig` |
+| the `opentelemetry-kube-stack` chart ([example](https://github.com/otelsight/otelsight/tree/main/examples/kube-stack)) | your values file, `values.yaml#<collector>` | `collectors.<collector>.config` |
+| the OpenTelemetry Operator ([example](https://github.com/otelsight/otelsight/tree/main/examples/operator)) | the manifest | `spec.config` of the `OpenTelemetryCollector` (v1beta1 map or v1alpha1 string) |
 | anything that renders a ConfigMap | `helm template` / `kustomize build` output | the ConfigMap key holding a config (the chart's `relay`) |
 
 No helm, kubectl or cluster is needed. When a file holds several configs (several collectors in
 one values file, several manifests), pick one with `#<name>`: the collector key, or the resource's
-`metadata.name`. pipetest prints where it found the config:
+`metadata.name`. otelsight prints where it found the config:
 
 ```
-$ pipetest run
+$ otelsight run
 info: config from Helm values config, with the chart's default memory_limiter and batch
 PASS  drops health checks and debug logs (3ms)
 ```
 
-Full examples, each with its `fanout` step for recording: [`examples/helm`](https://github.com/paulojmdias/pipetest/tree/main/examples/helm),
-[`examples/kube-stack`](https://github.com/paulojmdias/pipetest/tree/main/examples/kube-stack) and [`examples/operator`](https://github.com/paulojmdias/pipetest/tree/main/examples/operator).
+Full examples, each with its `fanout` step for recording: [`examples/helm`](https://github.com/otelsight/otelsight/tree/main/examples/helm),
+[`examples/kube-stack`](https://github.com/otelsight/otelsight/tree/main/examples/kube-stack) and [`examples/operator`](https://github.com/otelsight/otelsight/tree/main/examples/operator).
 
 ## What the chart adds, and why it does not matter here
 
-The chart merges your `config` over its defaults and its `presets`. pipetest tests processors and
+The chart merges your `config` over its defaults and its `presets`. otelsight tests processors and
 connectors, so only what touches them counts:
 
 - The default processors `memory_limiter` and `batch` are filled in, so your pipelines can name
@@ -42,7 +42,7 @@ For a byte-exact copy of what the chart deploys, test the rendered manifest inst
 
 ```sh
 helm template otel open-telemetry/opentelemetry-collector -f values.yaml > rendered.yaml
-pipetest run   # with config: rendered.yaml
+otelsight run   # with config: rendered.yaml
 ```
 
 ## In CI
@@ -51,11 +51,11 @@ pipetest run   # with config: rendered.yaml
 [GitHub Action](action.md) needs nothing more:
 
 ```yaml
-- uses: paulojmdias/pipetest@v0.1.0
+- uses: otelsight/otelsight@v0.1.0
   with:
     config: deploy/otel/values.yaml#daemon
     fixtures: deploy/otel/fixtures/*.otlp.json
-    test-files: deploy/otel/pipetest.yaml
+    test-files: deploy/otel/otelsight.yaml
 ```
 
 Templated values (`{{ .Values... }}` inside the config, or values split over several files)

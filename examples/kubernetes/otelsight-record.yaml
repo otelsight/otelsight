@@ -1,31 +1,31 @@
-# pipetest record in a cluster: a Pod that receives OTLP from a Collector for
+# otelsight record in a cluster: a Pod that receives OTLP from a Collector for
 # a bounded window, writes redacted fixtures and their .volume.json, then
 # stops. A small "files" container keeps the results until you copy them:
 #
-#   kubectl apply -f pipetest-record.yaml
-#   kubectl wait pod/pipetest-record --for=jsonpath='{.status.containerStatuses[?(@.name=="record")].state.terminated.reason}'=Completed --timeout=15m
-#   kubectl cp -c files pipetest-record:/out ./fixtures
-#   kubectl delete -f pipetest-record.yaml
+#   kubectl apply -f otelsight-record.yaml
+#   kubectl wait pod/otelsight-record --for=jsonpath='{.status.containerStatuses[?(@.name=="record")].state.terminated.reason}'=Completed --timeout=15m
+#   kubectl cp -c files otelsight-record:/out ./fixtures
+#   kubectl delete -f otelsight-record.yaml
 #
-# Review the files, run `pipetest lint --fixtures 'fixtures/*'`, commit.
+# Review the files, run `otelsight lint --fixtures 'fixtures/*'`, commit.
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: pipetest-redact
+  name: otelsight-redact
 data:
   # The team's redaction policy: the same file as in the repository.
-  pipetest-redact.yaml: |
+  otelsight-redact.yaml: |
     rules:
-      - hash:user.id      # stable, keyed by PIPETEST_HASH_KEY
+      - hash:user.id      # stable, keyed by OTELSIGHT_HASH_KEY
       - key:user.email
     default_rules: true
 ---
 apiVersion: v1
 kind: Pod
 metadata:
-  name: pipetest-record
+  name: otelsight-record
   labels:
-    app.kubernetes.io/name: pipetest-record
+    app.kubernetes.io/name: otelsight-record
 spec:
   restartPolicy: Never
   securityContext:
@@ -36,7 +36,7 @@ spec:
       type: RuntimeDefault
   containers:
     - name: record
-      image: ghcr.io/paulojmdias/pipetest:v0
+      image: ghcr.io/otelsight/otelsight:v0
       args:
         - record
         - --grpc=0.0.0.0:4317
@@ -48,12 +48,12 @@ spec:
         - --duration=10m
         - --inactivity-timeout=2m
         - --samples=200
-        - --redact-config=/policy/pipetest-redact.yaml
+        - --redact-config=/policy/otelsight-redact.yaml
       env:
-        - name: PIPETEST_HASH_KEY
+        - name: OTELSIGHT_HASH_KEY
           valueFrom:
             secretKeyRef:
-              name: pipetest-hash-key # kubectl create secret generic pipetest-hash-key --from-literal=key=$(openssl rand -hex 32)
+              name: otelsight-hash-key # kubectl create secret generic otelsight-hash-key --from-literal=key=$(openssl rand -hex 32)
               key: key
               optional: true
       ports:
@@ -88,15 +88,15 @@ spec:
       emptyDir: {}
     - name: policy
       configMap:
-        name: pipetest-redact
+        name: otelsight-redact
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: pipetest-record
+  name: otelsight-record
 spec:
   selector:
-    app.kubernetes.io/name: pipetest-record
+    app.kubernetes.io/name: otelsight-record
   ports:
     - { name: otlp-grpc, port: 4317, targetPort: otlp-grpc }
     - { name: otlp-http, port: 4318, targetPort: otlp-http }

@@ -1,6 +1,6 @@
 # Values for the opentelemetry-kube-stack Helm chart
 # (https://github.com/open-telemetry/opentelemetry-helm-charts), which deploys
-# several Collectors through the Operator. pipetest reads one of them:
+# several Collectors through the Operator. otelsight reads one of them:
 # values.yaml#daemon is collectors.daemon.config. No helm or cluster is needed.
 collectors:
   daemon:

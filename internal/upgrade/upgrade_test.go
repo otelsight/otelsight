@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/paulojmdias/pipetest/internal/diff"
-	"github.com/paulojmdias/pipetest/internal/version"
+	"github.com/otelsight/otelsight/internal/diff"
+	"github.com/otelsight/otelsight/internal/version"
 )
 
 func errContains(err error, want string) bool {
@@ -72,14 +72,14 @@ func TestBuild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bin != filepath.Join(work, "pipetest-v0.167.0") {
+	if bin != filepath.Join(work, "otelsight-v0.167.0") {
 		t.Errorf("bin = %s", bin)
 	}
 	calls := strings.Join(f.calls, "\n")
 	for _, want := range []string{
 		"go get go.opentelemetry.io/collector/processor/batchprocessor@v0.167.0 github.com/open-telemetry/opentelemetry-collector-contrib/processor/filterprocessor@v0.167.0\n",
 		"go mod tidy\n",
-		"go build -ldflags -X github.com/paulojmdias/pipetest/internal/version.Collector=v0.167.0 -X github.com/paulojmdias/pipetest/internal/version.Version=dev+v0.167.0 -o " + bin + " ./cmd/pipetest",
+		"go build -ldflags -X github.com/otelsight/otelsight/internal/version.Collector=v0.167.0 -X github.com/otelsight/otelsight/internal/version.Version=dev+v0.167.0 -o " + bin + " ./cmd/otelsight",
 	} {
 		if !strings.Contains(calls+"\n", want) {
 			t.Errorf("missing call %q in\n%s", want, calls)
@@ -102,7 +102,7 @@ func TestBuildFromModuleCache(t *testing.T) {
 	if _, err := Build(ctx, Options{To: "v0.167.0", Work: t.TempDir(), Run: f.run}); err != nil {
 		t.Fatal(err)
 	}
-	if f.calls[0] != "go mod download -json github.com/paulojmdias/pipetest@v0.1.0" {
+	if f.calls[0] != "go mod download -json github.com/otelsight/otelsight@v0.1.0" {
 		t.Errorf("first call = %s", f.calls[0])
 	}
 	for _, tc := range []struct{ name, download, fail, err string }{
@@ -172,7 +172,7 @@ func TestOutputs(t *testing.T) {
 		return nil, os.WriteFile(filepath.Join(args[3], ManifestName), b, 0o644)
 	}
 	dir := filepath.Join(t.TempDir(), "out")
-	es, err := Outputs(ctx, copyManifest, "bin", "/x/pipetest.yaml", dir)
+	es, err := Outputs(ctx, copyManifest, "bin", "/x/otelsight.yaml", dir)
 	if err != nil || len(es) != 1 || es[0].Name != "t" {
 		t.Fatalf("Outputs = %v, %v", es, err)
 	}
@@ -206,7 +206,7 @@ func TestCompare(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rep.Title != "pipetest upgrade" || len(rep.Pipelines) != 1 || rep.Pipelines[0].Changed != 1 {
+	if rep.Title != "otelsight upgrade" || len(rep.Pipelines) != 1 || rep.Pipelines[0].Changed != 1 {
 		t.Errorf("report = %+v", rep)
 	}
 	for _, tc := range []struct {

@@ -1,4 +1,4 @@
-pipetest diff
+otelsight diff
 
 logs/app: changed (28 records in)
   records out    14 -> 2 (-85.7%)

@@ -1,4 +1,4 @@
-// Package comment posts a pipetest report as a pull request comment on
+// Package comment posts a otelsight report as a pull request comment on
 // GitHub or a merge request note on GitLab, and finds the earlier one by the
 // marker the report starts with, so one comment stays up to date.
 package comment
@@ -48,7 +48,7 @@ func Marker(body string) (string, error) {
 	first, _, _ := strings.Cut(body, "\n")
 	first = strings.TrimSpace(first)
 	if !strings.HasPrefix(first, "<!--") || !strings.HasSuffix(first, "-->") {
-		return "", errors.New("the report does not start with a <!-- marker --> line: write it with pipetest report or diff --format markdown")
+		return "", errors.New("the report does not start with a <!-- marker --> line: write it with otelsight report or diff --format markdown")
 	}
 	return first, nil
 }

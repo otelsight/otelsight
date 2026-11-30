@@ -31,19 +31,19 @@ import (
 	"go.opentelemetry.io/collector/processor/batchprocessor"
 	"go.opentelemetry.io/collector/processor/memorylimiterprocessor"
 
-	"github.com/paulojmdias/pipetest/internal/fixture"
+	"github.com/otelsight/otelsight/internal/fixture"
 )
 
 // DocsURL is where the docs explain how to add a component to the registry.
-const DocsURL = "https://github.com/paulojmdias/pipetest/blob/main/docs/adding-a-processor.md"
+const DocsURL = "https://github.com/otelsight/otelsight/blob/main/docs/adding-a-processor.md"
 
-// Registry holds the component factories pipetest can build, fixed at compile time.
+// Registry holds the component factories otelsight can build, fixed at compile time.
 type Registry struct {
 	Processors map[component.Type]processor.Factory
 	Connectors map[component.Type]connector.Factory
 }
 
-// Factories a `pipetest build` binary adds from a builder manifest, in a
+// Factories a `otelsight build` binary adds from a builder manifest, in a
 // generated file of this package.
 var (
 	extraProcessors []processor.Factory
@@ -145,7 +145,7 @@ var volatile = map[string]fixture.Options{
 
 // InstanceID is the collector.instance.id components see, fixed so that
 // outputs that carry it stay byte-stable.
-const InstanceID = "pipetest"
+const InstanceID = "otelsight"
 
 // FlushEpoch is where the fake clock of a timed component starts, so the
 // timestamps it writes are the same on every run.
@@ -160,7 +160,7 @@ type schedule struct {
 
 // timed lists component types that only emit on a ticker. Their factories
 // take the clock from the create context (clockwork.FromContext), so
-// pipetest gives them a fake clock and fires the flushes itself after the
+// otelsight gives them a fake clock and fires the flushes itself after the
 // fixture: no waits, stable timestamps.
 var timed = map[string]func(component.Config) schedule{
 	// With cumulative temporality a new series is first exported as a zero
@@ -183,5 +183,5 @@ type UnsupportedError struct {
 }
 
 func (e *UnsupportedError) Error() string {
-	return fmt.Sprintf("%s %q (type %s) is not supported by pipetest; to add it, see %s", e.Kind, e.ID, e.ID.Type(), DocsURL)
+	return fmt.Sprintf("%s %q (type %s) is not supported by otelsight; to add it, see %s", e.Kind, e.ID, e.ID.Type(), DocsURL)
 }

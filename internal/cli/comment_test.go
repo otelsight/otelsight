@@ -18,7 +18,7 @@ func TestComment(t *testing.T) {
 	}
 	tmp := t.TempDir()
 	chdir(t, tmp)
-	report := write(t, filepath.Join(tmp, "r.md"), "<!-- pipetest-diff -->\n### pipetest diff\n")
+	report := write(t, filepath.Join(tmp, "r.md"), "<!-- otelsight-diff -->\n### otelsight diff\n")
 
 	var mu sync.Mutex
 	var calls []string
@@ -31,7 +31,7 @@ func TestComment(t *testing.T) {
 			w.WriteHeader(http.StatusForbidden)
 			fmt.Fprint(w, `{"message":"Resource not accessible by integration"}`)
 		case r.Method == http.MethodGet:
-			fmt.Fprint(w, `[{"id":5,"node_id":"N5","body":"<!-- pipetest-diff -->\nold"}]`)
+			fmt.Fprint(w, `[{"id":5,"node_id":"N5","body":"<!-- otelsight-diff -->\nold"}]`)
 		default:
 			fmt.Fprint(w, `{}`)
 		}
@@ -43,43 +43,43 @@ func TestComment(t *testing.T) {
 		return calls[len(calls)-1]
 	}
 
-	pipetest("comment", "github").want(t, 2, "--path is required")
-	pipetest("comment", "github", "--path", "nope.md").want(t, 2, "no such file")
-	pipetest("comment", "bitbucket", "--path", report).want(t, 2, `provider "bitbucket": want github or gitlab`)
-	pipetest("comment").want(t, 2, "accepts 1 arg")
+	otelsight("comment", "github").want(t, 2, "--path is required")
+	otelsight("comment", "github", "--path", "nope.md").want(t, 2, "no such file")
+	otelsight("comment", "bitbucket", "--path", report).want(t, 2, `provider "bitbucket": want github or gitlab`)
+	otelsight("comment").want(t, 2, "accepts 1 arg")
 
 	// GitHub.
-	pipetest("comment", "github", "--path", report).want(t, 2, "set $GITHUB_TOKEN")
+	otelsight("comment", "github", "--path", report).want(t, 2, "set $GITHUB_TOKEN")
 	t.Setenv("GH_TOKEN", "tok")
-	pipetest("comment", "github", "--path", report).want(t, 2, "pass --repo")
+	otelsight("comment", "github", "--path", report).want(t, 2, "pass --repo")
 	t.Setenv("GITHUB_REPOSITORY", "o/r")
-	pipetest("comment", "github", "--path", report).want(t, 2, "pass --pr")
+	otelsight("comment", "github", "--path", report).want(t, 2, "pass --pr")
 	t.Setenv("GITHUB_EVENT_PATH", filepath.Join(tmp, "missing.json"))
-	pipetest("comment", "github", "--path", report).want(t, 2, "event file")
+	otelsight("comment", "github", "--path", report).want(t, 2, "event file")
 	t.Setenv("GITHUB_EVENT_PATH", write(t, filepath.Join(tmp, "bad.json"), "{"))
-	pipetest("comment", "github", "--path", report).want(t, 2, "event file")
+	otelsight("comment", "github", "--path", report).want(t, 2, "event file")
 	t.Setenv("GITHUB_EVENT_PATH", write(t, filepath.Join(tmp, "push.json"), `{"ref":"refs/heads/main"}`))
-	pipetest("comment", "github", "--path", report).want(t, 2, "pass --pr")
+	otelsight("comment", "github", "--path", report).want(t, 2, "pass --pr")
 	t.Setenv("GITHUB_EVENT_PATH", write(t, filepath.Join(tmp, "pr.json"), `{"pull_request":{"number":9}}`))
 	t.Setenv("GITHUB_API_URL", srv.URL)
-	pipetest("comment", "github", "--path", report).want(t, 0, "updated comment 5")
+	otelsight("comment", "github", "--path", report).want(t, 0, "updated comment 5")
 	if got := last(); got != "PATCH /repos/o/r/issues/comments/5" {
 		t.Errorf("last call %s", got)
 	}
-	pipetest("comment", "github", "--path", report, "--repo", "x/fail", "--pr", "3", "--behavior", "new").
+	otelsight("comment", "github", "--path", report, "--repo", "x/fail", "--pr", "3", "--behavior", "new").
 		want(t, 2, "github: post comment: POST /repos/x/fail/issues/3/comments: 403 Forbidden: Resource not accessible by integration")
 
 	// GitLab.
-	pipetest("comment", "gitlab", "--path", report).want(t, 2, "set $GITLAB_TOKEN")
+	otelsight("comment", "gitlab", "--path", report).want(t, 2, "set $GITLAB_TOKEN")
 	t.Setenv("GITLAB_TOKEN", "glpat")
-	pipetest("comment", "gitlab", "--path", report).want(t, 2, "pass --project")
+	otelsight("comment", "gitlab", "--path", report).want(t, 2, "pass --project")
 	t.Setenv("CI_PROJECT_ID", "group/proj")
-	pipetest("comment", "gitlab", "--path", report).want(t, 2, "pass --merge-request")
+	otelsight("comment", "gitlab", "--path", report).want(t, 2, "pass --merge-request")
 	t.Setenv("CI_MERGE_REQUEST_IID", "4")
 	t.Setenv("CI_API_V4_URL", srv.URL+"/api/v4")
-	pipetest("comment", "gitlab", "--path", report, "--behavior", "delete-and-new").want(t, 0, "deleted comment 5", "posted a comment")
+	otelsight("comment", "gitlab", "--path", report, "--behavior", "delete-and-new").want(t, 0, "deleted comment 5", "posted a comment")
 	if got := last(); got != "POST /api/v4/projects/group%2Fproj/merge_requests/4/notes" {
 		t.Errorf("last call %s", got)
 	}
-	pipetest("comment", "gitlab", "--path", report, "--behavior", "hide-and-new").want(t, 2, "cannot hide comments")
+	otelsight("comment", "gitlab", "--path", report, "--behavior", "hide-and-new").want(t, 2, "cannot hide comments")
 }

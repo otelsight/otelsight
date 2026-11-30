@@ -5,8 +5,8 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-PKG       := github.com/paulojmdias/pipetest/...
-BIN       ?= $(CURDIR)/bin/pipetest
+PKG       := github.com/otelsight/otelsight/...
+BIN       ?= $(CURDIR)/bin/otelsight
 COVER_DIR := $(CURDIR)/.cover
 TOOLS_BIN := $(CURDIR)/.tools
 DOCS_VENV := $(CURDIR)/.venv-docs
@@ -82,13 +82,13 @@ test-race: ## tests with the race detector
 # fails below 100% of statements.
 cover: ## coverage, unit and e2e merged; fails below 100%
 	rm -rf $(COVER_DIR) && mkdir -p $(COVER_DIR)/unit $(COVER_DIR)/e2e
-	PIPETEST_E2E_COVERDIR=$(COVER_DIR)/e2e go test -cover -coverpkg=$(PKG) ./... -args -test.gocoverdir=$(COVER_DIR)/unit
+	OTELSIGHT_E2E_COVERDIR=$(COVER_DIR)/e2e go test -cover -coverpkg=$(PKG) ./... -args -test.gocoverdir=$(COVER_DIR)/unit
 	go tool covdata textfmt -i=$(COVER_DIR)/unit,$(COVER_DIR)/e2e -o $(COVER_DIR)/merged.out
 	@go tool cover -func=$(COVER_DIR)/merged.out | awk '/100.0%/ {next} {print} END {}' | grep -v '^total' || true
 	@go tool cover -func=$(COVER_DIR)/merged.out | tail -1 | tee /dev/stderr | grep -q '100.0%' || (echo "coverage is below 100%" >&2; exit 1)
 
-build: ## the pipetest binary (BIN=path to put it elsewhere)
-	go build -o $(BIN) ./cmd/pipetest
+build: ## the otelsight binary (BIN=path to put it elsewhere)
+	go build -o $(BIN) ./cmd/otelsight
 	$(BIN) version
 
 examples: build ## run every example suite with the binary

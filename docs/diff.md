@@ -1,7 +1,7 @@
 # diff
 
 ```
-pipetest diff --config <head> --fixtures <glob> (--base <git-ref> | --base-config <path>)
+otelsight diff --config <head> --fixtures <glob> (--base <git-ref> | --base-config <path>)
   [--pipeline <id>]... [--format text|markdown|json] [--fail-on <rules>]
   [--cost-per-gb <usd> [--monthly-input <size> | --volume-factor <n>]] [--set key=value]...
 ```
@@ -42,7 +42,7 @@ The volume factor is how many times a month of production traffic is larger than
   signal's traffic; a signal you leave out uses its measured volume, else 1x;
 - `--volume-factor N` sets the factor itself for every fixture (fixtures of one minute of one replica:
   60 x 24 x 30 = 43200);
-- without it, each fixture recorded by [`pipetest record`](record.md) uses its measured volume (its
+- without it, each fixture recorded by [`otelsight record`](record.md) uses its measured volume (its
   `.volume.json` file), and other fixtures count once.
 
 Amounts from $1,000 up are whole dollars with thousands separators. Without `--cost-per-gb` the cost
@@ -69,7 +69,7 @@ copies. Give exporters their own price per GB with `--exporter-cost` (by ID or t
 repeatable or comma-separated), and the rest cost `--cost-per-gb`:
 
 ```sh
-pipetest diff ... --cost-per-gb 0.30 --exporter-cost awss3/archive=0.02 --exporter-cost debug=0
+otelsight diff ... --cost-per-gb 0.30 --exporter-cost awss3/archive=0.02 --exporter-cost debug=0
 ```
 
 Connectors are not exporters here: what a pipeline passes to `routing`, `forward` or `count` is
@@ -121,5 +121,5 @@ Examples:
 ## Formats
 
 `text` for terminals, `json` for scripts, `markdown` for PR comments: it starts with the marker
-`<!-- pipetest-diff -->` (the Action finds its comment by it), then a summary table, then one
+`<!-- otelsight-diff -->` (the Action finds its comment by it), then a summary table, then one
 collapsed `<details>` block per changed pipeline.

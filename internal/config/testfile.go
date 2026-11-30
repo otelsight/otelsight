@@ -12,19 +12,19 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/paulojmdias/pipetest/internal/fixture"
+	"github.com/otelsight/otelsight/internal/fixture"
 )
 
-// DefaultTestFile is the test file `pipetest run` reads without an argument.
-const DefaultTestFile = "pipetest.yaml"
+// DefaultTestFile is the test file `otelsight run` reads without an argument.
+const DefaultTestFile = "otelsight.yaml"
 
-// File is a pipetest test file.
+// File is a otelsight test file.
 type File struct {
 	Dir    string   `yaml:"-"` // directory of the file; relative paths start here
 	Config string   `yaml:"config"`
 	Set    []string `yaml:"set"`
 	// CollectorVersion is the release the config runs on: a version, or a
-	// builder manifest path. pipetest warns when its own release differs.
+	// builder manifest path. otelsight warns when its own release differs.
 	CollectorVersion string `yaml:"collector_version"`
 	Tests            []Test `yaml:"tests"`
 }

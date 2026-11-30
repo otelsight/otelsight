@@ -16,9 +16,9 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/paulojmdias/pipetest/internal/cli"
-	"github.com/paulojmdias/pipetest/internal/config"
-	"github.com/paulojmdias/pipetest/internal/fixture"
+	"github.com/otelsight/otelsight/internal/cli"
+	"github.com/otelsight/otelsight/internal/config"
+	"github.com/otelsight/otelsight/internal/fixture"
 )
 
 const root = "../.."
@@ -105,10 +105,10 @@ func schemaKeys(t *testing.T, obj map[string]any) []string {
 	return out
 }
 
-// TestSchemaMatchesTestFile keeps schema/pipetest.schema.json and the Go
+// TestSchemaMatchesTestFile keeps schema/otelsight.schema.json and the Go
 // types of the test file in step.
 func TestSchemaMatchesTestFile(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join(root, "schema", "pipetest.schema.json"))
+	b, err := os.ReadFile(filepath.Join(root, "schema", "otelsight.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,11 +139,11 @@ func TestSchemaMatchesTestFile(t *testing.T) {
 	}
 }
 
-// TestBinaryLinksCodecs checks the pipetest binary itself, not a test
+// TestBinaryLinksCodecs checks the otelsight binary itself, not a test
 // binary: a Collector's otlp exporter sends gzip by default, and a codec
 // registered only by a test file would hide a recorder that rejects it.
 func TestBinaryLinksCodecs(t *testing.T) {
-	out, err := exec.Command("go", "list", "-deps", "../../cmd/pipetest").Output()
+	out, err := exec.Command("go", "list", "-deps", "../../cmd/otelsight").Output()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +157,7 @@ func TestBinaryLinksCodecs(t *testing.T) {
 		"go.opentelemetry.io/collector/config/configgrpc/internal/grpccompression/snappy",
 	} {
 		if !deps[pkg] {
-			t.Errorf("cmd/pipetest does not link %s", pkg)
+			t.Errorf("cmd/otelsight does not link %s", pkg)
 		}
 	}
 }
@@ -167,7 +167,7 @@ func TestBinaryLinksCodecs(t *testing.T) {
 func TestDocsLinks(t *testing.T) {
 	files, _ := filepath.Glob(filepath.Join(root, "docs", "*.md"))
 	link := regexp.MustCompile(`\]\(([^)\s]+)\)`)
-	gh := regexp.MustCompile(`^https://github\.com/paulojmdias/pipetest/(?:blob|tree)/main/(.+)$`)
+	gh := regexp.MustCompile(`^https://github\.com/otelsight/otelsight/(?:blob|tree)/main/(.+)$`)
 	for _, f := range files {
 		b, err := os.ReadFile(f)
 		if err != nil {
@@ -197,11 +197,11 @@ func TestDocsLinks(t *testing.T) {
 	}
 }
 
-// TestSettingsSchemaMatchesFlags keeps schema/pipetest.settings.schema.json
+// TestSettingsSchemaMatchesFlags keeps schema/otelsight.settings.schema.json
 // in step with the CLI: a section per command holding its flags, and every
 // flag at the top level.
 func TestSettingsSchemaMatchesFlags(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join(root, "schema", "pipetest.settings.schema.json"))
+	b, err := os.ReadFile(filepath.Join(root, "schema", "otelsight.settings.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

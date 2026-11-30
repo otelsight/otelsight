@@ -1,11 +1,11 @@
-// Command pipetest unit tests OpenTelemetry Collector pipeline configs.
+// Command otelsight unit tests OpenTelemetry Collector pipeline configs.
 package main
 
 import (
 	"context"
 	"os"
 
-	"github.com/paulojmdias/pipetest/internal/cli"
+	"github.com/otelsight/otelsight/internal/cli"
 )
 
 func main() {

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/paulojmdias/pipetest/internal/config"
-	"github.com/paulojmdias/pipetest/internal/engine"
+	"github.com/otelsight/otelsight/internal/config"
+	"github.com/otelsight/otelsight/internal/engine"
 )
 
 func TestGenerate(t *testing.T) {

@@ -1,13 +1,13 @@
 # coverage
 
 ```
-pipetest coverage --config <path> --fixtures <glob> [--pipeline <id>]... [--format text|json] [--strict]
+otelsight coverage --config <path> --fixtures <glob> [--pipeline <id>]... [--format text|json] [--strict]
 ```
 
 Tests are only as good as the records in the fixtures. `coverage` shows what they exercise:
 
 ```
-$ pipetest coverage --config collector.yaml --fixtures 'fixtures/*.otlp.json'
+$ otelsight coverage --config collector.yaml --fixtures 'fixtures/*.otlp.json'
 logs/app: 56 records in, from 3 fixtures
   memory_limiter               56 -> 56
   filter/health                56 -> 28 (-28)

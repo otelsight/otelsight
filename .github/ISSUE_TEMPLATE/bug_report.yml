@@ -1,15 +1,15 @@
 name: Bug report
-description: pipetest does something wrong
+description: otelsight does something wrong
 labels: [bug]
 body:
   - type: markdown
     attributes:
-      value: Thanks for reporting. Please never paste real telemetry with personal data; run it through `pipetest capture` first.
+      value: Thanks for reporting. Please never paste real telemetry with personal data; run it through `otelsight capture` first.
   - type: input
     id: version
     attributes:
-      label: pipetest version
-      description: Output of `pipetest version`.
+      label: otelsight version
+      description: Output of `otelsight version`.
     validations:
       required: true
   - type: textarea

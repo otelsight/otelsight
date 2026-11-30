@@ -1,5 +1,5 @@
-name: pipetest
-description: Diff OpenTelemetry Collector pipeline output between the PR base and head, run pipetest suites, and post one PR comment.
+name: otelsight
+description: Diff OpenTelemetry Collector pipeline output between the PR base and head, run otelsight suites, and post one PR comment.
 author: paulojmdias
 branding:
   icon: check-circle
@@ -9,16 +9,16 @@ inputs:
   config:
     description: >-
       Path of the Collector config to diff (or Helm values, or a manifest), relative to the
-      repository root. Empty: the one pipetest.settings.yaml names.
+      repository root. Empty: the one otelsight.settings.yaml names.
     required: false
     default: ""
   fixtures:
-    description: "Glob of fixture files. Empty: the one pipetest.settings.yaml names."
+    description: "Glob of fixture files. Empty: the one otelsight.settings.yaml names."
     required: false
     default: ""
   settings:
     description: >-
-      pipetest settings file. Empty: pipetest.settings.yaml at the repository root, when there is
+      otelsight settings file. Empty: otelsight.settings.yaml at the repository root, when there is
       one. Inputs win over it.
     required: false
     default: ""
@@ -44,7 +44,7 @@ inputs:
   volume-factor:
     description: >-
       How many times a month of production traffic is larger than the fixtures. Empty: the volume
-      `pipetest record` measured for each fixture (its .volume.json file), else 1.
+      `otelsight record` measured for each fixture (its .volume.json file), else 1.
     required: false
     default: ""
   exporter-costs:
@@ -61,15 +61,15 @@ inputs:
     required: false
     default: ""
   test-files:
-    description: pipetest test files to run, one per line. Their results join the comment, and a failing test fails the step.
+    description: otelsight test files to run, one per line. Their results join the comment, and a failing test fails the step.
     required: false
     default: ""
   pii-check:
-    description: Scan the fixtures for personal or secret data (pipetest lint --fixtures); findings fail the step.
+    description: Scan the fixtures for personal or secret data (otelsight lint --fixtures); findings fail the step.
     required: false
     default: "true"
   collector-version:
-    description: The Collector release the config runs on (v0.160.0) or the path of its builder manifest; the comment notes a drift from the release pipetest is built on.
+    description: The Collector release the config runs on (v0.160.0) or the path of its builder manifest; the comment notes a drift from the release otelsight is built on.
     required: false
     default: ""
   redact-config:
@@ -77,7 +77,7 @@ inputs:
     required: false
     default: ""
   version:
-    description: pipetest release to download, for example v0.1.0. Default the latest release.
+    description: otelsight release to download, for example v0.1.0. Default the latest release.
     required: false
     default: latest
   verify-provenance:
@@ -85,7 +85,7 @@ inputs:
     required: false
     default: "true"
   binary:
-    description: Path of a pipetest binary to use instead of downloading a release (for example one built from source in the same job).
+    description: Path of a otelsight binary to use instead of downloading a release (for example one built from source in the same job).
     required: false
     default: ""
   comment:
@@ -94,7 +94,7 @@ inputs:
     default: "true"
   behavior:
     description: >-
-      How the comment is posted: update (edit the existing pipetest comment, the default), new (always
+      How the comment is posted: update (edit the existing otelsight comment, the default), new (always
       post), delete-and-new (delete old ones, then post) or hide-and-new (minimize old ones as outdated,
       then post).
     required: false
@@ -115,7 +115,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - name: Install pipetest
+    - name: Install otelsight
       id: install
       shell: bash
       env:
@@ -125,11 +125,11 @@ runs:
         INPUT_VERIFY_PROVENANCE: ${{ inputs.verify-provenance }}
       run: '"$GITHUB_ACTION_PATH/action/install.sh"'
 
-    - name: Run pipetest
+    - name: Run otelsight
       id: run
       shell: bash
       env:
-        PIPETEST: ${{ steps.install.outputs.path }}
+        OTELSIGHT: ${{ steps.install.outputs.path }}
         INPUT_SETTINGS: ${{ inputs.settings }}
         INPUT_CONFIG: ${{ inputs.config }}
         INPUT_FIXTURES: ${{ inputs.fixtures }}
@@ -151,15 +151,15 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.github-token }}
-        PIPETEST: ${{ steps.install.outputs.path }}
+        OTELSIGHT: ${{ steps.install.outputs.path }}
         PR: ${{ github.event.pull_request.number }}
         REPORT: ${{ steps.run.outputs.report }}
         BEHAVIOR: ${{ inputs.behavior }}
-      run: '"$PIPETEST" comment github --path "$REPORT" --pr "$PR" --behavior "$BEHAVIOR"'
+      run: '"$OTELSIGHT" comment github --path "$REPORT" --pr "$PR" --behavior "$BEHAVIOR"'
 
     - name: Fail on rules or tests
       if: ${{ steps.run.outputs.failed == 'true' }}
       shell: bash
       run: |
-        echo "::error::pipetest: a --fail-on rule triggered or a test failed; see the report"
+        echo "::error::otelsight: a --fail-on rule triggered or a test failed; see the report"
         exit 1

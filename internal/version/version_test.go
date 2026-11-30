@@ -8,7 +8,7 @@ import (
 
 func TestString(t *testing.T) {
 	got := String()
-	for _, want := range []string{"pipetest dev", "commit none", "collector " + Collector} {
+	for _, want := range []string{"otelsight dev", "commit none", "collector " + Collector} {
 		if !strings.Contains(got, want) {
 			t.Errorf("String() = %q, missing %q", got, want)
 		}

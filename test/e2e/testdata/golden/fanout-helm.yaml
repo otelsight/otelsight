@@ -1,13 +1,13 @@
-# pipetest fanout: copies what enters the processors of values.yaml to pipetest record at pipetest-record.observability.svc:4317.
+# otelsight fanout: copies what enters the processors of values.yaml to otelsight record at otelsight-record.observability.svc:4317.
 # Load it next to the config, on ONE replica, only while recording:
-#   helm upgrade <release> open-telemetry/opentelemetry-collector -f values.yaml -f pipetest-fanout.yaml
+#   helm upgrade <release> open-telemetry/opentelemetry-collector -f values.yaml -f otelsight-fanout.yaml
 # Each pipeline below has the same receivers as yours and no processors, so the
 # recorder sees the data your processors receive. Your own pipelines are unchanged.
 # TLS is off (--insecure): for a recorder inside the cluster only.
 config:
   exporters:
-    otlp_grpc/pipetest-record:
-      endpoint: pipetest-record.observability.svc:4317
+    otlp_grpc/otelsight-record:
+      endpoint: otelsight-record.observability.svc:4317
       retry_on_failure:
         enabled: false
       sending_queue:
@@ -16,8 +16,8 @@ config:
         insecure: true
   service:
     pipelines:
-      logs/pipetest-record:
+      logs/otelsight-record:
         exporters:
-          - otlp_grpc/pipetest-record
+          - otlp_grpc/otelsight-record
         receivers:
           - otlp

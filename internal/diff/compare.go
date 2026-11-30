@@ -9,9 +9,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/paulojmdias/pipetest/internal/config"
-	"github.com/paulojmdias/pipetest/internal/engine"
-	"github.com/paulojmdias/pipetest/internal/fixture"
+	"github.com/otelsight/otelsight/internal/config"
+	"github.com/otelsight/otelsight/internal/engine"
+	"github.com/otelsight/otelsight/internal/fixture"
 )
 
 // Cardinality warning thresholds: a key whose distinct value count grew more
@@ -114,7 +114,7 @@ func Compare(ctx context.Context, base, head *config.Collector, fixtures []fixtu
 		return nil, err
 	}
 	opts.Cost = opts.Cost.withBasis(fixtures)
-	rep := &Report{Title: "pipetest diff", Cost: opts.Cost}
+	rep := &Report{Title: "otelsight diff", Cost: opts.Cost}
 	for _, name := range names {
 		var sig fixture.Signal
 		var in []fixture.Named

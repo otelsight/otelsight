@@ -1,15 +1,15 @@
 version: 2
 
-project_name: pipetest
+project_name: otelsight
 
 before:
   hooks:
     - go mod tidy
 
 builds:
-  - id: pipetest
-    main: ./cmd/pipetest
-    binary: pipetest
+  - id: otelsight
+    main: ./cmd/otelsight
+    binary: otelsight
     env:
       - CGO_ENABLED=0
     goos: [linux, darwin]
@@ -18,11 +18,11 @@ builds:
       - -trimpath
     ldflags:
       - -s -w
-      - -X github.com/paulojmdias/pipetest/internal/version.Version={{ .Tag }}
-      - -X github.com/paulojmdias/pipetest/internal/version.Commit={{ .ShortCommit }}
+      - -X github.com/otelsight/otelsight/internal/version.Version={{ .Tag }}
+      - -X github.com/otelsight/otelsight/internal/version.Commit={{ .ShortCommit }}
 
 archives:
-  - id: pipetest
+  - id: otelsight
     formats: [tar.gz]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     files:
@@ -31,7 +31,7 @@ archives:
 
 dockers_v2:
   - images:
-      - ghcr.io/paulojmdias/pipetest
+      - ghcr.io/otelsight/otelsight
     tags:
       - "{{ .Version }}"
       - "{{ if not .Prerelease }}v{{ .Major }}{{ end }}"
@@ -40,7 +40,7 @@ dockers_v2:
       - linux/amd64
       - linux/arm64
     labels:
-      org.opencontainers.image.source: https://github.com/paulojmdias/pipetest
+      org.opencontainers.image.source: https://github.com/otelsight/otelsight
       org.opencontainers.image.description: Unit tests for OpenTelemetry Collector pipeline configs
       org.opencontainers.image.licenses: Apache-2.0
       org.opencontainers.image.version: "{{ .Version }}"

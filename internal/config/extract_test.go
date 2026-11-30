@@ -109,7 +109,7 @@ func TestLoadExtracted(t *testing.T) {
 collectors:
   daemon:
     config:
-      processors: {attributes: {actions: [{key: a, value: "${env:PIPETEST_TEST_VALUE}", action: insert}]}}
+      processors: {attributes: {actions: [{key: a, value: "${env:OTELSIGHT_TEST_VALUE}", action: insert}]}}
       service: {pipelines: {logs: {processors: [attributes]}}}
   cluster:
     config:
@@ -118,7 +118,7 @@ collectors:
 	if err := os.WriteFile(p, []byte(values), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PIPETEST_TEST_VALUE", "x")
+	t.Setenv("OTELSIGHT_TEST_VALUE", "x")
 	c, err := Load(context.Background(), p+"#daemon", []string{"processors::attributes::actions::0::value=y"})
 	if err != nil {
 		t.Fatal(err)

@@ -206,7 +206,7 @@ func at(i int, s, field string) (pcommon.Timestamp, error) {
 
 // derived is a stable ID from a seed: the same fixture gives the same IDs.
 func derived(seed string, n int) []byte {
-	sum := sha256.Sum256([]byte("pipetest/" + seed))
+	sum := sha256.Sum256([]byte("otelsight/" + seed))
 	return sum[:n]
 }
 

@@ -1,4 +1,4 @@
-// Package e2e builds the pipetest binary and runs it against the examples
+// Package e2e builds the otelsight binary and runs it against the examples
 // and testdata, checking exit codes and output. Run with -update to rewrite
 // the CLI golden outputs in testdata/golden.
 package e2e
@@ -18,11 +18,11 @@ import (
 var update = flag.Bool("update", false, "rewrite the CLI golden outputs")
 
 var (
-	bin  string // the pipetest binary under test
+	bin  string // the otelsight binary under test
 	root string // the repository root
 )
 
-// TestMain builds the binary once. With PIPETEST_E2E_COVERDIR set, the
+// TestMain builds the binary once. With OTELSIGHT_E2E_COVERDIR set, the
 // binary is built with -cover and writes coverage there, for the merged
 // coverage gate (`make cover`).
 func TestMain(m *testing.M) {
@@ -41,17 +41,17 @@ func setup(m *testing.M) (int, error) {
 		return 0, err
 	}
 	root = filepath.Clean(filepath.Join(wd, "..", ".."))
-	dir, err := os.MkdirTemp("", "pipetest-e2e-")
+	dir, err := os.MkdirTemp("", "otelsight-e2e-")
 	if err != nil {
 		return 0, err
 	}
 	defer os.RemoveAll(dir)
-	bin = filepath.Join(dir, "pipetest")
+	bin = filepath.Join(dir, "otelsight")
 	args := []string{"build", "-o", bin}
-	if os.Getenv("PIPETEST_E2E_COVERDIR") != "" {
-		args = append(args, "-cover", "-coverpkg=github.com/paulojmdias/pipetest/...")
+	if os.Getenv("OTELSIGHT_E2E_COVERDIR") != "" {
+		args = append(args, "-cover", "-coverpkg=github.com/otelsight/otelsight/...")
 	}
-	cmd := exec.Command("go", append(args, "./cmd/pipetest")...)
+	cmd := exec.Command("go", append(args, "./cmd/otelsight")...)
 	cmd.Dir = root
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return 0, fmt.Errorf("go build: %v\n%s", err, out)
@@ -65,19 +65,19 @@ type result struct {
 	stderr string
 }
 
-// pipetest runs the binary in dir.
-func pipetest(t *testing.T, dir string, args ...string) result {
+// otelsight runs the binary in dir.
+func otelsight(t *testing.T, dir string, args ...string) result {
 	t.Helper()
-	return pipetestEnv(t, dir, nil, args...)
+	return otelsightEnv(t, dir, nil, args...)
 }
 
-// pipetestEnv runs the binary in dir with extra environment variables.
-func pipetestEnv(t *testing.T, dir string, env []string, args ...string) result {
+// otelsightEnv runs the binary in dir with extra environment variables.
+func otelsightEnv(t *testing.T, dir string, env []string, args ...string) result {
 	t.Helper()
 	cmd := exec.Command(bin, args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), env...)
-	if d := os.Getenv("PIPETEST_E2E_COVERDIR"); d != "" {
+	if d := os.Getenv("OTELSIGHT_E2E_COVERDIR"); d != "" {
 		cmd.Env = append(cmd.Env, "GOCOVERDIR="+d)
 	}
 	var out, errb bytes.Buffer
@@ -151,18 +151,18 @@ func read(t *testing.T, p string) string {
 }
 
 func TestVersion(t *testing.T) {
-	pipetest(t, root, "version").want(t, 0, "pipetest dev", "collector v0.166.0 (core and contrib)")
+	otelsight(t, root, "version").want(t, 0, "otelsight dev", "collector v0.166.0 (core and contrib)")
 }
 
 func TestRunExample(t *testing.T) {
 	dir := copyDir(t, "examples/basic")
-	r := pipetest(t, dir, "run")
+	r := otelsight(t, dir, "run")
 	r.want(t, 0, "9 passed, 0 failed, 0 errors")
 	golden(t, "run.txt", mask(r.stdout, dir))
 	golden(t, "run.stderr.txt", r.stderr)
-	r = pipetest(t, dir, "run", "--format", "junit")
-	r.want(t, 0, `<testsuites name="pipetest" tests="9" failures="0" errors="0"`)
-	pipetest(t, filepath.Join(root, "examples", "connectors"), "run").want(t, 0, "5 passed, 0 failed, 0 errors")
+	r = otelsight(t, dir, "run", "--format", "junit")
+	r.want(t, 0, `<testsuites name="otelsight" tests="9" failures="0" errors="0"`)
+	otelsight(t, filepath.Join(root, "examples", "connectors"), "run").want(t, 0, "5 passed, 0 failed, 0 errors")
 }
 
 // TestKubernetesExamples runs the suites whose config sits in Helm values or
@@ -177,8 +177,8 @@ func TestKubernetesExamples(t *testing.T) {
 	} {
 		t.Run(tc.dir, func(t *testing.T) {
 			dir := filepath.Join(root, "examples", tc.dir)
-			pipetest(t, dir, "run").want(t, 0, tc.passed+", 0 failed, 0 errors", "info: config from "+tc.from)
-			r := pipetest(t, dir, "fanout", "--config", tc.config, "--endpoint", "pipetest-record.observability.svc:4317", "--insecure")
+			otelsight(t, dir, "run").want(t, 0, tc.passed+", 0 failed, 0 errors", "info: config from "+tc.from)
+			r := otelsight(t, dir, "fanout", "--config", tc.config, "--endpoint", "otelsight-record.observability.svc:4317", "--insecure")
 			r.want(t, 0)
 			golden(t, "fanout-"+tc.dir+".yaml", r.stdout)
 		})
@@ -190,7 +190,7 @@ func TestRunFilterChangeFails(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "collector.yaml"), []byte(read(t, filepath.Join(dir, "collector.filter-broad.yaml"))), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	r := pipetest(t, dir, "run")
+	r := otelsight(t, dir, "run")
 	r.want(t, 1, "FAIL  keeps application logs", "got 2 records, want at least 10", "7 passed, 2 failed, 0 errors")
 	golden(t, "run-filter-broad.txt", mask(r.stdout, dir))
 }
@@ -206,14 +206,14 @@ func TestRunUpdate(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	pipetest(t, dir, "run").want(t, 1, "is missing: run `pipetest run --update`")
-	pipetest(t, dir, "run", "--update").want(t, 0, "wrote golden/app-logs.json", "wrote golden/checkout.json")
+	otelsight(t, dir, "run").want(t, 1, "is missing: run `otelsight run --update`")
+	otelsight(t, dir, "run", "--update").want(t, 0, "wrote golden/app-logs.json", "wrote golden/checkout.json")
 	for name, want := range before {
 		if got := read(t, filepath.Join(goldenDir, name)); got != want {
 			t.Errorf("regenerated %s differs from the committed file", name)
 		}
 	}
-	r := pipetest(t, dir, "run")
+	r := otelsight(t, dir, "run")
 	r.want(t, 0, "9 passed")
 	if strings.Contains(r.stdout, "wrote") {
 		t.Error("a plain run wrote files")
@@ -225,13 +225,13 @@ func TestDeterminism(t *testing.T) {
 	var first string
 	for i := 0; i < 5; i++ {
 		out := t.TempDir()
-		pipetest(t, dir, "outputs", "--dir", out).want(t, 0)
+		otelsight(t, dir, "outputs", "--dir", out).want(t, 0)
 		var all strings.Builder
 		entries, _ := os.ReadDir(out)
 		for _, e := range entries {
 			all.WriteString(e.Name() + "\n" + read(t, filepath.Join(out, e.Name())))
 		}
-		r := pipetest(t, dir, "run", "--format", "json")
+		r := otelsight(t, dir, "run", "--format", "json")
 		all.WriteString(regexp.MustCompile(`"duration_ms": \d+`).ReplaceAllString(r.stdout, ""))
 		if i > 0 && all.String() != first {
 			t.Fatalf("run %d produced different bytes", i+1)
@@ -243,20 +243,20 @@ func TestDeterminism(t *testing.T) {
 func TestDiffExample(t *testing.T) {
 	dir := filepath.Join(root, "examples", "basic")
 	args := []string{"diff", "--base-config", "collector.yaml", "--config", "collector.filter-broad.yaml", "--fixtures", "fixtures/mixed.otlp.json"}
-	r := pipetest(t, dir, args...)
+	r := otelsight(t, dir, args...)
 	r.want(t, 0, "records out    14 -> 2 (-85.7%)", "attrs removed  record: http.request.method, http.response.status_code, order.id, url.path, user.email")
 	golden(t, "diff.txt", r.stdout)
-	r = pipetest(t, dir, append(args, "--format", "markdown")...)
-	r.want(t, 0, "<!-- pipetest-diff -->", "| logs/app | 14 → 2 (-86%) |")
+	r = otelsight(t, dir, append(args, "--format", "markdown")...)
+	r.want(t, 0, "<!-- otelsight-diff -->", "| logs/app | 14 → 2 (-86%) |")
 	golden(t, "diff.md", r.stdout)
-	r = pipetest(t, dir, append(args, "--format", "markdown", "--fail-on", "drop>30%,attrs-removed")...)
+	r = otelsight(t, dir, append(args, "--format", "markdown", "--fail-on", "drop>30%,attrs-removed")...)
 	r.want(t, 1, "fail-on:\n  logs/app: records out fell 85.7% (more than 30%)")
-	pipetest(t, dir, append(args, "--format", "json")...).want(t, 0, `"status": "changed"`)
+	otelsight(t, dir, append(args, "--format", "json")...).want(t, 0, `"status": "changed"`)
 }
 
 func TestDiffPipelineMissingInBase(t *testing.T) {
 	dir := filepath.Join(root, "examples", "basic")
-	r := pipetest(t, dir, "diff", "--base-config", "../../test/e2e/testdata/negative/base-no-traces.yaml", "--config", "collector.yaml", "--fixtures", "fixtures/*.otlp.json", "--format", "markdown")
+	r := otelsight(t, dir, "diff", "--base-config", "../../test/e2e/testdata/negative/base-no-traces.yaml", "--config", "collector.yaml", "--fixtures", "fixtures/*.otlp.json", "--format", "markdown")
 	r.want(t, 0, "| :new: traces | 11 | 2.3 kB |", "<summary><b>traces</b>: new pipeline, 11 records out</summary>")
 }
 
@@ -264,7 +264,7 @@ func TestCapture(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(root, "testdata", "capture", "file-exporter.jsonl")
 	out := filepath.Join(dir, "captured.otlp.json")
-	r := pipetest(t, dir, "capture", "--input", in, "--samples", "8", "--dedup", "-o", out)
+	r := otelsight(t, dir, "capture", "--input", in, "--samples", "8", "--dedup", "-o", out)
 	r.want(t, 0, "records in     60", "duplicates     20 dropped", "records kept   8")
 	golden(t, "capture.txt", mask(r.stdout, dir))
 	got := read(t, out)
@@ -277,18 +277,18 @@ func TestCapture(t *testing.T) {
 	// The capture is a fixture as is.
 	cfg := "processors:\n  batch: {}\nservice:\n  pipelines:\n    logs:\n      processors: [batch]\n"
 	tests := "config: collector.yaml\ntests:\n  - name: captured\n    pipeline: logs\n    input: captured.otlp.json\n    expect:\n      count: 8\n      none: 'IsMatch(body, \"@\")'\n"
-	for name, content := range map[string]string{"collector.yaml": cfg, "pipetest.yaml": tests} {
+	for name, content := range map[string]string{"collector.yaml": cfg, "otelsight.yaml": tests} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
-	pipetest(t, dir, "run").want(t, 0, "PASS  captured")
+	otelsight(t, dir, "run").want(t, 0, "PASS  captured")
 }
 
 func TestLintExample(t *testing.T) {
 	dir := filepath.Join(root, "examples", "basic")
-	pipetest(t, dir, "lint", "--config", "collector.yaml", "--fixtures", "fixtures/*.otlp.json").want(t, 0, "0 findings")
-	r := pipetest(t, dir, "lint", "--config", "collector.filter-broad.yaml", "--fixtures", "fixtures/health.otlp.json", "--strict")
+	otelsight(t, dir, "lint", "--config", "collector.yaml", "--fixtures", "fixtures/*.otlp.json").want(t, 0, "0 findings")
+	r := otelsight(t, dir, "lint", "--config", "collector.filter-broad.yaml", "--fixtures", "fixtures/health.otlp.json", "--strict")
 	r.want(t, 1, "[ottl-always-matches]", "the filter drops everything")
 }
 
@@ -299,14 +299,14 @@ func TestNegative(t *testing.T) {
 		code int
 		want []string
 	}{
-		{"unsupported-processor.yaml", 2, []string{`processor "spanmetrics" (type spanmetrics) is not supported by pipetest`, "docs/adding-a-processor.md"}},
+		{"unsupported-processor.yaml", 2, []string{`processor "spanmetrics" (type spanmetrics) is not supported by otelsight`, "docs/adding-a-processor.md"}},
 		{"ottl-parse-error.yaml", 2, []string{`test "ottl-parse-error": condition "attributes[\"url.path\"] ==":`}},
 		{"signal-mismatch.yaml", 2, []string{"fixture fixtures/logs.otlp.json is logs but pipeline traces takes traces"}},
 		{"missing-golden.yaml", 1, []string{"snapshot golden/missing.json is missing"}},
 		{"bad-keys.yaml", 2, []string{`line 6: unknown key "expcet" in test (allowed: name, pipeline, input, data, output, expect, snapshot)`}},
 	} {
 		t.Run(tc.file, func(t *testing.T) {
-			r := pipetest(t, dir, "run", tc.file)
+			r := otelsight(t, dir, "run", tc.file)
 			r.want(t, tc.code, tc.want...)
 			golden(t, "negative-"+strings.TrimSuffix(tc.file, ".yaml")+".txt", fmt.Sprintf("exit %d\n%s%s", r.code, mask(r.stdout, dir), mask(r.stderr, dir)))
 		})

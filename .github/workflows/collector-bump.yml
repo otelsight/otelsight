@@ -1,7 +1,7 @@
 name: Collector bump
 
 # Weekly: when a new Collector release is out, run every example suite on it
-# with `pipetest upgrade` (outputs before and after), bump the modules, run
+# with `otelsight upgrade` (outputs before and after), bump the modules, run
 # the tests and open a PR with both reports. A human reviews and merges.
 on:
   schedule:
@@ -51,16 +51,16 @@ jobs:
           TO: ${{ steps.release.outputs.latest }}
           FROM: ${{ steps.release.outputs.current }}
         run: |
-          make build BIN="$RUNNER_TEMP/pipetest"
+          make build BIN="$RUNNER_TEMP/otelsight"
           body="$RUNNER_TEMP/body.md"
           {
             echo "Moves every Collector core and contrib module to $TO (\`scripts/bump-collector.sh\`)."
             echo
             echo "#### Example outputs, $FROM → $TO"
           } >"$body"
-          for f in examples/*/pipetest.yaml; do
+          for f in examples/*/otelsight.yaml; do
             printf '\n<details><summary><code>%s</code></summary>\n\n' "$f" >>"$body"
-            if ! "$RUNNER_TEMP/pipetest" upgrade "$f" --to "$TO" --source . --format markdown >>"$body" 2>"$RUNNER_TEMP/upgrade.err"; then
+            if ! "$RUNNER_TEMP/otelsight" upgrade "$f" --to "$TO" --source . --format markdown >>"$body" 2>"$RUNNER_TEMP/upgrade.err"; then
               { echo '```text'; cat "$RUNNER_TEMP/upgrade.err"; echo '```'; } >>"$body"
             fi
             printf '\n</details>\n' >>"$body"
@@ -89,12 +89,12 @@ jobs:
           printf '\nThe PR CI runs the full check (lint, race, 100%% coverage).\n' >>"$body"
           cat "$body" >>"$GITHUB_STEP_SUMMARY"
 
-      # A PR opened with GITHUB_TOKEN does not start CI; a PIPETEST_BUMP_TOKEN
+      # A PR opened with GITHUB_TOKEN does not start CI; a OTELSIGHT_BUMP_TOKEN
       # secret (a fine grained token or app token) makes CI run on it.
       - uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         if: steps.release.outputs.latest != steps.release.outputs.current
         with:
-          token: ${{ secrets.PIPETEST_BUMP_TOKEN || github.token }}
+          token: ${{ secrets.OTELSIGHT_BUMP_TOKEN || github.token }}
           branch: collector-bump/${{ steps.release.outputs.latest }}
           title: "feat: Collector ${{ steps.release.outputs.latest }}"
           commit-message: "feat: Collector ${{ steps.release.outputs.latest }}"
