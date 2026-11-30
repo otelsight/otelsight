@@ -74,7 +74,7 @@
       <li><span class="pt-step">2</span><h3>Write tests, or let init write them</h3>
         <p>Counts, OTTL conditions and snapshots, in a YAML file next to your config. <code>pipetest init</code> starts one for every pipeline.</p></li>
       <li><span class="pt-step">3</span><h3>Review the change on the PR</h3>
-        <p>The GitHub Action runs the tests, diffs the PR against its base and keeps one comment up to date, with <code>--fail-on</code> rules that block a merge.</p></li>
+        <p>The GitHub Action or the GitLab include runs the tests, diffs the change against its base and keeps one comment up to date, with <code>--fail-on</code> rules that block a merge.</p></li>
     </ol>
   </div>
 </section>
@@ -116,7 +116,7 @@
       <a class="pt-card pt-card--link" href="{{ 'helm/' | url }}"><h3>Helm and the Operator</h3><p>Point it at your values file or <code>OpenTelemetryCollector</code> manifest. No cluster needed.</p></a>
       <a class="pt-card pt-card--link" href="{{ 'upgrade/' | url }}"><h3>Collector upgrades</h3><p>Run the same suite on the next release and see what upstream changed.</p></a>
       <a class="pt-card pt-card--link" href="{{ 'build/' | url }}"><h3>Your distribution</h3><p><code>pipetest build</code> reads your <code>ocb</code> manifest, custom processors included.</p></a>
-      <a class="pt-card pt-card--link" href="{{ 'action/' | url }}"><h3>GitHub Action</h3><p>One comment per PR, updated on every push, readable on a phone.</p></a>
+      <a class="pt-card pt-card--link" href="{{ 'action/' | url }}"><h3>GitHub and GitLab</h3><p>One comment per pull or merge request, updated on every push, readable on a phone.</p></a>
       <a class="pt-card pt-card--link" href="{{ 'init/' | url }}"><h3>Start in one command</h3><p><code>pipetest init</code> writes a snapshot test for every pipeline.</p></a>
     </div>
   </div>
