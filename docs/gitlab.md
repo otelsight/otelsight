@@ -12,16 +12,16 @@ triggers or a test fails.
    notes.
 2. Include the template in `.gitlab-ci.yml`:
 
-```yaml title=".gitlab-ci.yml"
---8<-- "examples/workflows/.gitlab-ci.yml"
-```
+    ```yaml title=".gitlab-ci.yml"
+    --8<-- "examples/workflows/.gitlab-ci.yml"
+    ```
 
 3. Put the config, fixtures, prices and rules in a [settings file](settings.md) at the repository
    root, the same one `pipetest` reads on your laptop:
 
-```yaml title="pipetest.settings.yaml"
---8<-- "examples/workflows/pipetest.settings.yaml"
-```
+    ```yaml title="pipetest.settings.yaml"
+    --8<-- "examples/workflows/pipetest.settings.yaml"
+    ```
 
 The job runs on `merge_request_event` pipelines, fetches the whole history (`GIT_DEPTH: 0`, for
 `git show` of the base config) and diffs against `$CI_MERGE_REQUEST_DIFF_BASE_SHA`. The report is

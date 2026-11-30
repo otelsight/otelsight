@@ -137,3 +137,4 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
     `test-race`, `cover`, `build` (`BIN=`), `examples`, `docs` (a venv), `actionlint`,
     `goreleaser-check`, `check`, `clean`. CI, docs, the PR workflow and the Collector bump call
     them; `.tools` is cached by the Makefile's hash. `tidy-check` found `pflag` listed as indirect.
+  - **GitLab page steps:** the code blocks sit inside the numbered list, so the steps read 1, 2, 3 (they restarted at 1 after each block).
