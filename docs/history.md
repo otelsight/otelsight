@@ -131,3 +131,9 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
     settings file, the GitHub workflow and the GitLab include; the `lint` row names the PII scan and
     `fixture-processed`; `report`/`comment` link the Action and GitLab pages; the Examples page is
     linked; the roadmap adds Bitbucket, Azure Repos and a GitLab Catalog component.
+  - **A Makefile in the Collector style** (owner: "make targets like collector-contrib, used in
+    CI"): `help`, `install-tools` (golangci-lint, goreleaser and the kjanat actionlint pinned, one
+    binary per version in `.tools/`), `fmt`, `tidy`, `tidy-check`, `vet`, `lint`, `test`,
+    `test-race`, `cover`, `build` (`BIN=`), `examples`, `docs` (a venv), `actionlint`,
+    `goreleaser-check`, `check`, `clean`. CI, docs, the PR workflow and the Collector bump call
+    them; `.tools` is cached by the Makefile's hash. `tidy-check` found `pflag` listed as indirect.

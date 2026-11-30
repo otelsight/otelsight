@@ -16,19 +16,23 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - name: go vet
-        run: go vet ./...
-      - name: golangci-lint
-        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+      # Every step is a make target: `make check` locally runs the same checks.
+      - name: Cache the pinned tools
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          version: v2.15.0
-      - name: go test -race
-        run: go test -race ./...
+          path: .tools
+          key: tools-${{ runner.os }}-${{ hashFiles('Makefile') }}
+      - name: Tools
+        run: make install-tools
+      - name: go.mod is tidy
+        run: make tidy-check
+      - name: Lint
+        run: make lint
+      - name: Tests (race)
+        run: make test-race
       - name: Coverage (unit and e2e merged, 100% required)
         run: make cover
-      - name: Build
-        run: make build && ./bin/pipetest version
-      - name: Example suites
+      - name: Build and example suites
         run: make examples
       # actionlint (with shellcheck and pyflakes on run: scripts): the
       # repository's workflows, then the example ones users copy.
@@ -41,7 +45,4 @@ jobs:
             examples/workflows/pipetest.yml
             examples/workflows/refresh-fixtures.yml
       - name: goreleaser check
-        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
-        with:
-          version: "~> v2"
-          args: check
+        run: make goreleaser-check

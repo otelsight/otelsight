@@ -53,8 +53,13 @@ func TestNoDashes(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() && (d.Name() == ".git" || d.Name() == "dist") {
-			return filepath.SkipDir
+		// Generated or installed, not ours: git, release and site output, the
+		// make tools, the docs virtualenv, coverage data.
+		switch d.Name() {
+		case ".git", "dist", "site", ".tools", ".venv-docs", ".cover", "bin":
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
 		}
 		switch filepath.Ext(p) {
 		case ".go", ".md", ".yaml", ".yml", ".json", ".txt", ".sh", ".html", ".css":

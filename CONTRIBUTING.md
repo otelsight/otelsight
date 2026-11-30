@@ -4,11 +4,15 @@ Thanks for helping. Issues and pull requests are welcome.
 
 ## Setup
 
-Go 1.26 or newer, `git`, and for the action tests `jq`.
+Go 1.26 or newer and `git`; Python 3 for the docs. Every CI step is a make target, as in the
+Collector repositories, so what passes locally passes in CI. `make help` lists them all:
 
 ```sh
-make check     # vet, golangci-lint, go test -race, coverage gate, example suites
-make cover     # unit and e2e coverage merged; must be 100.0%
+make install-tools   # pinned golangci-lint, goreleaser and actionlint in .tools/
+make check           # what CI runs: tidy-check, lint, test-race, cover (100%), examples
+make fmt             # gofmt and goimports
+make docs            # the docs site, mkdocs --strict
+make actionlint      # the workflows, the example ones included
 go test ./test/e2e -update   # rewrite the CLI golden outputs after an intended change
 ```
 

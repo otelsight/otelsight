@@ -51,7 +51,7 @@ jobs:
           TO: ${{ steps.release.outputs.latest }}
           FROM: ${{ steps.release.outputs.current }}
         run: |
-          go build -o "$RUNNER_TEMP/pipetest" ./cmd/pipetest
+          make build BIN="$RUNNER_TEMP/pipetest"
           body="$RUNNER_TEMP/body.md"
           {
             echo "Moves every Collector core and contrib module to $TO (\`scripts/bump-collector.sh\`)."
@@ -76,8 +76,8 @@ jobs:
         if: steps.release.outputs.latest != steps.release.outputs.current
         run: |
           body="$RUNNER_TEMP/body.md"
-          if go test ./... >"$RUNNER_TEMP/test.log" 2>&1 && make examples >>"$RUNNER_TEMP/test.log" 2>&1; then
-            printf '\n#### Tests\n\n:white_check_mark: %s and the example suites pass.\n' "\`go test ./...\`" >>"$body"
+          if make test examples >"$RUNNER_TEMP/test.log" 2>&1; then
+            printf '\n#### Tests\n\n:white_check_mark: %s and the example suites pass.\n' "\`make test examples\`" >>"$body"
           else
             {
               printf '\n#### Tests\n\n:x: Tests fail on the new release: fix them (or regenerate goldens with %s) on this branch.\n\n' "\`go test ./test/e2e -update\`"
