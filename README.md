@@ -72,10 +72,58 @@ $ pipetest diff --base-config collector.yaml --config collector.no-health-filter
 
 <sub>pipetest v0.1.0 on Collector v0.166.0. This comment is updated on every push.</sub>
 
-The [GitHub Action](docs/action.md) posts this as one PR comment, updated on every push, in the
-layout [Infracost](https://github.com/infracost/infracost) made familiar: the verdict first, then
-triggered rules, a narrow summary table that reads on a phone, and one collapsed block per change.
-On GitLab, [one include](docs/gitlab.md) does the same as a merge request note.
+In CI this is one comment on the pull request, updated on every push, in the layout
+[Infracost](https://github.com/infracost/infracost) made familiar: the verdict first, then triggered
+rules, a narrow summary table that reads on a phone, and one collapsed block per change.
+
+## In CI
+
+Put the config, fixtures, prices and rules in a [settings file](docs/settings.md) at the repository
+root, the one `pipetest` reads on your laptop too:
+
+```yaml
+# pipetest.settings.yaml
+config: otel/collector.yaml            # or Helm values: deploy/otel/values.yaml
+fixtures: otel/fixtures/*.otlp.json
+cost-per-gb: 0.30
+monthly-input: 50TB
+diff:
+  fail-on: [drop>30%, cost-up>$1000, cardinality, attrs-removed]
+```
+
+**GitHub:** one step with the [GitHub Action](docs/action.md):
+
+```yaml
+# .github/workflows/pipetest.yml
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  pipetest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: paulojmdias/pipetest@v0.1.0
+        with:
+          test-files: otel/pipetest.yaml
+```
+
+**GitLab:** one [include](docs/gitlab.md), plus a masked `GITLAB_TOKEN` CI/CD variable (a project
+access token with the `api` scope) for the merge request note:
+
+```yaml
+# .gitlab-ci.yml
+include:
+  - remote: https://raw.githubusercontent.com/paulojmdias/pipetest/v0.1.0/ci/gitlab/pipetest.yml
+    inputs:
+      test-files: otel/pipetest.yaml
+```
+
+**Any other CI:** `pipetest report --base <target commit> -o report.md`, then
+`pipetest comment github|gitlab --path report.md`.
 
 ## Install
 
@@ -102,17 +150,17 @@ against another release.
 | `fanout` | the config overlay that copies what enters your processors to `record`, without editing the config | [fanout](docs/fanout.md) |
 | `coverage` | what the fixtures exercise: records through each processor, matches per condition and route, gaps | [coverage](docs/coverage.md) |
 | `record` | an OTLP receiver that saves real traffic as fixtures with its measured volume, for real cost estimates | [record](docs/record.md) |
-| `lint` | conditions that never match, unknown attributes, high cardinality | [lint](docs/lint.md) |
+| `lint` | conditions that never match, unknown attributes, high cardinality, fixtures recorded after the processors, and the PII scan of the fixtures (on by default) | [lint](docs/lint.md) |
 | `upgrade` | the same tests against another Collector release | [upgrade](docs/upgrade.md) |
 | `build` | a pipetest binary for your distribution, from its `ocb` builder manifest | [build](docs/build.md) |
-| `report` | the pull request report: the diff, the test files and the PII scan in one Markdown | [GitLab](docs/gitlab.md) |
-| `comment` | post the report as a GitHub PR comment or a GitLab MR note, and keep one up to date | [GitLab](docs/gitlab.md) |
+| `report` | the pull request report: the diff, the test files and the PII scan in one Markdown | [Action](docs/action.md), [GitLab](docs/gitlab.md) |
+| `comment` | post the report as a GitHub PR comment or a GitLab MR note, and keep one up to date (GitHub Enterprise and self-managed GitLab too) | [Action](docs/action.md), [GitLab](docs/gitlab.md) |
 
 Start with `pipetest init --config collector.yaml` or [getting started](docs/getting-started.md).
 Flags you use on every run can live in a [settings file](docs/settings.md) (`pipetest.settings.yaml`).
-The config can be a Collector config, [Helm values or a Kubernetes manifest](docs/helm.md), with an
-example for each: the [collector chart](examples/helm), the [kube-stack chart](examples/kube-stack) and
-the [Operator](examples/operator).
+The config can be a Collector config, [Helm values or a Kubernetes manifest](docs/helm.md).
+[Examples](docs/examples.md) cover each: a plain config, connectors, the collector chart, the
+kube-stack chart, the Operator, recording in Kubernetes, and the GitHub and GitLab workflows.
 Fixtures are OTLP JSON or [compact YAML](docs/test-file.md#compact-fixtures), in a file or inline;
 for fixtures from real traffic, PII and Kubernetes, read
 [getting real telemetry](docs/getting-real-telemetry.md).
@@ -131,6 +179,8 @@ in-memory sinks. Need another one? See [adding a processor](docs/adding-a-proces
 ## Roadmap
 
 - A hosted service that keeps diff history per repository.
+- `comment` for Bitbucket and Azure Repos.
+- A GitLab CI/CD Catalog component (needs a GitLab-hosted mirror of the template).
 - OpAMP: pull the live config of a running Collector to test it.
 - `servicegraph` support: pipetest drives timed components with a fake clock, and needs a way to
   drive this one's clock too (see [decisions](docs/decisions.md)).

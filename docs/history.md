@@ -127,3 +127,7 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
     uses both commands; `comment.sh` and the fake `gh` are gone. The template's script runs in the
     e2e tests against a fake GitLab, and ran in `alpine:3.22` with a local release (and failed on a
     tampered checksum). Docs: `docs/gitlab.md`; decision 40.
+  - **README up to date** (owner: "is the README fully updated?"): an "In CI" section with the
+    settings file, the GitHub workflow and the GitLab include; the `lint` row names the PII scan and
+    `fixture-processed`; `report`/`comment` link the Action and GitLab pages; the Examples page is
+    linked; the roadmap adds Bitbucket, Azure Repos and a GitLab Catalog component.
