@@ -63,5 +63,18 @@ otelsight run   # with config: rendered.yaml
 ```
 
 Templated values (`{{ .Values... }}` inside the config, or values split over several files)
-need rendering first: run `helm template` in the job, before the Action, and point `config` at
-its output.
+need rendering first. `--base` reads the base from git, so the rendered file must exist at both
+refs: a file rendered only in the job is untracked at the base, which then counts as empty, and
+every pipeline reads as added (a removal or a drop would pass). Two ways that compare for real:
+
+- **Commit the rendered config** (a `make render` step, checked in CI to be up to date), and point
+  `config` at it. The Action works unchanged.
+- **Render both refs in the job** and compare the files with `otelsight diff`:
+
+  ```sh
+  git worktree add ../base "$BASE_SHA"
+  helm template ../base/deploy/otel -f ../base/deploy/otel/values.yaml > /tmp/base.yaml
+  helm template deploy/otel -f deploy/otel/values.yaml > /tmp/head.yaml
+  otelsight diff --base-config /tmp/base.yaml --config /tmp/head.yaml \
+    --fixtures 'deploy/otel/fixtures/*.otlp.json' --format markdown >> "$GITHUB_STEP_SUMMARY"
+  ```

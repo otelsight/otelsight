@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - "otel/**"
+      - "otelsight.settings.yaml" # prices and --fail-on rules are CI policy too
 
 permissions:
   contents: read

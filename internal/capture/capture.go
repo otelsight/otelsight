@@ -243,13 +243,28 @@ func (rd *redactor) object(obj map[string]any) {
 	if b, ok := obj["body"].(map[string]any); ok {
 		rd.value(b)
 	}
+	// Free text a service writes: a span's name and status message, an event's name.
+	rd.text(obj, "name")
+	if st, ok := obj["status"].(map[string]any); ok {
+		rd.text(st, "message")
+	}
 	for _, key := range []string{"events", "links"} {
 		l, _ := obj[key].([]any)
 		for _, e := range l {
 			if em, ok := e.(map[string]any); ok {
 				rd.setAttrs(em)
+				rd.text(em, "name")
 			}
 		}
+	}
+}
+
+// text applies the regex rules to the string field key of obj, if it has one.
+func (rd *redactor) text(obj map[string]any, key string) {
+	if s, ok := obj[key].(string); ok {
+		v := map[string]any{"stringValue": s}
+		rd.value(v)
+		obj[key] = v["stringValue"]
 	}
 }
 

@@ -71,7 +71,10 @@ func (r *redactFlags) options(stderr io.Writer) (capture.Options, error) {
 	if err != nil {
 		return o, err
 	}
-	if len(lines) > 0 && len(keep) == 0 {
+	// An allowlist given (policy keep_keys, even [], --keep-keys, even '', or a file) that ends up
+	// with no patterns is a mistake: an empty allowlist would keep every attribute.
+	given := pol.KeepKeys != nil || r.keepKeys != nil || r.keepKeysFrom != ""
+	if given && len(keep) == 0 {
 		return o, errors.New("keep keys: the allowlist has no key patterns, and an empty allowlist would keep every attribute")
 	}
 	o.KeepKeys = keep

@@ -44,6 +44,8 @@ func TestRedactOptions(t *testing.T) {
 		{keepKeys: []string{"a["}},
 		{keepKeysFrom: write(t, filepath.Join(dir, "empty.txt"), "# only a comment\n\n")},
 		{keepKeys: []string{" "}},
+		{keepKeys: []string{}}, // --keep-keys ''
+		{config: write(t, filepath.Join(dir, "empty-keep.yaml"), "keep_keys: []\n")},
 	} {
 		if _, err := bad.options(&warn); err == nil {
 			t.Errorf("%+v accepted", bad)
@@ -62,4 +64,7 @@ func TestCaptureAllowlist(t *testing.T) {
 	}
 	otelsight(t, "capture", "--input", "../../testdata/capture/file-exporter.jsonl", "--keep-keys", "a[", "-o", out).want(t, 2, "keep key")
 	otelsight(t, "record", "--out-dir", dir, "--keep-keys", "a[").want(t, 2, "keep key")
+	// An explicitly empty allowlist would keep every attribute: refused by both.
+	otelsight(t, "capture", "--input", "../../testdata/capture/file-exporter.jsonl", "--keep-keys", "", "-o", out).want(t, 2, "an empty allowlist would keep every attribute")
+	otelsight(t, "record", "--out-dir", dir, "--keep-keys", "").want(t, 2, "an empty allowlist would keep every attribute")
 }

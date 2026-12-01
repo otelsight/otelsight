@@ -284,3 +284,33 @@ func TestMalformedAttributes(t *testing.T) {
 		t.Error("a malformed attributes value was changed")
 	}
 }
+
+// TestSpanText: a span's name and status message and an event's name are free
+// text a service writes; the scan finds personal data there and capture
+// redacts it.
+func TestSpanText(t *testing.T) {
+	span := `{"resourceSpans":[{"resource":{},"scopeSpans":[{"spans":[{"traceId":"0102030405060708090a0b0c0d0e0f10","spanId":"0102030405060708",` +
+		`"name":"charge ana@acme.io","status":{"code":2,"message":"upstream said Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.e30.abcdefghij"},` +
+		`"events":[{"name":"retry for bob@acme.io"}]}]}]}]}`
+	d, err := fixture.NewDoc(fixture.Traces, []byte(span))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]int{}
+	for _, c := range Scan(d, DefaultRules()) {
+		got[c.Rule] = c.N
+	}
+	if got["default:email"] != 2 || got["default:bearer"] != 1 {
+		t.Errorf("scan: %v", got)
+	}
+	out, _ := Run(d, Options{Rules: DefaultRules()})
+	b := string(out.Lines())
+	for _, leak := range []string{"ana@acme.io", "bob@acme.io", "eyJhbGciOiJIUzI1NiJ9"} {
+		if strings.Contains(b, leak) {
+			t.Errorf("%s leaked:\n%s", leak, b)
+		}
+	}
+	if !strings.Contains(b, `"name":"charge `) || !strings.Contains(b, `"name":"retry for `) {
+		t.Errorf("names lost their text:\n%s", b)
+	}
+}

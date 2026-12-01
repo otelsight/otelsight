@@ -23,7 +23,8 @@ messages do not say which signal they hold.
 - `--dedup` drops records that are identical once timestamps and trace and span IDs are ignored.
   It runs before sampling.
 - `--redact`, repeatable, applies to attribute values at every level (resource, scope, record, span
-  events and links, nested maps and lists) and, for `regex`, to log bodies:
+  events and links, nested maps and lists) and, for `regex`, to the free text services write too:
+  log bodies, span names, span status messages and event names:
   - `key:user.email` replaces the value with `"[REDACTED]"`;
   - `hash:user.id` replaces it with the first 12 hex characters of an HMAC-SHA256 keyed by
     `$OTELSIGHT_HASH_KEY` (plain SHA-256, with a warning, without it), stable across runs, so joins

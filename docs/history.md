@@ -255,3 +255,12 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   the monthly volume) no longer shrinks with `--samples`. `report --summary` reads the JSON of the
   diff it already ran (hidden `diff --json-out`) instead of running the diff twice. The Kubernetes
   demo uses documentation values, and the fixture refresh PR takes an optional token so it runs CI.
+- 2026-12-01: **Fourth review round (Copilot on PR #1).** An allowlist given but empty
+  (`keep_keys: []`, `--keep-keys ''`) is refused like an empty file: it would keep every attribute.
+  Regex redaction and the PII scan also read span names, span status messages and event names, so a
+  bearer token in a status message is no longer a clean fixture. The refresh example checks the
+  release checksum and build provenance before running the binary on its privileged runner.
+  release-please tags `v0.1.0`, not `otelsight-v0.1.0` (`include-component-in-tag: false`). The
+  example workflow also runs when `otelsight.settings.yaml` changes; `docs/fanout.md` says what a
+  full recorder queue does to the shared receivers; `docs/helm.md` shows two ways to diff rendered
+  charts that compare against a real base.

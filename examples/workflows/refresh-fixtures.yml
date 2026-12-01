@@ -44,9 +44,16 @@ jobs:
       - name: Install otelsight
         env:
           GH_TOKEN: ${{ github.token }}
+        # This runner can reach the cluster and push a branch: run only a binary that matches the
+        # release checksums and carries otelsight's signed build provenance.
         run: |
-          gh release download --repo otelsight/otelsight --pattern 'otelsight_*_linux_amd64.tar.gz' --dir "$RUNNER_TEMP"
-          tar -xzf "$RUNNER_TEMP"/otelsight_*_linux_amd64.tar.gz -C "$RUNNER_TEMP" otelsight
+          dir="$RUNNER_TEMP/otelsight-release"
+          mkdir -p "$dir"
+          gh release download --repo otelsight/otelsight --dir "$dir" \
+            --pattern 'otelsight_*_linux_amd64.tar.gz' --pattern checksums.txt
+          (cd "$dir" && grep '_linux_amd64.tar.gz$' checksums.txt | sha256sum -c -)
+          gh attestation verify "$dir"/otelsight_*_linux_amd64.tar.gz --repo otelsight/otelsight
+          tar -xzf "$dir"/otelsight_*_linux_amd64.tar.gz -C "$RUNNER_TEMP" otelsight
 
       - name: Check for personal data and run the tests
         run: |

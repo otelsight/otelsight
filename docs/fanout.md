@@ -37,8 +37,11 @@ service:
 
 Per signal, the overlay adds one pipeline with the receivers of your pipelines and **no
 processors**. A receiver feeds every pipeline that lists it, so the recorder gets exactly what your
-processors receive, and your own pipelines run as before. Recording never slows the Collector
-down: the exporter does not retry and keeps a small queue.
+processors receive, and your own pipelines run as before. The recording exporter does not retry
+and keeps a small queue, so a slow or absent recorder costs little. It is still in the path of the
+shared receivers: when its queue is full it returns an error to them, and your senders may retry,
+duplicate or drop data. Record on a canary replica or on isolated traffic, as
+`examples/kubernetes/collector-fanout.yaml` does, never on the whole production fleet.
 
 | Your config is | The overlay is | Load it with |
 |---|---|---|
