@@ -5,6 +5,7 @@ package e2e
 
 import (
 	"bytes"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -54,7 +55,7 @@ func setup(m *testing.M) (int, error) {
 	cmd := exec.Command("go", append(args, "./cmd/otelsight")...)
 	cmd.Dir = root
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return 0, fmt.Errorf("go build: %v\n%s", err, out)
+		return 0, fmt.Errorf("go build: %w\n%s", err, out)
 	}
 	return m.Run(), nil
 }
@@ -84,7 +85,7 @@ func otelsightEnv(t *testing.T, dir string, env []string, args ...string) result
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	err := cmd.Run()
 	code := 0
-	if ee, ok := err.(*exec.ExitError); ok {
+	if ee, ok := errors.AsType[*exec.ExitError](err); ok {
 		code = ee.ExitCode()
 	} else if err != nil {
 		t.Fatal(err)
@@ -131,9 +132,10 @@ func golden(t *testing.T, name, got string) {
 	}
 }
 
-// copyDir copies a directory of the repository to a temp dir.
-func copyDir(t *testing.T, rel string) string {
+// copyBasic copies examples/basic to a temp dir.
+func copyBasic(t *testing.T) string {
 	t.Helper()
+	rel := filepath.Join("examples", "basic")
 	dir := filepath.Join(t.TempDir(), filepath.Base(rel))
 	if err := os.CopyFS(dir, os.DirFS(filepath.Join(root, rel))); err != nil {
 		t.Fatal(err)
@@ -155,7 +157,7 @@ func TestVersion(t *testing.T) {
 }
 
 func TestRunExample(t *testing.T) {
-	dir := copyDir(t, "examples/basic")
+	dir := copyBasic(t)
 	r := otelsight(t, dir, "run")
 	r.want(t, 0, "9 passed, 0 failed, 0 errors")
 	golden(t, "run.txt", mask(r.stdout, dir))
@@ -186,7 +188,7 @@ func TestKubernetesExamples(t *testing.T) {
 }
 
 func TestRunFilterChangeFails(t *testing.T) {
-	dir := copyDir(t, "examples/basic")
+	dir := copyBasic(t)
 	if err := os.WriteFile(filepath.Join(dir, "collector.yaml"), []byte(read(t, filepath.Join(dir, "collector.filter-broad.yaml"))), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +198,7 @@ func TestRunFilterChangeFails(t *testing.T) {
 }
 
 func TestRunUpdate(t *testing.T) {
-	dir := copyDir(t, "examples/basic")
+	dir := copyBasic(t)
 	goldenDir := filepath.Join(dir, "golden")
 	before := map[string]string{}
 	entries, _ := os.ReadDir(goldenDir)
@@ -221,9 +223,9 @@ func TestRunUpdate(t *testing.T) {
 }
 
 func TestDeterminism(t *testing.T) {
-	dir := copyDir(t, "examples/basic")
+	dir := copyBasic(t)
 	var first string
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		out := t.TempDir()
 		otelsight(t, dir, "outputs", "--dir", out).want(t, 0)
 		var all strings.Builder

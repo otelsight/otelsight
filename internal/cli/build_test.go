@@ -37,7 +37,7 @@ dist: {name: otelcol-shop, otelcol_version: 0.167.0}
 processors: [{gomod: example.com/shop/tagger v1.0.0}]
 receivers: [{gomod: go.opentelemetry.io/collector/receiver/otlpreceiver v0.167.0}]
 `)
-	defer func() { runCommand, mkdirTemp, chmod = upgrade.Exec, os.MkdirTemp, os.Chmod }()
+	defer func() { runCommand, mkdirTemp, chmod = upgrade.Exec, os.MkdirTemp, os.Chmod }() //nolint:usetesting // resets the seam to the real function
 	runCommand = fakeBuild("")
 	out := filepath.Join(dir, "bin", "pt")
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
@@ -53,11 +53,7 @@ receivers: [{gomod: go.opentelemetry.io/collector/receiver/otlpreceiver v0.167.0
 		t.Errorf("binary: %v %v", fi, err)
 	}
 
-	wd, _ := os.Getwd()
-	defer func() { _ = os.Chdir(wd) }()
-	if err := os.Chdir(dir); err != nil {
-		t.Fatal(err)
-	}
+	t.Chdir(dir)
 	otelsight(t, "build", "--manifest", manifest, "--source", src).want(t, 0, "wrote otelsight-otelcol-shop")
 	write(t, filepath.Join(dir, "release.yaml"), "dist: {otelcol_version: 0.150.0}\n")
 	otelsight(t, "build", "--manifest", "release.yaml", "--source", src).want(t, 0, "wrote otelsight-v0.150.0")
@@ -79,7 +75,7 @@ receivers: [{gomod: go.opentelemetry.io/collector/receiver/otlpreceiver v0.167.0
 		{"chmod", []string{"--manifest", manifest, "--source", src}, func() { chmod = func(string, os.FileMode) error { return boom } }, "boom"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			runCommand, mkdirTemp, chmod = fakeBuild(""), os.MkdirTemp, os.Chmod
+			runCommand, mkdirTemp, chmod = fakeBuild(""), os.MkdirTemp, os.Chmod //nolint:usetesting // resets the seam to the real function
 			if tc.set != nil {
 				tc.set()
 			}

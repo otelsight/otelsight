@@ -85,9 +85,9 @@ func Load(ctx context.Context, path string, sets []string) (*Collector, error) {
 		uris[0] = "yaml:" + string(out)
 	}
 	for _, s := range sets {
-		u, err := SetURI(s)
-		if err != nil {
-			return nil, err
+		u, setErr := SetURI(s)
+		if setErr != nil {
+			return nil, setErr
 		}
 		uris = append(uris, u)
 	}
@@ -129,7 +129,7 @@ func parse(raw map[string]any) (*Collector, error) {
 	}
 	for name, v := range pipes {
 		var id pipeline.ID
-		if err := id.UnmarshalText([]byte(name)); err != nil {
+		if err = id.UnmarshalText([]byte(name)); err != nil {
 			return nil, fmt.Errorf("pipeline %q: %w", name, err)
 		}
 		body, _ := v.(map[string]any)

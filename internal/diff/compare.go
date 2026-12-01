@@ -183,7 +183,7 @@ func pipelines(base, head *config.Collector, sel []string) ([]string, error) {
 	}
 	var out []string
 	for n := range all {
-		if s := strings.SplitN(n, "/", 2)[0]; s == "logs" || s == "traces" || s == "metrics" {
+		if s, _, _ := strings.Cut(n, "/"); s == "logs" || s == "traces" || s == "metrics" {
 			out = append(out, n)
 		}
 	}

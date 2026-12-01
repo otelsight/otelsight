@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -90,12 +91,7 @@ func TestRegistry(t *testing.T) {
 }
 
 func contains(l []string, s string) bool {
-	for _, x := range l {
-		if x == s {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(l, s)
 }
 
 const basic = `
@@ -269,16 +265,18 @@ func fail(b bool, what string) error {
 
 func (f *fake) Start(context.Context, component.Host) error { return fail(f.cfg.StartErr, "start") }
 func (f *fake) Shutdown(context.Context) error              { return fail(f.cfg.ShutdownErr, "shutdown") }
-func (f *fake) Capabilities() consumer.Capabilities         { return consumer.Capabilities{} }
+func (*fake) Capabilities() consumer.Capabilities           { return consumer.Capabilities{} }
 func (f *fake) ConsumeLogs(ctx context.Context, ld plog.Logs) error {
 	if f.cfg.ConsumeErr {
 		return fail(true, "consume")
 	}
 	return f.next.(consumer.Logs).ConsumeLogs(ctx, ld)
 }
+
 func (f *fake) ConsumeTraces(context.Context, ptrace.Traces) error {
 	return fail(f.cfg.ConsumeErr, "consume")
 }
+
 func (f *fake) ConsumeMetrics(context.Context, pmetric.Metrics) error {
 	return fail(f.cfg.ConsumeErr, "consume")
 }
@@ -357,7 +355,7 @@ func TestFanoutErrors(t *testing.T) {
 func TestProbabilisticSamplerIsDeterministic(t *testing.T) {
 	yaml := "processors:\n  probabilistic_sampler: {sampling_percentage: 50}\nservice:\n  pipelines:\n    traces:\n      processors: [probabilistic_sampler]\n"
 	var first string
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		got := string(run(t, yaml, "traces", fixture.Traces, tracesJSON, Default())["traces"].Compact())
 		if i > 0 && got != first {
 			t.Fatalf("run %d differs:\n%s\n%s", i, got, first)

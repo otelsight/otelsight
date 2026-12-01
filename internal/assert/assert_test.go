@@ -19,7 +19,7 @@ func doc(t *testing.T, sig fixture.Signal, js string) fixture.Doc {
 
 func logs(n int) string {
 	var recs []string
-	for i := 0; i < n; i++ {
+	for i := range n {
 		recs = append(recs, `{"timeUnixNano":"`+string(rune('1'+i))+`","severityNumber":9,"body":{"stringValue":"not json"},"attributes":[{"key":"user.email","value":{"stringValue":"a@b.c"}}]}`)
 	}
 	return `{"resourceLogs":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"checkout"}}]},"scopeLogs":[{"scope":{},"logRecords":[` + strings.Join(recs, ",") + `]}]}]}`
@@ -122,12 +122,10 @@ func TestMatchesErrors(t *testing.T) {
 	}
 }
 
-func intp(i int) *int { return &i }
-
 func TestCheck(t *testing.T) {
 	d := doc(t, fixture.Logs, logs(5))
 	set, err := CompileExpect(fixture.Logs, &config.Expect{
-		Count: &config.Count{Max: intp(2)},
+		Count: &config.Count{Max: new(2)},
 		All:   config.Conditions{`attributes["user.email"] == nil`, `severity_number == 9`},
 		Any:   config.Conditions{`body == "x"`, `body == "not json"`},
 		None:  config.Conditions{`IsMatch(attributes["user.email"], "@")`},

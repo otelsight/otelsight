@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"sort"
 )
 
@@ -157,9 +158,7 @@ func mergeBy(entries []any, idKey, childKey string) []any {
 			continue
 		}
 		merged := map[string]any{}
-		for key, v := range em {
-			merged[key] = v
-		}
+		maps.Copy(merged, em)
 		merged[childKey] = list(em[childKey])
 		byKey[k] = merged
 		keys = append(keys, k)
@@ -182,9 +181,7 @@ func normalizeMetrics(metrics []any, opts Options) []any {
 		typ, data := metricData(mm)
 		points := list(data["dataPoints"])
 		ident := map[string]any{}
-		for k, v := range mm {
-			ident[k] = v
-		}
+		maps.Copy(ident, mm)
 		header := map[string]any{}
 		for k, v := range data {
 			if k != "dataPoints" {

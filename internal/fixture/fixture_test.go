@@ -1,6 +1,7 @@
 package fixture
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -9,9 +10,11 @@ import (
 	"time"
 )
 
-const logsLine = `{"resourceLogs":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"checkout"}},{"key":"k8s.pod.name","value":{"stringValue":"p1"}}]},"scopeLogs":[{"scope":{"name":"s"},"logRecords":[{"timeUnixNano":"2","observedTimeUnixNano":"3","severityNumber":9,"body":{"stringValue":"b"},"attributes":[{"key":"z","value":{"stringValue":"1"}},{"key":"a","value":{"intValue":"5"}}]},{"timeUnixNano":"1","body":{"stringValue":"a"}}]}]}]}`
-const tracesLine = `{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"checkout"}}]},"scopeSpans":[{"scope":{"name":"s"},"spans":[{"traceId":"0102030405060708090a0b0c0d0e0f10","spanId":"0102030405060708","name":"GET","startTimeUnixNano":"1","endTimeUnixNano":"2"}]}]}]}`
-const metricsLine = `{"resourceMetrics":[{"resource":{},"scopeMetrics":[{"scope":{"name":"s"},"metrics":[{"name":"m","sum":{"aggregationTemporality":2,"isMonotonic":true,"dataPoints":[{"asInt":"2","timeUnixNano":"2","attributes":[{"key":"k","value":{"stringValue":"b"}}]},{"asInt":"1","timeUnixNano":"1","attributes":[{"key":"k","value":{"stringValue":"a"}}]}]}},{"name":"g","gauge":{"dataPoints":[{"asDouble":1.5}]}}]}]}]}`
+const (
+	logsLine    = `{"resourceLogs":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"checkout"}},{"key":"k8s.pod.name","value":{"stringValue":"p1"}}]},"scopeLogs":[{"scope":{"name":"s"},"logRecords":[{"timeUnixNano":"2","observedTimeUnixNano":"3","severityNumber":9,"body":{"stringValue":"b"},"attributes":[{"key":"z","value":{"stringValue":"1"}},{"key":"a","value":{"intValue":"5"}}]},{"timeUnixNano":"1","body":{"stringValue":"a"}}]}]}]}`
+	tracesLine  = `{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"checkout"}}]},"scopeSpans":[{"scope":{"name":"s"},"spans":[{"traceId":"0102030405060708090a0b0c0d0e0f10","spanId":"0102030405060708","name":"GET","startTimeUnixNano":"1","endTimeUnixNano":"2"}]}]}]}`
+	metricsLine = `{"resourceMetrics":[{"resource":{},"scopeMetrics":[{"scope":{"name":"s"},"metrics":[{"name":"m","sum":{"aggregationTemporality":2,"isMonotonic":true,"dataPoints":[{"asInt":"2","timeUnixNano":"2","attributes":[{"key":"k","value":{"stringValue":"b"}}]},{"asInt":"1","timeUnixNano":"1","attributes":[{"key":"k","value":{"stringValue":"a"}}]}]}},{"name":"g","gauge":{"dataPoints":[{"asDouble":1.5}]}}]}]}]}`
+)
 
 func TestDetect(t *testing.T) {
 	for _, tc := range []struct {
@@ -166,7 +169,7 @@ func TestNormalizeMergesAndSorts(t *testing.T) {
 	}
 	// Stable bytes, and the output decodes back to pdata.
 	again := mustDoc(t, Logs, other, logsLine).Normalize(Options{IgnoreObservedTime: true})
-	if string(d.Pretty()) != string(again.Pretty()) {
+	if !bytes.Equal(d.Pretty(), again.Pretty()) {
 		t.Error("normalization depends on input order")
 	}
 	if data, err := d.Data(); err != nil || data.Count() != 4 {

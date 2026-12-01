@@ -12,8 +12,10 @@ import (
 
 func TestComment(t *testing.T) {
 	t.Setenv(SettingsEnv, "")
-	for _, k := range []string{"GITHUB_TOKEN", "GH_TOKEN", "GITHUB_REPOSITORY", "GITHUB_EVENT_PATH", "GITHUB_API_URL", "GITHUB_GRAPHQL_URL",
-		"GITLAB_TOKEN", "CI_PROJECT_ID", "CI_MERGE_REQUEST_IID", "CI_API_V4_URL"} {
+	for _, k := range []string{
+		"GITHUB_TOKEN", "GH_TOKEN", "GITHUB_REPOSITORY", "GITHUB_EVENT_PATH", "GITHUB_API_URL", "GITHUB_GRAPHQL_URL",
+		"GITLAB_TOKEN", "CI_PROJECT_ID", "CI_MERGE_REQUEST_IID", "CI_API_V4_URL",
+	} {
 		t.Setenv(k, "")
 	}
 	tmp := t.TempDir()

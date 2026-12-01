@@ -51,7 +51,7 @@ func recordWith(t *testing.T, send func(httpAddr string), args ...string) result
 
 func postProto(t *testing.T, url string, body []byte) {
 	t.Helper()
-	resp, err := http.Post(url, "application/x-protobuf", bytes.NewReader(body))
+	resp, err := http.Post(url, "application/x-protobuf", bytes.NewReader(body)) //nolint:gosec // G107: the URL is the test server's own listener
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func sendLogsAndTraces(t *testing.T) func(string) {
 		ld := plog.NewLogs()
 		rl := ld.ResourceLogs().AppendEmpty()
 		rl.Resource().Attributes().PutStr("service.name", "checkout")
-		for i := 0; i < 3; i++ {
+		for range 3 {
 			lr := rl.ScopeLogs().AppendEmpty().LogRecords().AppendEmpty()
 			lr.Body().SetStr("order for ana@example.com")
 			lr.SetTimestamp(1)

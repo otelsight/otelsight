@@ -17,7 +17,7 @@ type fanout struct {
 	next []any
 }
 
-func (f *fanout) Capabilities() consumer.Capabilities {
+func (*fanout) Capabilities() consumer.Capabilities {
 	return consumer.Capabilities{MutatesData: false}
 }
 

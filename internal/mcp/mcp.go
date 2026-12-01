@@ -84,8 +84,8 @@ func (s *Server) Serve(ctx context.Context, r io.Reader, w io.Writer) error {
 		}
 		var req request
 		if err := json.Unmarshal(line, &req); err != nil {
-			if err := send(response{JSONRPC: "2.0", ID: json.RawMessage("null"), Error: &rpcError{parseError, "parse error: " + err.Error()}}); err != nil {
-				return err
+			if sendErr := send(response{JSONRPC: "2.0", ID: json.RawMessage("null"), Error: &rpcError{parseError, "parse error: " + err.Error()}}); sendErr != nil {
+				return sendErr
 			}
 			continue
 		}

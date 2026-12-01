@@ -70,7 +70,7 @@ func doRun(cmd *cobra.Command, path string, f runFlags) error {
 	if err != nil {
 		return usage(err)
 	}
-	if _, err := driftNote(cmd, file.CollectorVersion, file.Dir); err != nil {
+	if _, err = driftNote(cmd, file.CollectorVersion, file.Dir); err != nil {
 		return usage(err)
 	}
 	results, err := runner.Run(cmd.Context(), file, opts)
@@ -90,7 +90,8 @@ func doRun(cmd *cobra.Command, path string, f runFlags) error {
 		writeText(out, results, f.verbose)
 	}
 	code := ExitOK
-	for _, r := range results {
+	for k := range results {
+		r := &results[k]
 		switch {
 		case r.Status == runner.Error:
 			code = ExitUsage
@@ -113,7 +114,8 @@ func indent(s, pad string) string {
 
 func writeText(w io.Writer, results []runner.Result, verbose bool) {
 	counts := map[runner.Status]int{}
-	for _, r := range results {
+	for i := range results {
+		r := &results[i]
 		counts[r.Status]++
 		fmt.Fprintf(w, "%-5s %s (%s)\n", strings.ToUpper(string(r.Status)), r.Name, ms(r.Duration))
 		if r.Err != nil {
@@ -173,7 +175,8 @@ func writeJSON(w io.Writer, results []runner.Result) {
 		Tests   []jsonResult   `json:"tests"`
 		Summary map[string]int `json:"summary"`
 	}{Summary: map[string]int{"pass": 0, "fail": 0, "error": 0}}
-	for _, r := range results {
+	for i := range results {
+		r := &results[i]
 		jr := jsonResult{Name: r.Name, Pipeline: r.Pipeline, Status: r.Status, DurationMS: r.Duration.Milliseconds()}
 		if len(r.Failures) > 0 {
 			jr.Failures = r.Failures
@@ -230,7 +233,8 @@ func seconds(d time.Duration) string { return fmt.Sprintf("%.3f", d.Seconds()) }
 func writeJUnit(w io.Writer, results []runner.Result) {
 	suite := junitSuite{Name: "otelsight"}
 	var total time.Duration
-	for _, r := range results {
+	for i := range results {
+		r := &results[i]
 		total += r.Duration
 		c := junitCase{Name: r.Name, Classname: r.Pipeline, Time: seconds(r.Duration)}
 		switch r.Status {
@@ -240,8 +244,9 @@ func writeJUnit(w io.Writer, results []runner.Result) {
 		case runner.Fail:
 			suite.Failures++
 			var sb strings.Builder
-			writeText(&sb, []runner.Result{r}, true)
-			c.Failure = &junitProblem{Message: failureSummary(r), Text: sb.String()}
+			writeText(&sb, []runner.Result{*r}, true)
+			c.Failure = &junitProblem{Message: failureSummary(*r), Text: sb.String()}
+		case runner.Pass: // a passing case carries no problem
 		}
 		suite.Tests++
 		suite.Cases = append(suite.Cases, c)

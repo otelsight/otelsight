@@ -36,7 +36,7 @@ func TestClaudeMD(t *testing.T) {
 		t.Errorf("CLAUDE.md is %d bytes, over the %d byte budget: move detail to docs/", len(b), budget)
 	}
 	for _, m := range regexp.MustCompile(`\]\(([^)\s]+)\)`).FindAllStringSubmatch(string(b), -1) {
-		target := strings.SplitN(m[1], "#", 2)[0]
+		target, _, _ := strings.Cut(m[1], "#")
 		if target == "" || regexp.MustCompile(`^[a-z]+:`).MatchString(target) {
 			continue
 		}
@@ -85,8 +85,8 @@ func TestNoDashes(t *testing.T) {
 func yamlKeys(v any) []string {
 	var out []string
 	typ := reflect.TypeOf(v)
-	for i := 0; i < typ.NumField(); i++ {
-		if k := strings.Split(typ.Field(i).Tag.Get("yaml"), ",")[0]; k != "" && k != "-" {
+	for field := range typ.Fields() {
+		if k, _, _ := strings.Cut(field.Tag.Get("yaml"), ","); k != "" && k != "-" {
 			out = append(out, k)
 		}
 	}
@@ -148,7 +148,7 @@ func TestBinaryLinksCodecs(t *testing.T) {
 		t.Fatal(err)
 	}
 	deps := map[string]bool{}
-	for _, l := range strings.Split(string(out), "\n") {
+	for l := range strings.SplitSeq(string(out), "\n") {
 		deps[l] = true
 	}
 	for _, pkg := range []string{
@@ -174,7 +174,7 @@ func TestDocsLinks(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, m := range link.FindAllStringSubmatch(string(b), -1) {
-			target := strings.SplitN(m[1], "#", 2)[0]
+			target, _, _ := strings.Cut(m[1], "#")
 			var p string
 			switch {
 			case target == "":

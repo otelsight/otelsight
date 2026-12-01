@@ -21,10 +21,10 @@ type result struct {
 	stdout, stderr string
 }
 
-func otelsight(t testing.TB, args ...string) result {
-	t.Helper()
+func otelsight(tb testing.TB, args ...string) result {
+	tb.Helper()
 	var out, errb bytes.Buffer
-	code := Execute(t.Context(), args, &out, &errb)
+	code := Execute(tb.Context(), args, &out, &errb)
 	return result{code, out.String(), errb.String()}
 }
 
@@ -74,11 +74,7 @@ func TestRun(t *testing.T) {
 	pf := filepath.Join(dir, "otelsight.yaml")
 	otelsight(t, "run", pf).want(t, 0, "PASS  drops k8s health checks", "9 passed, 0 failed, 0 errors", "info: processor memory_limiter replaced by a passthrough")
 
-	wd, _ := os.Getwd()
-	defer func() { _ = os.Chdir(wd) }()
-	if err := os.Chdir(dir); err != nil {
-		t.Fatal(err)
-	}
+	t.Chdir(dir)
 	otelsight(t, "run", "--run", "^drops").want(t, 0, "2 passed")
 	otelsight(t, "run", "--run", "nothing").want(t, 2, `no test matches --run "nothing"`)
 	otelsight(t, "run", "--run", "(").want(t, 2, "--run:")
@@ -353,8 +349,8 @@ func TestOutputs(t *testing.T) {
 
 // fakeRunner builds nothing and runs `outputs` in process; the target build
 // sees a broader filter through OTELSIGHT_TEST_HEAD.
-func fakeRunner(t *testing.T, headConfig string, fail string) upgrade.Runner {
-	return func(ctx context.Context, dir, name string, args ...string) ([]byte, error) {
+func fakeRunner(t *testing.T, headConfig, fail string) upgrade.Runner {
+	return func(_ context.Context, _, name string, args ...string) ([]byte, error) {
 		call := name + " " + strings.Join(args, " ")
 		if fail != "" && strings.Contains(call, fail) {
 			return nil, errors.New(fail + " failed")
@@ -389,7 +385,7 @@ func TestUpgrade(t *testing.T) {
 	dir := example(t)
 	pf := filepath.Join(dir, "otelsight.yaml")
 	defer func() {
-		runCommand, executable, mkdirTemp, absPath = upgrade.Exec, os.Executable, os.MkdirTemp, filepath.Abs
+		runCommand, executable, mkdirTemp, absPath = upgrade.Exec, os.Executable, os.MkdirTemp, filepath.Abs //nolint:usetesting // resets the seam to the real function
 	}()
 	executable = func() (string, error) { return "self", nil }
 
@@ -400,11 +396,7 @@ func TestUpgrade(t *testing.T) {
 	otelsight(t, "upgrade", pf, "--to", "v0.167.0", "--source", dir, "--format", "markdown", "--fail-on", "drop>10%", "--keep").
 		want(t, 1, "<!-- otelsight-upgrade -->", "| keeps application logs | 14 → 2 (-86%)", "info: scratch directory")
 
-	wd, _ := os.Getwd()
-	defer func() { _ = os.Chdir(wd) }()
-	if err := os.Chdir(dir); err != nil {
-		t.Fatal(err)
-	}
+	t.Chdir(dir)
 	otelsight(t, "upgrade", "--to", "v0.167.0", "--source", dir, "--format", "json").want(t, 0, `"title": "otelsight upgrade"`)
 
 	boom := errors.New("boom")
@@ -429,7 +421,7 @@ func TestUpgrade(t *testing.T) {
 		}, `target: "pipeline \"logs/app\" is not in service::pipelines`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			runCommand, executable, mkdirTemp, absPath = fakeRunner(t, "collector.yaml", ""), func() (string, error) { return "self", nil }, os.MkdirTemp, filepath.Abs
+			runCommand, executable, mkdirTemp, absPath = fakeRunner(t, "collector.yaml", ""), func() (string, error) { return "self", nil }, os.MkdirTemp, filepath.Abs //nolint:usetesting // resets the seam to the real function
 			tc.set()
 			otelsight(t, append([]string{"upgrade", pf}, tc.args...)...).want(t, 2, tc.err)
 		})

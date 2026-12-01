@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"maps"
 	"strings"
 	"sync"
 	"testing"
@@ -70,7 +71,7 @@ func TestSpanmetrics(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			yaml := strings.Replace(spanmetricsYAML, "%s", tc.cfg, 1)
 			var first string
-			for i := 0; i < 5; i++ {
+			for i := range 5 {
 				out := run(t, yaml, "traces", fixture.Traces, spansJSON, Default())
 				got := points(out["metrics/red"])
 				if len(got) != len(tc.want) {
@@ -154,7 +155,7 @@ func (k *ticker) Shutdown(context.Context) error {
 	return nil
 }
 
-func (k *ticker) Capabilities() consumer.Capabilities { return consumer.Capabilities{} }
+func (*ticker) Capabilities() consumer.Capabilities { return consumer.Capabilities{} }
 
 func (k *ticker) ConsumeTraces(_ context.Context, td ptrace.Traces) error {
 	cp := ptrace.NewTraces()
@@ -268,9 +269,7 @@ func TestFlushDownstreamError(t *testing.T) {
 	var order []string
 	var mu sync.Mutex
 	r := tickerRegistry(&order, &mu)
-	for typ, f := range fakeRegistry().Processors {
-		r.Processors[typ] = f
-	}
+	maps.Copy(r.Processors, fakeRegistry().Processors)
 	yaml := "processors:\n  fake: {consume_err: true}\nconnectors:\n  ticker: {}\nservice:\n  pipelines:\n    traces:\n      exporters: [ticker]\n" +
 		"    traces/out:\n      receivers: [ticker]\n      processors: [fake]\n"
 	g, err := Build(t.Context(), load(t, yaml), "traces", r)

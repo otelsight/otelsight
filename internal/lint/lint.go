@@ -88,8 +88,10 @@ func lintPipeline(ctx context.Context, cfg *config.Collector, p config.Pipeline,
 	var out []Finding
 	for _, id := range p.Processors {
 		if _, ok := opts.Registry.Processors[id.Type()]; !ok {
-			out = append(out, Finding{Rule: "unsupported-processor", Severity: Error, Pipeline: name, Component: id.String(),
-				Message: fmt.Sprintf("type %s is not in the otelsight registry; see %s", id.Type(), engine.DocsURL)})
+			out = append(out, Finding{
+				Rule: "unsupported-processor", Severity: Error, Pipeline: name, Component: id.String(),
+				Message: fmt.Sprintf("type %s is not in the otelsight registry; see %s", id.Type(), engine.DocsURL),
+			})
 		}
 	}
 	if len(out) > 0 {
@@ -106,9 +108,9 @@ func lintPipeline(ctx context.Context, cfg *config.Collector, p config.Pipeline,
 			continue
 		}
 		// The data as it reaches this processor: the pipeline cut before it.
-		doc, err := run(ctx, cfg, p, p.Processors[:i], sig, in, opts)
-		if err != nil {
-			return nil, err
+		doc, cutErr := run(ctx, cfg, p, p.Processors[:i], sig, in, opts)
+		if cutErr != nil {
+			return nil, cutErr
 		}
 		total := len(doc.Records())
 		present := presentKeys(doc)
@@ -344,7 +346,7 @@ func unknownAttributes(pipe string, id component.ID, text string, present map[fi
 	return out
 }
 
-func cardinality(pipe string, doc fixture.Doc, max int) []Finding {
+func cardinality(pipe string, doc fixture.Doc, maxDistinct int) []Finding {
 	distinct := map[string]map[string]bool{}
 	for _, r := range doc.Records() {
 		for _, l := range []fixture.Level{fixture.ResourceLevel, fixture.ScopeLevel, fixture.RecordLevel} {
@@ -359,15 +361,17 @@ func cardinality(pipe string, doc fixture.Doc, max int) []Finding {
 	}
 	var keys []string
 	for k, vs := range distinct {
-		if len(vs) > max {
+		if len(vs) > maxDistinct {
 			keys = append(keys, k)
 		}
 	}
 	sort.Strings(keys)
 	var out []Finding
 	for _, k := range keys {
-		out = append(out, Finding{Rule: "high-cardinality", Severity: Warning, Pipeline: pipe,
-			Message: fmt.Sprintf("%s attribute has %d distinct values in the output (more than %d)", k, len(distinct[k]), max)})
+		out = append(out, Finding{
+			Rule: "high-cardinality", Severity: Warning, Pipeline: pipe,
+			Message: fmt.Sprintf("%s attribute has %d distinct values in the output (more than %d)", k, len(distinct[k]), maxDistinct),
+		})
 	}
 	return out
 }
@@ -453,8 +457,10 @@ func processedFixtures(pipe string, cfg *config.Collector, p config.Pipeline, si
 				}
 			}
 			if all {
-				out = append(out, Finding{Rule: "fixture-processed", Severity: Warning, Pipeline: pipe, Component: id.String(),
-					Message: fmt.Sprintf("every fixture record already has %s attribute %s=%q, the value %s writes: the fixtures look like this pipeline's output, not its input; record what enters the processors (docs/getting-real-telemetry.md)", w.level, w.key, w.value, id)})
+				out = append(out, Finding{
+					Rule: "fixture-processed", Severity: Warning, Pipeline: pipe, Component: id.String(),
+					Message: fmt.Sprintf("every fixture record already has %s attribute %s=%q, the value %s writes: the fixtures look like this pipeline's output, not its input; record what enters the processors (docs/getting-real-telemetry.md)", w.level, w.key, w.value, id),
+				})
 			}
 		}
 	}

@@ -137,7 +137,7 @@ var keyed = map[string]reflect.Type{
 func allowed(t reflect.Type) string {
 	var keys []string
 	for f := range t.Fields() {
-		if k := strings.Split(f.Tag.Get("yaml"), ",")[0]; k != "-" {
+		if k, _, _ := strings.Cut(f.Tag.Get("yaml"), ","); k != "-" {
 			keys = append(keys, k)
 		}
 	}
@@ -195,7 +195,7 @@ func friendly(err error) error {
 	msgs := make([]string, len(le.Errors))
 	for i, le := range le.Errors {
 		e := strings.TrimPrefix(le.Error(), "yaml: ")
-		if m := unknownField.FindStringSubmatch(e); m != nil && keyed[m[3]] != nil {
+		if m := unknownField.FindStringSubmatch(e); len(m) == 4 && keyed[m[3]] != nil {
 			e = fmt.Sprintf("line %s: unknown key %q in %s (allowed: %s)", m[1], m[2], typeName(m[3]), allowed(keyed[m[3]]))
 		}
 		msgs[i] = e

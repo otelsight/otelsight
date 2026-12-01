@@ -70,7 +70,7 @@ func doInit(cmd *cobra.Command, f initFlags) error {
 	if res.Tests == 0 {
 		return usage(fmt.Errorf("no pipeline to test in %s", f.config))
 	}
-	if err := os.WriteFile(f.out, res.YAML, 0o644); err != nil {
+	if err = os.WriteFile(f.out, res.YAML, 0o644); err != nil {
 		return usage(fmt.Errorf("write %s: %w", f.out, err))
 	}
 	out := cmd.OutOrStdout()
@@ -87,7 +87,8 @@ func doInit(cmd *cobra.Command, f initFlags) error {
 	if err != nil {
 		return usage(err)
 	}
-	for _, r := range results {
+	for i := range results {
+		r := &results[i]
 		if r.Err != nil {
 			return usage(r.Err)
 		}

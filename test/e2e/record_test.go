@@ -30,7 +30,7 @@ func TestRecord(t *testing.T) {
 	}
 	var stdout bytes.Buffer
 	cmd.Stdout = &stdout
-	if err := cmd.Start(); err != nil {
+	if err = cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
 	addrs := map[string]string{}

@@ -43,7 +43,7 @@ func load(t *testing.T, yaml string) *config.Collector {
 // logRecords builds n log records; record i has user.id u<i mod distinct>.
 func logRecords(n, distinct int, extra string) string {
 	var recs []string
-	for i := 0; i < n; i++ {
+	for i := range n {
 		recs = append(recs, fmt.Sprintf(`{"timeUnixNano":"%d","body":{"stringValue":"r%d"},"attributes":[{"key":"user.id","value":{"stringValue":"u%d"}},{"key":"url.path","value":{"stringValue":"/p%d"}}%s]}`, i+1, i, i%distinct, i%2, extra))
 	}
 	return `{"resourceLogs":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"checkout"}}]},"scopeLogs":[{"scope":{"name":"s"},"logRecords":[` + strings.Join(recs, ",") + `]}]}]}`
@@ -103,7 +103,7 @@ func TestCompare(t *testing.T) {
 	if got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
-	if _, err := Compare(ctx, base, head, fx, Options{Registry: engine.Default(), Pipelines: []string{"logs/nope"}}); !errContains(err, `pipeline "logs/nope" is in neither config`) {
+	if _, err = Compare(ctx, base, head, fx, Options{Registry: engine.Default(), Pipelines: []string{"logs/nope"}}); !errContains(err, `pipeline "logs/nope" is in neither config`) {
 		t.Errorf("selection: %v", err)
 	}
 	rep, err = Compare(ctx, base, head, fx, Options{Registry: engine.Default(), Pipelines: []string{"logs"}})
@@ -291,10 +291,14 @@ func TestParseRules(t *testing.T) {
 func TestViolations(t *testing.T) {
 	rules, _ := ParseRules("drop>30%,grow>10%,bytes-up>10%,bytes-down>10%,cost-up>10%,cost-down>10%,cost-up>$0.5,cost-down>$0.2,cardinality,attrs-removed,attrs-added,changed,added,removed")
 	rep := &Report{Pipelines: []Pipeline{
-		{Name: "down", Status: StatusChanged, Base: Side{Records: 10, Bytes: 100, Cost: 1}, Head: Side{Records: 5, Bytes: 50, Cost: 0.5},
-			AttrsRemoved: map[string][]string{"record": {"a"}}},
-		{Name: "up", Status: StatusChanged, Base: Side{Records: 10, Bytes: 100, Cost: 1}, Head: Side{Records: 20, Bytes: 200, Cost: 2},
-			AttrsAdded: map[string][]string{"resource": {"b"}}, Changed: 2, Cardinality: []KeyCount{{Key: "user.id", Warn: true}}},
+		{
+			Name: "down", Status: StatusChanged, Base: Side{Records: 10, Bytes: 100, Cost: 1}, Head: Side{Records: 5, Bytes: 50, Cost: 0.5},
+			AttrsRemoved: map[string][]string{"record": {"a"}},
+		},
+		{
+			Name: "up", Status: StatusChanged, Base: Side{Records: 10, Bytes: 100, Cost: 1}, Head: Side{Records: 20, Bytes: 200, Cost: 2},
+			AttrsAdded: map[string][]string{"resource": {"b"}}, Changed: 2, Cardinality: []KeyCount{{Key: "user.id", Warn: true}},
+		},
 		{Name: "fromzero", Status: StatusChanged, Head: Side{Records: 3}},
 		{Name: "gone", Status: StatusRemoved, Base: Side{Records: 10}},
 		{Name: "new", Status: StatusAdded, Head: Side{Records: 10, Bytes: 10, Cost: 1}},
@@ -325,10 +329,12 @@ func TestViolations(t *testing.T) {
 
 func sampleReport() *Report {
 	return &Report{Title: "otelsight diff", Cost: Cost{PerGB: 0.3, VolumeFactor: 1000}, Pipelines: []Pipeline{
-		{Name: "logs/app", Status: StatusChanged, RecordsIn: 28, Base: Side{Records: 14, Bytes: 3000, Cost: 1}, Head: Side{Records: 2, Bytes: 500, Cost: 0.2},
+		{
+			Name: "logs/app", Status: StatusChanged, RecordsIn: 28, Base: Side{Records: 14, Bytes: 3000, Cost: 1}, Head: Side{Records: 2, Bytes: 500, Cost: 0.2},
 			AttrsRemoved: map[string][]string{"record": {"user.email", "order.id"}}, AttrsAdded: map[string][]string{"resource": {"team"}},
 			Cardinality: []KeyCount{{Level: "record", Key: "user.id", Base: 10, Head: 90, Warn: true}, {Level: "record", Key: "k", Base: 2, Head: 3}},
-			Changed:     1, Dropped: 12, Examples: []Change{{Base: `{"a":1}`, Head: `{"a":2}`}}},
+			Changed:     1, Dropped: 12, Examples: []Change{{Base: `{"a":1}`, Head: `{"a":2}`}},
+		},
 		{Name: "traces", Status: StatusUnchanged, RecordsIn: 3, Base: Side{Records: 3, Bytes: 10}, Head: Side{Records: 3, Bytes: 10}},
 		{Name: "logs/new", Status: StatusAdded, RecordsIn: 1, Head: Side{Records: 1, Bytes: 5}},
 		{Name: "metrics", Status: StatusSkipped},
@@ -489,7 +495,7 @@ func TestBaseConfig(t *testing.T) {
 
 	boom := errors.New("boom")
 	reset := func() {
-		absPath, evalSymlinks, relPath, createTemp, mkdirTemp, writeFile = filepath.Abs, filepath.EvalSymlinks, filepath.Rel, os.CreateTemp, os.MkdirTemp, os.WriteFile
+		absPath, evalSymlinks, relPath, createTemp, mkdirTemp, writeFile = filepath.Abs, filepath.EvalSymlinks, filepath.Rel, os.CreateTemp, os.MkdirTemp, os.WriteFile //nolint:usetesting // resets the seam to the real function
 	}
 	defer reset()
 	for _, tc := range []struct {
@@ -501,7 +507,8 @@ func TestBaseConfig(t *testing.T) {
 		{"dir symlinks", func() {
 			n := 0
 			evalSymlinks = func(p string) (string, error) {
-				if n++; n == 1 {
+				n++
+				if n == 1 {
 					return filepath.EvalSymlinks(p)
 				}
 				return "", boom
@@ -626,7 +633,8 @@ func TestBaseConfigAtRef(t *testing.T) {
 		{"abs", func() {
 			n := 0
 			absPath = func(p string) (string, error) {
-				if n++; n == 1 {
+				n++
+				if n == 1 {
 					return filepath.Abs(p)
 				}
 				return "", boom
@@ -635,7 +643,8 @@ func TestBaseConfigAtRef(t *testing.T) {
 		{"rel", func() {
 			n := 0
 			relPath = func(a, b string) (string, error) {
-				if n++; n == 1 {
+				n++
+				if n == 1 {
 					return filepath.Rel(a, b)
 				}
 				return "", boom
@@ -743,7 +752,7 @@ func TestSeries(t *testing.T) {
 	ctx := t.Context()
 	points := func(n int) string {
 		var dps []string
-		for i := 0; i < n; i++ {
+		for i := range n {
 			dps = append(dps, fmt.Sprintf(`{"asInt":"1","timeUnixNano":"%d","attributes":[{"key":"route","value":{"stringValue":"/r%d"}}]}`, i+1, i))
 		}
 		return `{"resourceMetrics":[{"resource":{},"scopeMetrics":[{"scope":{"name":"s"},"metrics":[{"name":"requests","sum":{"aggregationTemporality":2,"isMonotonic":true,"dataPoints":[` + strings.Join(dps, ",") + `]}}]}]}]}`

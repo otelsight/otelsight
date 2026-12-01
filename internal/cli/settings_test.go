@@ -10,11 +10,7 @@ import (
 
 func chdir(t *testing.T, dir string) {
 	t.Helper()
-	wd, _ := os.Getwd()
-	t.Cleanup(func() { _ = os.Chdir(wd) })
-	if err := os.Chdir(dir); err != nil {
-		t.Fatal(err)
-	}
+	t.Chdir(dir)
 }
 
 func TestSettings(t *testing.T) {

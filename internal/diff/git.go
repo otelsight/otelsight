@@ -160,7 +160,7 @@ func (b baseFiles) includes(content []byte, depth int) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		if d, err := evalSymlinks(filepath.Dir(p)); err == nil {
+		if d, linkErr := evalSymlinks(filepath.Dir(p)); linkErr == nil {
 			p = filepath.Join(d, filepath.Base(p))
 		}
 		rel, err := relPath(b.root, p)

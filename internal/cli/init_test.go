@@ -69,7 +69,8 @@ func TestInitErrors(t *testing.T) {
 		{"abs target", []string{"--config", cfg, "-o", filepath.Join(dir, "b.yaml")}, func() {
 			n := 0
 			absPath = func(p string) (string, error) {
-				if n++; n == 2 {
+				n++
+				if n == 2 {
 					return "", boom
 				}
 				return filepath.Abs(p)

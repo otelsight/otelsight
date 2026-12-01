@@ -24,7 +24,7 @@ type fake struct {
 	next     int
 }
 
-func (f *fake) handler(t *testing.T) http.Handler {
+func (f *fake) handler(_ *testing.T) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		defer f.mu.Unlock()

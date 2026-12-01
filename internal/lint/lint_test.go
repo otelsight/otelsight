@@ -39,14 +39,16 @@ func named(t *testing.T, js string) fixture.Named {
 
 func logs(n int) string {
 	var recs []string
-	for i := 0; i < n; i++ {
+	for i := range n {
 		recs = append(recs, fmt.Sprintf(`{"timeUnixNano":"%d","body":{"stringValue":"r"},"attributes":[{"key":"url.path","value":{"stringValue":"/p%d"}},{"key":"http.request.method","value":{"stringValue":"GET"}}]}`, i+1, i))
 	}
 	return `{"resourceLogs":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"checkout"}}]},"scopeLogs":[{"scope":{"attributes":[{"key":"lib","value":{"stringValue":"x"}}]},"logRecords":[` + strings.Join(recs, ",") + `]}]}]}`
 }
 
-const spans = `{"resourceSpans":[{"resource":{},"scopeSpans":[{"scope":{},"spans":[{"traceId":"0102030405060708090a0b0c0d0e0f10","spanId":"0102030405060708","name":"GET"}]}]}]}`
-const metrics = `{"resourceMetrics":[{"resource":{},"scopeMetrics":[{"scope":{},"metrics":[{"name":"m","gauge":{"dataPoints":[{"asInt":"1"}]}}]}]}]}`
+const (
+	spans   = `{"resourceSpans":[{"resource":{},"scopeSpans":[{"scope":{},"spans":[{"traceId":"0102030405060708090a0b0c0d0e0f10","spanId":"0102030405060708","name":"GET"}]}]}]}`
+	metrics = `{"resourceMetrics":[{"resource":{},"scopeMetrics":[{"scope":{},"metrics":[{"name":"m","gauge":{"dataPoints":[{"asInt":"1"}]}}]}]}]}`
+)
 
 const cfg = `
 processors:

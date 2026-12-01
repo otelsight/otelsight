@@ -36,9 +36,11 @@ func (r *Report) Markdown() string {
 		fmt.Fprintf(&sb, "\n<sub>%s</sub>\n", r.costBasis())
 	}
 	var warns []string
-	for _, p := range r.Pipelines {
+	for k := range r.Pipelines {
+		p := &r.Pipelines[k]
 		for _, k := range p.Cardinality {
 			if k.Warn {
+				//nolint:gocritic // sprintfQuotedString: %#q falls back to "..." for some keys; the comment must stay byte-stable
 				warns = append(warns, fmt.Sprintf("- :warning: **High cardinality** in %s: `%s` (%s) went from %d to %d distinct values", p.Name, k.Key, k.Level, k.Base, k.Head))
 			}
 		}
@@ -46,9 +48,10 @@ func (r *Report) Markdown() string {
 	if len(warns) > 0 {
 		sb.WriteString("\n" + strings.Join(warns, "\n") + "\n")
 	}
-	for _, p := range r.Pipelines {
+	for k := range r.Pipelines {
+		p := &r.Pipelines[k]
 		if p.Status != StatusSkipped && p.Status != StatusUnchanged {
-			r.details(&sb, p)
+			r.details(&sb, *p)
 		}
 	}
 	fmt.Fprintf(&sb, "\n<sub>otelsight %s on Collector %s. This comment is updated on every push.</sub>\n", version.Version, version.Collector)
@@ -60,7 +63,8 @@ func (r *Report) Markdown() string {
 func (r *Report) verdict() string {
 	var base, head Side
 	compared, changed := 0, 0
-	for _, p := range r.Pipelines {
+	for i := range r.Pipelines {
+		p := &r.Pipelines[i]
 		if p.Status == StatusSkipped {
 			continue
 		}
@@ -104,7 +108,8 @@ func (r *Report) table(sb *strings.Builder) {
 	}
 	sb.WriteString("| " + strings.Join(cols, " | ") + " |\n")
 	sb.WriteString("|---" + strings.Repeat("|--:", len(cols)-1) + "|\n")
-	for _, p := range r.Pipelines {
+	for i := range r.Pipelines {
+		p := &r.Pipelines[i]
 		var row []string
 		switch p.Status {
 		case StatusSkipped:

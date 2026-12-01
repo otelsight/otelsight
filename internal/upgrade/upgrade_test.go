@@ -39,7 +39,7 @@ type fakeGo struct {
 	calls                   []string
 }
 
-func (f *fakeGo) run(_ context.Context, dir, name string, args ...string) ([]byte, error) {
+func (f *fakeGo) run(_ context.Context, _, name string, args ...string) ([]byte, error) {
 	call := name + " " + strings.Join(args, " ")
 	f.calls = append(f.calls, call)
 	if f.fail != "" && strings.HasPrefix(call, f.fail) {
@@ -145,8 +145,10 @@ func TestBuildErrors(t *testing.T) {
 	}
 }
 
-const logsDoc = `{"resourceLogs":[{"resource":{},"scopeLogs":[{"scope":{},"logRecords":[{"timeUnixNano":"1","body":{"stringValue":"a"}}]}]}]}`
-const logsDoc2 = `{"resourceLogs":[{"resource":{},"scopeLogs":[{"scope":{},"logRecords":[{"timeUnixNano":"1","body":{"stringValue":"b"}}]}]}]}`
+const (
+	logsDoc  = `{"resourceLogs":[{"resource":{},"scopeLogs":[{"scope":{},"logRecords":[{"timeUnixNano":"1","body":{"stringValue":"a"}}]}]}]}`
+	logsDoc2 = `{"resourceLogs":[{"resource":{},"scopeLogs":[{"scope":{},"logRecords":[{"timeUnixNano":"1","body":{"stringValue":"b"}}]}]}]}`
+)
 
 func outputsDir(t *testing.T, body string) (string, []Entry) {
 	t.Helper()

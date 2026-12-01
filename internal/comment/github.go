@@ -75,7 +75,7 @@ func (g *GitHub) Delete(ctx context.Context, c Comment) error {
 }
 
 // CanHide is true: GitHub minimizes comments as outdated.
-func (g *GitHub) CanHide() bool { return true }
+func (*GitHub) CanHide() bool { return true }
 
 // Hide minimizes a comment as outdated.
 func (g *GitHub) Hide(ctx context.Context, c Comment) error {

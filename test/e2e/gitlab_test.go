@@ -3,6 +3,7 @@ package e2e
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -75,7 +76,7 @@ func TestGitLabTemplate(t *testing.T) {
 		}
 	}
 
-	repo := copyDir(t, "examples/basic")
+	repo := copyBasic(t)
 	gitIn(t, repo, "init", "-q")
 	gitIn(t, repo, "add", ".")
 	gitIn(t, repo, "commit", "-q", "-m", "base")
@@ -106,8 +107,10 @@ func TestGitLabTemplate(t *testing.T) {
 	if err := os.Symlink(bin, filepath.Join(pathDir, "otelsight")); err != nil {
 		t.Fatal(err)
 	}
-	values := map[string]string{"config": "collector.yaml", "fixtures": "fixtures/*.otlp.json", "fail-on": "drop>30%",
-		"test-files": "  otelsight.yaml\n\n", "settings": "", "behavior": "update", "comment": "true", "version": "0.1.0", "stage": "test"}
+	values := map[string]string{
+		"config": "collector.yaml", "fixtures": "fixtures/*.otlp.json", "fail-on": "drop>30%",
+		"test-files": "  otelsight.yaml\n\n", "settings": "", "behavior": "update", "comment": "true", "version": "0.1.0", "stage": "test",
+	}
 	env := append(os.Environ(), "PATH="+pathDir+":"+os.Getenv("PATH"), "CI_PROJECT_DIR="+repo, "CI_PROJECT_ID=42",
 		"CI_MERGE_REQUEST_IID=3", "CI_API_V4_URL="+api.URL+"/api/v4", "CI_MERGE_REQUEST_DIFF_BASE_SHA="+base, "GITLAB_TOKEN=glpat-test", "OTELSIGHT_SETTINGS=")
 	if d := os.Getenv("OTELSIGHT_E2E_COVERDIR"); d != "" {
@@ -120,7 +123,7 @@ func TestGitLabTemplate(t *testing.T) {
 	cmd.Dir = repo
 	cmd.Env = env
 	out, err := cmd.CombinedOutput()
-	if ee, ok := err.(*exec.ExitError); !ok || ee.ExitCode() != 1 {
+	if ee, ok := errors.AsType[*exec.ExitError](err); !ok || ee.ExitCode() != 1 {
 		t.Fatalf("job: %v, want exit 1\n%s", err, out)
 	}
 	if !strings.Contains(string(out), "posted a comment") {

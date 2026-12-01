@@ -43,7 +43,7 @@ func clock() func() time.Time {
 func logs(n int) plog.Logs {
 	ld := plog.NewLogs()
 	sl := ld.ResourceLogs().AppendEmpty().ScopeLogs().AppendEmpty()
-	for i := 0; i < n; i++ {
+	for range n {
 		sl.LogRecords().AppendEmpty().Body().SetStr("hello")
 	}
 	return ld
@@ -52,7 +52,7 @@ func logs(n int) plog.Logs {
 func traces(n int) ptrace.Traces {
 	td := ptrace.NewTraces()
 	ss := td.ResourceSpans().AppendEmpty().ScopeSpans().AppendEmpty()
-	for i := 0; i < n; i++ {
+	for range n {
 		ss.Spans().AppendEmpty().SetName("GET")
 	}
 	return td
@@ -63,7 +63,7 @@ func metrics(n int) pmetric.Metrics {
 	g := md.ResourceMetrics().AppendEmpty().ScopeMetrics().AppendEmpty().Metrics().AppendEmpty()
 	g.SetName("m")
 	dps := g.SetEmptyGauge().DataPoints()
-	for i := 0; i < n; i++ {
+	for i := range n {
 		dps.AppendEmpty().SetIntValue(int64(i))
 	}
 	return md
@@ -79,7 +79,7 @@ func listener(t *testing.T) net.Listener {
 }
 
 // serve runs Serve in the background and returns a func that waits for it.
-func serve(t *testing.T, ctx context.Context, l Listeners, opts Options) func() *Recording {
+func serve(ctx context.Context, t *testing.T, l Listeners, opts Options) func() *Recording {
 	t.Helper()
 	done := make(chan *Recording, 1)
 	go func() { done <- Serve(ctx, l, opts) }()
@@ -127,7 +127,7 @@ func TestServeAllProtocols(t *testing.T) {
 	g, h := listener(t), listener(t)
 	// The gRPC client stays connected until after the stop, like a Collector
 	// exporter: the bounded grace closes it.
-	wait := serve(t, t.Context(), Listeners{GRPC: g, HTTP: h}, Options{MaxRecords: 12, Now: clock(), Grace: 100 * time.Millisecond})
+	wait := serve(t.Context(), t, Listeners{GRPC: g, HTTP: h}, Options{MaxRecords: 12, Now: clock(), Grace: 100 * time.Millisecond})
 
 	conn, err := grpc.NewClient(g.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
@@ -176,7 +176,7 @@ func TestServeAllProtocols(t *testing.T) {
 
 func TestAdminHealthAndStop(t *testing.T) {
 	h, a := listener(t), listener(t)
-	wait := serve(t, t.Context(), Listeners{GRPC: listener(t), HTTP: h, Admin: a}, Options{Now: clock()})
+	wait := serve(t.Context(), t, Listeners{GRPC: listener(t), HTTP: h, Admin: a}, Options{Now: clock()})
 	admin := "http://" + a.Addr().String()
 	resp, err := http.Get(admin + "/health")
 	if err != nil {
@@ -199,15 +199,15 @@ func TestAdminHealthAndStop(t *testing.T) {
 
 func TestStopConditions(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
-	wait := serve(t, ctx, Listeners{}, Options{Now: clock()})
+	wait := serve(ctx, t, Listeners{}, Options{Now: clock()})
 	cancel()
 	if rec := wait(); rec.Total() != 0 || rec.Window != 5*time.Minute {
 		t.Errorf("cancel: %+v", rec)
 	}
-	if rec := serve(t, t.Context(), Listeners{}, Options{Duration: time.Millisecond, Now: clock()})(); rec.Total() != 0 {
+	if rec := serve(t.Context(), t, Listeners{}, Options{Duration: time.Millisecond, Now: clock()})(); rec.Total() != 0 {
 		t.Errorf("duration: %+v", rec)
 	}
-	if rec := serve(t, t.Context(), Listeners{}, Options{Inactivity: time.Millisecond, Now: clock()})(); rec.Total() != 0 {
+	if rec := serve(t.Context(), t, Listeners{}, Options{Inactivity: time.Millisecond, Now: clock()})(); rec.Total() != 0 {
 		t.Errorf("inactivity: %+v", rec)
 	}
 }
@@ -215,8 +215,10 @@ func TestStopConditions(t *testing.T) {
 // TestInactivityResets checks that a request pushes the inactivity
 // deadline back: the recording outlives its first deadline.
 func TestInactivityResets(t *testing.T) {
-	r := &recorder{full: make(chan struct{}), stop: make(chan struct{}), activity: make(chan struct{}, 1), now: time.Now,
-		rec: &Recording{Payloads: map[fixture.Signal][][]byte{}, Records: map[fixture.Signal]int{}, Bytes: map[fixture.Signal]int{}}}
+	r := &recorder{
+		full: make(chan struct{}), stop: make(chan struct{}), activity: make(chan struct{}, 1), now: time.Now,
+		rec: &Recording{Payloads: map[fixture.Signal][][]byte{}, Records: map[fixture.Signal]int{}, Bytes: map[fixture.Signal]int{}},
+	}
 	r.add(fixture.Data{Signal: fixture.Logs, Logs: logs(1)})
 	r.add(fixture.Data{Signal: fixture.Logs, Logs: logs(1)}) // the activity channel is full: no block
 	done := make(chan struct{})
@@ -243,9 +245,9 @@ func TestWindowIsTheTrafficSpan(t *testing.T) {
 		}
 		return t0.Add(time.Duration(calls-1) * time.Minute)
 	}
-	wait := serve(t, t.Context(), Listeners{HTTP: h}, Options{MaxRecords: 3, Now: now})
+	wait := serve(t.Context(), t, Listeners{HTTP: h}, Options{MaxRecords: 3, Now: now})
 	lp, _ := plogotlp.NewExportRequestFromLogs(logs(1)).MarshalProto()
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		post(t, "http://"+h.Addr().String()+"/v1/logs", "application/x-protobuf", "", lp)
 	}
 	if rec := wait(); rec.Window != 2*time.Minute {
@@ -254,8 +256,10 @@ func TestWindowIsTheTrafficSpan(t *testing.T) {
 }
 
 func TestDropsPastLimit(t *testing.T) {
-	r := &recorder{max: 1, full: make(chan struct{}), activity: make(chan struct{}, 1), now: time.Now,
-		rec: &Recording{Payloads: map[fixture.Signal][][]byte{}, Records: map[fixture.Signal]int{}, Bytes: map[fixture.Signal]int{}}}
+	r := &recorder{
+		max: 1, full: make(chan struct{}), activity: make(chan struct{}, 1), now: time.Now,
+		rec: &Recording{Payloads: map[fixture.Signal][][]byte{}, Records: map[fixture.Signal]int{}, Bytes: map[fixture.Signal]int{}},
+	}
 	r.add(fixture.Data{Signal: fixture.Logs, Logs: logs(1)})
 	r.add(fixture.Data{Signal: fixture.Logs, Logs: logs(1)})
 	if r.total != 1 || len(r.rec.Payloads[fixture.Logs]) != 1 {
@@ -264,8 +268,10 @@ func TestDropsPastLimit(t *testing.T) {
 }
 
 func TestHandlerErrors(t *testing.T) {
-	r := &recorder{full: make(chan struct{}), activity: make(chan struct{}, 1), now: time.Now,
-		rec: &Recording{Payloads: map[fixture.Signal][][]byte{}, Records: map[fixture.Signal]int{}, Bytes: map[fixture.Signal]int{}}}
+	r := &recorder{
+		full: make(chan struct{}), activity: make(chan struct{}, 1), now: time.Now,
+		rec: &Recording{Payloads: map[fixture.Signal][][]byte{}, Records: map[fixture.Signal]int{}, Bytes: map[fixture.Signal]int{}},
+	}
 	h := r.handler()
 	lp, _ := plogotlp.NewExportRequestFromLogs(logs(1)).MarshalProto()
 	lj, _ := plogotlp.NewExportRequestFromLogs(logs(1)).MarshalJSON()
@@ -319,7 +325,7 @@ func (errReader) Read([]byte) (int, error) { return 0, io.ErrUnexpectedEOF }
 // deflate. An unknown encoding is refused with a clear 400.
 func TestCompression(t *testing.T) {
 	g, h := listener(t), listener(t)
-	wait := serve(t, t.Context(), Listeners{GRPC: g, HTTP: h}, Options{MaxRecords: 6, Now: clock(), Grace: 100 * time.Millisecond})
+	wait := serve(t.Context(), t, Listeners{GRPC: g, HTTP: h}, Options{MaxRecords: 6, Now: clock(), Grace: 100 * time.Millisecond})
 	conn, err := grpc.NewClient(g.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		t.Fatal(err)

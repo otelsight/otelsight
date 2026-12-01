@@ -80,7 +80,8 @@ func (r *Report) Text() string {
 	for _, n := range r.Notes {
 		sb.WriteString("note: " + n + "\n")
 	}
-	for _, p := range r.Pipelines {
+	for i := range r.Pipelines {
+		p := &r.Pipelines[i]
 		sb.WriteString("\n")
 		switch p.Status {
 		case StatusSkipped:
@@ -96,7 +97,7 @@ func (r *Report) Text() string {
 		if p.Base.Series+p.Head.Series > 0 {
 			fmt.Fprintf(&sb, "  series         %d -> %d%s\n", p.Base.Series, p.Head.Series, delta(p.Base.Series, p.Head.Series))
 		}
-		if line := exportersLine(p, ""); line != "" {
+		if line := exportersLine(*p, ""); line != "" {
 			fmt.Fprintf(&sb, "  exporters      %s\n", strings.ReplaceAll(line, "→", "->"))
 		}
 		if r.Cost.Enabled() {
@@ -137,7 +138,8 @@ func (r *Report) costBasis() string {
 		return line + "."
 	}
 	out, monthly := 0, 0.0
-	for _, p := range r.Pipelines {
+	for i := range r.Pipelines {
+		p := &r.Pipelines[i]
 		out += p.Head.Bytes
 		monthly += p.Head.MonthlyBytes
 	}

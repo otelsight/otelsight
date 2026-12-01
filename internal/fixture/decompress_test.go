@@ -1,6 +1,7 @@
 package fixture
 
 import (
+	"bytes"
 	"encoding/binary"
 	"strings"
 	"testing"
@@ -34,7 +35,7 @@ func TestCompressedFixtures(t *testing.T) {
 			t.Errorf("%s: %d payloads, %v", tc.name, len(ps), err)
 		}
 	}
-	if string(Compress("a.otlp.json", plain)) != string(plain) {
+	if !bytes.Equal(Compress("a.otlp.json", plain), plain) {
 		t.Error("plain path compressed")
 	}
 }

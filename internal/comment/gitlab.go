@@ -68,9 +68,9 @@ func (g *GitLab) Delete(ctx context.Context, c Comment) error {
 }
 
 // CanHide is false: GitLab cannot minimize a note.
-func (g *GitLab) CanHide() bool { return false }
+func (*GitLab) CanHide() bool { return false }
 
 // Hide is not supported on GitLab; Post never calls it there.
-func (g *GitLab) Hide(context.Context, Comment) error {
+func (*GitLab) Hide(context.Context, Comment) error {
 	return fmt.Errorf("gitlab cannot hide notes")
 }

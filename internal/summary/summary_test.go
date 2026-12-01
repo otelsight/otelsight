@@ -112,7 +112,7 @@ func TestReadError(t *testing.T) {
 	c := Client{HTTP: &http.Client{Transport: rt(func(*http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: http.StatusOK, Body: failBody{}}, nil
 	})}, BaseURL: "http://x", Key: "k"}
-	if _, err := c.Latest(t.Context()); err != io.ErrUnexpectedEOF {
+	if _, err := c.Latest(t.Context()); !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Errorf("%v", err)
 	}
 }
@@ -192,8 +192,9 @@ func TestRetry(t *testing.T) {
 
 func TestRetryConnection(t *testing.T) {
 	calls := 0
-	c := Client{HTTP: &http.Client{Transport: rt(func(r *http.Request) (*http.Response, error) {
-		if calls++; calls == 1 {
+	c := Client{HTTP: &http.Client{Transport: rt(func(*http.Request) (*http.Response, error) {
+		calls++
+		if calls == 1 {
 			return nil, errors.New("connection reset")
 		}
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"data":[{"id":"m"}]}`))}, nil

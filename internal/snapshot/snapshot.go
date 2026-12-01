@@ -64,10 +64,10 @@ func Check(path, name string, actual []byte, update bool) (Result, error) {
 }
 
 // Trim cuts a diff to max lines and says how to see the rest.
-func Trim(diff string, max int) string {
+func Trim(diff string, maxLines int) string {
 	lines := strings.SplitAfter(strings.TrimSuffix(diff, "\n"), "\n")
-	if len(lines) <= max {
+	if len(lines) <= maxLines {
 		return diff
 	}
-	return strings.Join(lines[:max], "") + fmt.Sprintf("... %d more lines (run with -v for the full diff)\n", len(lines)-max)
+	return strings.Join(lines[:maxLines], "") + fmt.Sprintf("... %d more lines (run with -v for the full diff)\n", len(lines)-maxLines)
 }

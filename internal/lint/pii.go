@@ -29,8 +29,10 @@ func PII(fixtures []fixture.Named, rules []capture.Rule) []Finding {
 			parts = append(parts, fmt.Sprintf("%s %d", h.Rule, h.N))
 			n += h.N
 		}
-		out = append(out, Finding{Rule: "pii", Severity: Error, Component: f.Name,
-			Message: fmt.Sprintf("%d values look like personal or secret data (%s): redact with otelsight capture, or add a rule", n, strings.Join(parts, ", "))})
+		out = append(out, Finding{
+			Rule: "pii", Severity: Error, Component: f.Name,
+			Message: fmt.Sprintf("%d values look like personal or secret data (%s): redact with otelsight capture, or add a rule", n, strings.Join(parts, ", ")),
+		})
 	}
 	return out
 }

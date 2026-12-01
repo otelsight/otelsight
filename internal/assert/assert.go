@@ -80,9 +80,9 @@ func (c *Condition) Matches(ctx context.Context, doc fixture.Doc) ([]bool, error
 	}
 	var out []bool
 	err = walk(d, func(tc any) error {
-		ok, err := c.eval(ctx, tc)
-		if err != nil {
-			return fmt.Errorf("condition %q on record %d: %w", c.Text, len(out)+1, err)
+		ok, evalErr := c.eval(ctx, tc)
+		if evalErr != nil {
+			return fmt.Errorf("condition %q on record %d: %w", c.Text, len(out)+1, evalErr)
 		}
 		out = append(out, ok)
 		return nil
@@ -161,6 +161,7 @@ func dataPoints(m pmetric.Metric) []any {
 		for _, dp := range m.Summary().DataPoints().All() {
 			out = append(out, dp)
 		}
+	case pmetric.MetricTypeEmpty: // no data points
 	}
 	return out
 }

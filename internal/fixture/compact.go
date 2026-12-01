@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"sort"
 	"strings"
@@ -175,12 +176,8 @@ type builder struct {
 // key: records with the same key share a resource, in first seen order.
 func (b *builder) resource(over map[string]any) (map[string]any, string) {
 	m := map[string]any{}
-	for k, v := range b.c.Resource {
-		m[k] = v
-	}
-	for k, v := range over {
-		m[k] = v
-	}
+	maps.Copy(m, b.c.Resource)
+	maps.Copy(m, over)
 	return m, canonical(m)
 }
 
@@ -264,7 +261,7 @@ func (b *builder) logs() (Data, error) {
 	return Data{Signal: Logs, Logs: ld}, nil
 }
 
-func (b *builder) log(i int, l CompactLog, lr plog.LogRecord) error {
+func (*builder) log(i int, l CompactLog, lr plog.LogRecord) error {
 	ts, err := at(i, l.Time, "time")
 	if err != nil {
 		return err
@@ -304,7 +301,8 @@ func (b *builder) log(i int, l CompactLog, lr plog.LogRecord) error {
 func (b *builder) spans() (Data, error) {
 	td := ptrace.NewTraces()
 	byRes := map[string]ptrace.ScopeSpans{}
-	for i, s := range b.c.Spans {
+	for i := range b.c.Spans {
+		s := &b.c.Spans[i]
 		res, key := b.resource(s.Resource)
 		ss, ok := byRes[key]
 		if !ok {
@@ -318,7 +316,7 @@ func (b *builder) spans() (Data, error) {
 			}
 			byRes[key] = ss
 		}
-		if err := span(i, s, ss.Spans().AppendEmpty()); err != nil {
+		if err := span(i, *s, ss.Spans().AppendEmpty()); err != nil {
 			return Data{}, fmt.Errorf("spans[%d]: %w", i, err)
 		}
 	}
@@ -381,7 +379,8 @@ func span(i int, s CompactSpan, sp ptrace.Span) error {
 func (b *builder) metrics() (Data, error) {
 	md := pmetric.NewMetrics()
 	byRes := map[string]pmetric.ScopeMetrics{}
-	for i, m := range b.c.Metrics {
+	for i := range b.c.Metrics {
+		m := &b.c.Metrics[i]
 		res, key := b.resource(m.Resource)
 		sm, ok := byRes[key]
 		if !ok {
@@ -395,7 +394,7 @@ func (b *builder) metrics() (Data, error) {
 			}
 			byRes[key] = sm
 		}
-		if err := metric(m, sm.Metrics().AppendEmpty()); err != nil {
+		if err := metric(*m, sm.Metrics().AppendEmpty()); err != nil {
 			return Data{}, fmt.Errorf("metrics[%d] %s: %w", i, m.Name, err)
 		}
 	}

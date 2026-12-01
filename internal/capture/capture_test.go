@@ -55,7 +55,7 @@ func logRecord(i int) string {
 
 func logsLine(n int) string {
 	var recs []string
-	for i := 0; i < n; i++ {
+	for i := range n {
 		recs = append(recs, logRecord(i))
 	}
 	return `{"resourceLogs":[{"resource":{"attributes":[{"key":"cookie","value":{"stringValue":"c"}}]},"scopeLogs":[{"scope":{"name":"s","attributes":[{"key":"k","value":{"stringValue":"10.1.2.3"}}]},"logRecords":[` + strings.Join(recs, ",") + `]}]}]}`
@@ -137,7 +137,7 @@ func TestSpans(t *testing.T) {
 	}
 }
 
-func doc(t *testing.T, attrs string, body string) fixture.Doc {
+func doc(t *testing.T, attrs, body string) fixture.Doc {
 	t.Helper()
 	return payloads(t, `{"resourceLogs":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"checkout"}}]},"scopeLogs":[{"scope":{},"logRecords":[{"timeUnixNano":"1","body":{"stringValue":`+body+`},"attributes":[`+attrs+`]}]}]}]}`)
 }

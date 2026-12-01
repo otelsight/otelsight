@@ -151,8 +151,8 @@ func (b *builder) head(id pipeline.ID, sig fixture.Signal) (any, error) {
 	}
 	var cur any = &fanout{next: next}
 	var err error
-	for i := len(p.Processors) - 1; i >= 0; i-- {
-		if cur, err = b.processor(p.Processors[i], id, sig, cur); err != nil {
+	for _, v := range slices.Backward(p.Processors) {
+		if cur, err = b.processor(v, id, sig, cur); err != nil {
 			return nil, err
 		}
 	}
@@ -172,7 +172,7 @@ func (b *builder) processor(id component.ID, pid pipeline.ID, sig fixture.Signal
 	if !ok {
 		return nil, fmt.Errorf("pipeline %s: processor %q is not defined under processors", pid, id)
 	}
-	if why, ok := external[id.Type().String()]; ok {
+	if why, isExternal := external[id.Type().String()]; isExternal {
 		b.note(id, fmt.Sprintf("processor %s replaced by a passthrough in test mode: %s", id, why))
 		return next, nil
 	}
@@ -364,8 +364,8 @@ func (g *Graph) Run(ctx context.Context, in []fixture.Data, opts fixture.Options
 	}
 	// Upstream first, so a flush reaches downstream timed components before
 	// they flush in turn.
-	for i := len(g.flushers) - 1; i >= 0; i-- {
-		if err := g.flushers[i].flush(ctx); err != nil {
+	for _, v := range slices.Backward(g.flushers) {
+		if err := v.flush(ctx); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -386,8 +386,8 @@ func (g *Graph) Run(ctx context.Context, in []fixture.Data, opts fixture.Options
 // shutdown stops components in reverse creation order.
 func shutdown(ctx context.Context, cs []component.Component) error {
 	var errs []error
-	for i := len(cs) - 1; i >= 0; i-- {
-		if err := cs[i].Shutdown(ctx); err != nil {
+	for _, c := range slices.Backward(cs) {
+		if err := c.Shutdown(ctx); err != nil {
 			errs = append(errs, fmt.Errorf("shutdown: %w", err))
 		}
 	}

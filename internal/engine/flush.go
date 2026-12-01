@@ -69,7 +69,7 @@ func (n *notifier) signal(err error) error {
 	return err
 }
 
-func (n *notifier) Capabilities() consumer.Capabilities {
+func (*notifier) Capabilities() consumer.Capabilities {
 	return consumer.Capabilities{MutatesData: false}
 }
 

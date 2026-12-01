@@ -241,3 +241,10 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   `context.Background()`: it stands in for component code (spanmetrics flushes without a caller's
   context). No test sleeps: the summary backoff is stubbed, `realSleep` is tested with a zero timer.
   Both rules are a CLAUDE.md gotcha now.
+- 2026-12-01: **Lint like contrib** (decision 48). The new `.golangci.yml` found about 210 issues,
+  all fixed without changing output: loops index instead of copying large values, shadowed `err`s
+  renamed, exhaustive switches, unused receivers, `t.Chdir` in tests, modernize rewrites; gofumpt and
+  gci reformatted the tree. Seven specific `nolint`s, each with its reason. New make targets
+  `misspell`, `misspell-correction`, `modernize`, `govulncheck`, `test-twice`; govulncheck runs in
+  CI, and `go.mod` pins `toolchain go1.26.11` because 1.26.0 carried 36 standard library
+  vulnerabilities into CI and releases.

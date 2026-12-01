@@ -70,7 +70,7 @@ func RuleHelp() string {
 // ParseRules parses a comma-separated --fail-on value.
 func ParseRules(s string) ([]Rule, error) {
 	var out []Rule
-	for _, part := range strings.Split(s, ",") {
+	for part := range strings.SplitSeq(s, ",") {
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue
@@ -116,9 +116,10 @@ func (r *Report) Apply(rules []Rule) bool {
 // Violations lists the rules that the report triggers, one line each.
 func (r *Report) Violations(rules []Rule) []string {
 	var out []string
-	for _, p := range r.Pipelines {
+	for i := range r.Pipelines {
+		p := &r.Pipelines[i]
 		for _, rule := range rules {
-			if msg := check(rule, p); msg != "" {
+			if msg := check(rule, *p); msg != "" {
 				out = append(out, fmt.Sprintf("%s: %s", p.Name, msg))
 			}
 		}

@@ -60,7 +60,7 @@ func realSleep(ctx context.Context, d time.Duration) error {
 	}
 }
 
-func (c Client) do(ctx context.Context, method, path string, body any, out any) error {
+func (c Client) do(ctx context.Context, method, path string, body, out any) error {
 	var payload []byte
 	if body != nil {
 		b, err := json.Marshal(body)

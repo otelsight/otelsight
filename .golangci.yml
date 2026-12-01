@@ -1,31 +1,206 @@
+# Lint rules adapted from opentelemetry-collector-contrib's .golangci.yml (docs/decisions.md 48):
+# the same linters and settings, minus what only applies to contrib (its paths, cloud SDKs,
+# semconv versions, feature gates, testify), plus otelsight's own test rules.
 version: "2"
-linters:
-  default: standard
-  enable:
-    - errorlint
-    - gocritic
-    - misspell
-    - revive
-    - unconvert
-    - unparam
-    - usestdlibvars
-  settings:
-    revive:
-      rules:
-        - name: exported
-        - name: package-comments
-        - name: var-naming
-  exclusions:
-    presets:
-      - std-error-handling
-    rules:
-      - path: _test\.go
-        linters: [errorlint, unparam]
+
 formatters:
   enable:
-    - gofmt
-    - goimports
+    - gci
+    - gofumpt
   settings:
-    goimports:
-      local-prefixes:
-        - github.com/otelsight/otelsight
+    gci:
+      sections:
+        - standard
+        - default
+        - prefix(github.com/otelsight/otelsight)
+    gofumpt:
+      extra:
+        group-params: true
+        clothe-returns: true
+        balance-calls: true
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+
+linters:
+  enable:
+    - copyloopvar
+    - decorder
+    - depguard
+    - errcheck
+    - errorlint
+    - exhaustive
+    - forbidigo
+    - gocritic
+    - gosec
+    - govet
+    - misspell
+    - modernize
+    - nolintlint
+    - predeclared
+    - reassign
+    - revive
+    - staticcheck
+    - thelper
+    - unconvert
+    - unparam
+    - unused
+    - usestdlibvars
+    - usetesting
+    - wastedassign
+    - whitespace
+  exclusions:
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
+    warn-unused: true
+  settings:
+    depguard:
+      rules:
+        denied-deps:
+          deny:
+            - pkg: go.uber.org/atomic
+              desc: Use 'sync/atomic' instead of go.uber.org/atomic
+            - pkg: github.com/pkg/errors
+              desc: Use 'errors' or 'fmt' instead of github.com/pkg/errors
+            - pkg: math/rand$
+              desc: Use math/rand/v2 instead of math/rand
+            - pkg: gopkg.in/yaml.v3
+              desc: Use go.yaml.in/yaml/v4 (CLAUDE.md rule 4)
+            - pkg: go.yaml.in/yaml/v3
+              desc: Use go.yaml.in/yaml/v4 (CLAUDE.md rule 4)
+        ignore-in-test:
+          deny:
+            - pkg: go.opentelemetry.io/proto
+              desc: Use go.opentelemetry.io/collector/pdata instead
+          files:
+            - "!**/*_test.go"
+    forbidigo:
+      analyze-types: true
+      forbid:
+        # Tests stub the wait or inject the clock (CLAUDE.md, Tests): a real sleep is a flaky test.
+        - pattern: ^time\.Sleep$
+          msg: No real sleeps; stub the wait or inject the clock.
+    exhaustive:
+      default-signifies-exhaustive: true
+    gocritic:
+      disabled-checks:
+        - badRegexp
+        - commentedOutCode
+        - deferInLoop
+        - exposedSyncMutex
+        - filepathJoin
+        - hugeParam
+        - importShadow
+        - ptrToRefParam
+        - returnAfterHttpError
+        - todoCommentWithoutDetail
+        - tooManyResultsChecker
+        - unnamedResult
+        - whyNoLint
+      enable-all: true
+    gosec:
+      excludes:
+        # contrib's exclusions
+        - G115
+        - G402
+        - G404
+        - G113
+        - G117
+        - G118
+        - G119
+        - G120
+        - G121
+        - G122
+        - G123
+        - G124
+        - G408
+        - G701
+        - G702
+        - G703
+        - G704
+        - G705
+        - G706
+        - G707
+        - G708
+        - G709
+        - G710
+        # otelsight writes test files, goldens and fixtures into the user's repository: 0644 is intended.
+        - G306
+        # otelsight runs git, go and the user's own build by design, with arguments it builds itself.
+        - G204
+    govet:
+      disable:
+        - fieldalignment
+      enable-all: true
+    misspell:
+      ignore-rules:
+        - cancelled
+      locale: US
+    modernize:
+      disable:
+        - importcomment
+    nolintlint:
+      require-specific: true
+    predeclared:
+      ignore:
+        - copy
+    revive:
+      confidence: 0.8
+      rules:
+        - name: blank-imports
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: dot-imports
+        - name: early-return
+          arguments:
+            - preserveScope
+        - name: empty-block
+        - name: error-naming
+        - name: error-return
+        - name: error-strings
+        - name: errorf
+        - name: exported
+        - name: increment-decrement
+        - name: indent-error-flow
+        - name: package-comments
+        - name: range
+        - name: receiver-naming
+        - name: redefines-builtin-id
+        - name: superfluous-else
+          arguments:
+            - preserveScope
+        - name: time-naming
+        - name: unexported-return
+        - name: unreachable-code
+        - name: unused-parameter
+        - name: unused-receiver
+        - name: use-any
+        - name: use-errors-new
+        - name: var-declaration
+        - name: var-naming
+    staticcheck:
+      checks:
+        - all
+        - -ST1003 # poorly chosen identifier (contrib turns it off too)
+        - -ST1005 # incorrectly formatted error string
+        - -ST1011 # poorly chosen name for a time.Duration variable
+    thelper:
+      benchmark:
+        begin: false
+      fuzz:
+        begin: false
+      tb:
+        begin: false
+      test:
+        begin: false
+    usetesting:
+      context-background: true
+
+run:
+  modules-download-mode: readonly
+  tests: true
+  timeout: 30m

@@ -194,3 +194,12 @@ Choices made where the spec left room, simplest option first.
     `diff`, `lint`, `--fail-on` and the exit codes never depend on a model, need no API key and stay
     byte-stable. Anything that calls a model is opt-in, sends no fixture records or attribute values,
     and on any failure leaves the result exactly as it would be without it.
+48. **Lint like opentelemetry-collector-contrib** (owner request). `.golangci.yml` is contrib's: the
+    same linters (gosec, govet enable-all, gocritic enable-all, revive's 25 rules, modernize,
+    usetesting, exhaustive, depguard, forbidigo, ...) and the formatters gofumpt and gci. Dropped what
+    only applies to contrib: its path exclusions, cloud SDK and semconv denials, feature gate and
+    confighttp rules, testifylint. Added: depguard keeps YAML on v4 (rule 4), forbidigo forbids
+    `time.Sleep` (tests stub the wait). gosec G306 and G204 are off: otelsight writes test files,
+    goldens and fixtures into the user's repository (0644 is intended) and runs git, go and the
+    user's own build by design. The Makefile follows contrib's targets too: `misspell` (docs
+    included, part of `lint`), `modernize`, `govulncheck` (part of `check`), `test-twice`.

@@ -22,8 +22,10 @@ type reportFlags struct {
 
 // reportForward are the flags report passes on to diff, as set (by the
 // command line or the settings file); report shares their names and types.
-var reportForward = []string{"config", "fixtures", "base", "pipeline", "fail-on", "cost-per-gb", "volume-factor",
-	"monthly-input", "exporter-cost", "collector-version"}
+var reportForward = []string{
+	"config", "fixtures", "base", "pipeline", "fail-on", "cost-per-gb", "volume-factor",
+	"monthly-input", "exporter-cost", "collector-version",
+}
 
 func newReport() *cobra.Command {
 	var f reportFlags

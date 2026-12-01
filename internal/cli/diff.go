@@ -88,13 +88,13 @@ func doDiff(cmd *cobra.Command, f diffFlags) error {
 	var base *config.Collector
 	if f.base != "" {
 		file, selector := config.Split(f.config)
-		p, cleanup, err := diff.BaseConfig(ctx, f.base, file)
+		p, cleanup, baseErr := diff.BaseConfig(ctx, f.base, file)
 		switch {
-		case errors.Is(err, diff.ErrNotInBase):
+		case errors.Is(baseErr, diff.ErrNotInBase):
 			fmt.Fprintf(cmd.ErrOrStderr(), "info: %s does not exist at %s: every pipeline is new\n", f.config, f.base)
 			base = config.Empty()
-		case err != nil:
-			return usage(fmt.Errorf("--base %s: %w", f.base, err))
+		case baseErr != nil:
+			return usage(fmt.Errorf("--base %s: %w", f.base, baseErr))
 		default:
 			defer cleanup()
 			basePath = p
@@ -104,7 +104,6 @@ func doDiff(cmd *cobra.Command, f diffFlags) error {
 		}
 	}
 	if base == nil {
-		var err error
 		if base, err = config.Load(ctx, basePath, f.sets); err != nil {
 			return usage(fmt.Errorf("base: %w", err))
 		}
@@ -159,7 +158,7 @@ func exporterPrices(vals []string) (map[string]float64, error) {
 	}
 	out := map[string]float64{}
 	for _, v := range vals {
-		for _, item := range strings.Split(v, ",") {
+		for item := range strings.SplitSeq(v, ",") {
 			name, price, ok := strings.Cut(strings.TrimSpace(item), "=")
 			p, err := strconv.ParseFloat(strings.TrimPrefix(strings.TrimSpace(price), "$"), 64)
 			if !ok || strings.TrimSpace(name) == "" || err != nil || p < 0 {
@@ -179,7 +178,7 @@ func monthlyInput(s string) (float64, map[string]float64, error) {
 		return v, nil, err
 	}
 	by := map[string]float64{}
-	for _, item := range strings.Split(s, ",") {
+	for item := range strings.SplitSeq(s, ",") {
 		sig, size, _ := strings.Cut(strings.TrimSpace(item), "=")
 		sig = strings.TrimSpace(sig)
 		if sig != "logs" && sig != "traces" && sig != "metrics" {

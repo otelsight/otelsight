@@ -23,7 +23,7 @@ func runScript(t *testing.T, dir, script string, env ...string) (string, error) 
 
 func TestActionScripts(t *testing.T) {
 	tmp := t.TempDir()
-	repo := copyDir(t, "examples/basic")
+	repo := copyBasic(t)
 	git := func(args ...string) {
 		cmd := exec.Command("git", args...)
 		cmd.Dir = repo
@@ -229,8 +229,10 @@ func TestInstallScript(t *testing.T) {
 	install := func(extra ...string) (string, string, error) {
 		out := filepath.Join(tmp, "out")
 		_ = os.Remove(out)
-		env := append([]string{"PATH=" + ghDir + ":" + os.Getenv("PATH"), "GH_LOG=" + log, "GH_RELEASE_DIR=" + rel,
-			"RUNNER_TEMP=" + t.TempDir(), "GITHUB_OUTPUT=" + out}, extra...)
+		env := append([]string{
+			"PATH=" + ghDir + ":" + os.Getenv("PATH"), "GH_LOG=" + log, "GH_RELEASE_DIR=" + rel,
+			"RUNNER_TEMP=" + t.TempDir(), "GITHUB_OUTPUT=" + out,
+		}, extra...)
 		o, err := runScript(t, tmp, "install.sh", env...)
 		b, _ := os.ReadFile(out)
 		return o, string(b), err
