@@ -1,5 +1,5 @@
 <!-- otelsight-diff -->
-### otelsight diff
+### <img src="https://otelsight.io/assets/brand/otelsight-tile-64.png" alt="" width="20" height="20" align="top"> otelsight diff
 
 **1 of 1 pipeline changed**. Records out: 14 → 2 (-86%).
 

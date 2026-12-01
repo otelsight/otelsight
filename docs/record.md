@@ -1,4 +1,10 @@
-# record
+---
+title: "otelsight record: record OTLP traffic as fixtures"
+description: "otelsight record is an OTLP gRPC and HTTP receiver that saves live OpenTelemetry traffic as redacted test fixtures and a monthly volume, then stops."
+---
+# otelsight record
+
+`otelsight record` listens for OTLP over gRPC and HTTP, saves what it receives as redacted fixtures with its volume, and stops on its own.
 
 ```
 otelsight record --out-dir <dir> [--max-records n] [--duration d] [--inactivity-timeout d]

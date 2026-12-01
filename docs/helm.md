@@ -1,3 +1,7 @@
+---
+title: "Helm and Operator: test Collector configs"
+description: "Point otelsight at Helm values, an OpenTelemetryCollector manifest or a Kubernetes ConfigMap and unit test the Collector config inside, no cluster needed."
+---
 # Helm and Kubernetes
 
 Most Collectors on Kubernetes are deployed with a Helm chart or the OpenTelemetry Operator, so the

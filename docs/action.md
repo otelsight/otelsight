@@ -1,3 +1,7 @@
+---
+title: "GitHub Action: test Collector configs on PRs"
+description: "The otelsight GitHub Action tests OpenTelemetry Collector config changes on every pull request and keeps one comment with the diff, tests and monthly cost."
+---
 # GitHub Action
 
 `action.yml` is a composite action. On a pull request it:
@@ -11,14 +15,11 @@
 
 The same two commands run in any CI; on GitLab, see [GitLab](gitlab.md).
 
-The comment follows the layout of [Infracost](https://github.com/infracost/infracost) PR comments and
-is written to read on a phone:
+The comment is written to read on a phone; its title carries the otelsight logo:
 
-- the verdict first: the monthly estimate change (:chart_with_upwards_trend: or
-  :chart_with_downwards_trend:), how many pipelines changed and the records out;
+- the verdict first: the monthly estimate change (📈 or 📉), how many pipelines changed and the records out;
 - a warning callout listing triggered `fail-on` rules;
-- a narrow table (pipeline, records out, output size in kB or MB, monthly cost), with :new: and
-  :wastebasket: for added and removed pipelines;
+- a narrow table (pipeline, records out, output size in kB or MB, monthly cost), with 🆕 and 🗑️ for added and removed pipelines;
 - high cardinality warnings as a short list;
 - one collapsed block per changed pipeline whose summary says what happened ("24 records dropped,
   5 attributes removed"), with attributes grouped by level;

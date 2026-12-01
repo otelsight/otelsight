@@ -1,4 +1,10 @@
-# coverage
+---
+title: "otelsight coverage: which processors your tests exercise"
+description: "otelsight coverage reports which processors, OTTL conditions and routes of an OpenTelemetry Collector config your fixtures exercise, and which they never reach."
+---
+# otelsight coverage
+
+`otelsight coverage` shows which processors, conditions and routes of a Collector config your fixtures exercise, and which they never reach.
 
 ```
 otelsight coverage --config <path> --fixtures <glob> [--pipeline <id>]... [--format text|json] [--strict]

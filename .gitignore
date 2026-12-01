@@ -4,3 +4,4 @@ dist/
 site/
 .tools/
 .venv-docs/
+.cache/

@@ -1,4 +1,4 @@
-# otelsight
+<h1><img src="docs/assets/brand/otelsight-mark.svg" alt="" width="44" height="44" align="top"> otelsight</h1>
 
 [![CI](https://github.com/otelsight/otelsight/actions/workflows/ci.yml/badge.svg)](https://github.com/otelsight/otelsight/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/otelsight/otelsight/badge)](https://scorecard.dev/viewer/?uri=github.com/otelsight/otelsight)
@@ -44,9 +44,9 @@ $ otelsight diff --base-config collector.yaml --config collector.no-health-filte
     --cost-per-gb 0.30 --monthly-input 50TB --fail-on 'cost-up>$1000'
 ```
 
-### otelsight diff
+### <img src="docs/assets/brand/otelsight-tile-64.png" alt="" width="20" height="20" align="top"> otelsight diff
 
-:chart_with_upwards_trend: **Monthly estimate up $4,412** ($8,370 → $12,782)<br>
+📈 **Monthly estimate up $4,412** ($8,370 → $12,782)<br>
 1 of 2 pipelines changed. Records out: 39 → 67 (+72%).
 
 > [!WARNING]
@@ -72,8 +72,7 @@ $ otelsight diff --base-config collector.yaml --config collector.no-health-filte
 
 <sub>otelsight v0.1.0 on Collector v0.166.0. This comment is updated on every push.</sub>
 
-In CI this is one comment on the pull request, updated on every push, in the layout
-[Infracost](https://github.com/infracost/infracost) made familiar: the verdict first, then triggered
+In CI this is one comment on the pull request, updated on every push: the verdict first, then triggered
 rules, a narrow summary table that reads on a phone, and one collapsed block per change.
 
 ## In CI

@@ -378,7 +378,7 @@ func TestMarkdown(t *testing.T) {
 	}
 	got := rep.Markdown()
 	for _, want := range []string{
-		"<!-- otelsight-diff -->\n### otelsight diff\n\n",
+		"<!-- otelsight-diff -->\n### " + logo + " otelsight diff\n\n",
 		":chart_with_downwards_trend: **Monthly estimate down $0.30** ($2.50 → $2.20)<br>\n5 of 6 pipelines changed. Records out: 21 → 8 (-62%).",
 		"> [!WARNING]\n> **1 fail-on rule triggered**\n> - logs/app: records out fell 85.7% (more than 50%)\n",
 		"| Pipeline | Records out | Output size | Monthly cost |\n|---|--:|--:|--:|\n",

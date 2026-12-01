@@ -9,14 +9,17 @@ import (
 	"github.com/otelsight/otelsight/internal/version"
 )
 
-// Markdown renders the report for a PR comment, readable on a phone and
-// laid out like Infracost comments: the marker, a plain verdict, the
-// triggered rules, a narrow table, warnings, one collapsed block per
-// changed pipeline, and a footer.
+// logo is the otelsight tile shown before the title of a comment. A PNG on
+// otelsight.io: GitHub's image proxy and GitLab both show it.
+const logo = `<img src="https://otelsight.io/assets/brand/otelsight-tile-64.png" alt="" width="20" height="20" align="top">`
+
+// Markdown renders the report for a PR comment, readable on a phone: the
+// marker, a plain verdict, the triggered rules, a narrow table, warnings,
+// one collapsed block per changed pipeline, and a footer.
 func (r *Report) Markdown() string {
 	var sb strings.Builder
 	sb.WriteString(r.Marker() + "\n")
-	sb.WriteString("### " + r.Title + "\n\n")
+	sb.WriteString("### " + logo + " " + r.Title + "\n\n")
 	sb.WriteString(r.verdict() + "\n\n")
 	if len(r.Failed) > 0 {
 		fmt.Fprintf(&sb, "> [!WARNING]\n> **%s triggered**\n", plural(len(r.Failed), "fail-on rule", "fail-on rules"))

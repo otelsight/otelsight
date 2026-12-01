@@ -64,7 +64,8 @@ func TestActionScripts(t *testing.T) {
 	}
 	report := read(t, filepath.Join(tmp, "otelsight-report.md"))
 	for _, want := range []string{
-		"<!-- otelsight-diff -->\n### otelsight diff",
+		"<!-- otelsight-diff -->\n### <img src=\"https://otelsight.io/assets/brand/otelsight-tile-64.png\"",
+		"> otelsight diff\n",
 		":chart_with_downwards_trend: **Monthly estimate down $0.80** ($0.98 → $0.17)",
 		"| logs/app | 14 → 2 (-86%) | 3.3 kB → 572 B (-82%) | $0.98 → $0.17 (-$0.80) |",
 		"> [!WARNING]\n> **1 fail-on rule triggered**\n> - logs/app: records out fell 85.7% (more than 30%)",

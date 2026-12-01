@@ -1,4 +1,10 @@
-# init
+---
+title: "otelsight init: a snapshot test for every pipeline"
+description: "otelsight init reads an OpenTelemetry Collector config and writes a snapshot test for every pipeline, so a config has tests in one command."
+---
+# otelsight init
+
+`otelsight init` writes a snapshot test for every entry pipeline of a Collector config, so an existing config has tests in one command.
 
 ```
 otelsight init --config <collector.yaml> [-o otelsight.yaml] [--force] [--no-run]

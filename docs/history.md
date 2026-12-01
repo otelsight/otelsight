@@ -1,4 +1,8 @@
-# pipetest history
+---
+title: "Project history"
+description: "A dated log of what changed in otelsight, unit tests for OpenTelemetry Collector pipelines, and why each change was made."
+---
+# History
 
 Dated log of what changed and why. **Not auto-loaded** (CLAUDE.md is): `grep` it.
 Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
@@ -19,7 +23,7 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
     (percent or `$` a month) and cost columns in the reports and the Action.
   - **First PR.** `main` has no config yet, so `diff --base` treats a config missing at the ref as
     empty: every pipeline is added.
-  - **PR comments in the Infracost layout** (owner request): verdict line, rule callout, cost
+  - **PR comments that read on a phone** (owner request): verdict line, rule callout, cost
     previous / new / diff columns, footer, and `behavior` (`update`, `new`, `delete-and-new`,
     `hide-and-new`).
   - **Readable comments** (owner feedback from the first PR comment on a phone): four columns at
@@ -58,7 +62,7 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
     `k8s_attributes` as a passthrough; `pipetest build --manifest` (validated with a real build
     that adds `unroll`, which the stock binary rejects); a weekly workflow that bumps the
     Collector with `scripts/bump-collector.sh` and posts `pipetest upgrade` reports in its PR.
-  - **Product website** (owner: "like infracost.io"): the mkdocs site gets a landing page
+  - **Product website** (owner request): the mkdocs site gets a landing page
     (`website/overrides/home.html`, `docs/assets/stylesheets/home.css`): hero with a PR comment,
     the bugs validation misses, how it works, features, the Action snippet. Docs sit under tabs.
     Checked in light, dark and at phone width; deployed to GitHub Pages by `docs.yml`.
@@ -119,7 +123,7 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   - **An Examples page** (owner: "create the Examples page"): `docs/examples.md` includes each
     example's files with `pymdownx.snippets` (`check_paths`, so a moved file fails the build), with
     a table of what each shows and the `fanout` step for Helm, kube-stack and the Operator.
-  - **GitLab** (owner: "can we extend to GitLab like Infracost?"): `pipetest report` writes the
+  - **GitLab** (owner request): `pipetest report` writes the
     Action's report in Go (byte-identical to the old `run.sh`, durations aside), `pipetest comment
     github|gitlab` posts and updates it (GitHub issue comments and GraphQL, GitLab MR notes;
     behaviors update, new, delete-and-new, and hide-and-new on GitHub), `ci/gitlab/pipetest.yml` is
@@ -147,3 +151,28 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
     `ghcr.io/otelsight/otelsight` and the GitLab include `ci/gitlab/otelsight.yml`. Entries above
     this one keep the name pipetest. CONTRIBUTING's launch checklist starts with the transfer to
     the organization and the custom domain (decision 41).
+- 2026-12-01: **SEO audit of otelsight.io** (owner: SEO first class before launch, so the site is
+  found quickly). Before: every page had the same description, titles like "build - otelsight",
+  no structured data, no `robots.txt`, Google Fonts loaded from Google (render blocking, and a
+  call to Google from every visitor), heading order and contrast failures, an unsized logo.
+  Now: per-page search titles and descriptions (enforced by `TestDocsSEO`), command pages open
+  with a sentence saying what the command does, JSON-LD, `robots.txt`, `llms.txt`, PNG favicon
+  and touch icon, self-hosted fonts, git dates in the sitemap, underlined text links. Lighthouse
+  on a gzip server like GitHub Pages: home performance 92, `/diff/` 98, SEO 100 on both,
+  accessibility 96 (the rest is the theme's search dialog). The console 404s on
+  `api.github.com/repos/otelsight/otelsight` end when the repository moves to the organization.
+- 2026-12-01: **Logo 8 adopted** (owner: "Let's use the logo number 8"): the telescope with a
+  check. The site header, favicon (SVG tile plus 48 px PNG), Apple touch icon, the README title
+  and `og.png` use it; `og.png` also still said pipetest, and now shows otelsight and the landing
+  page's numbers. The Claude Design site canvas was regenerated with the new name and logo.
+- 2026-12-01: **No third-party product names in the docs** (owner: "We don't need to refer
+  infracost anywhere"): the README, the Action page, decisions, CLAUDE.md and two code comments
+  describe the comment layout on its own terms. The Action page wrote emoji as GitHub shortcodes
+  (`:chart_with_upwards_trend:`), which only GitHub renders; the site showed them as text, so the
+  docs use the emoji themselves.
+- 2026-12-01: **The otelsight logo on the PR comment** (owner: "The comment shouldn't have the logo
+  of otelsight?", then "both"). The comment title now starts with the 20 px telescope tile
+  (`docs/assets/brand/otelsight-tile-64.png`, served from otelsight.io, a PNG because GitHub's
+  image proxy and GitLab both show it); the marker stays the first line, so finding a comment is
+  unchanged. The landing page, `og.png` and the README demo show the comment as otelsight[bot]
+  with the tile as avatar, as the planned GitHub App will post it.

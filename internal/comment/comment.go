@@ -14,7 +14,7 @@ import (
 	"strings"
 )
 
-// Behaviors, like Infracost's.
+// Behaviors: how an existing comment is replaced.
 const (
 	Update       = "update"         // edit the first marked comment, or post one
 	New          = "new"            // always post a new comment

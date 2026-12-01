@@ -1,4 +1,10 @@
-# build
+---
+title: "otelsight build: test your own Collector distribution"
+description: "otelsight build rebuilds otelsight from your ocb builder manifest, so tests run with the exact components of your OpenTelemetry Collector distribution."
+---
+# otelsight build
+
+`otelsight build` rebuilds otelsight from your `ocb` builder manifest, so tests run with the components of your own Collector distribution, custom ones included.
 
 ```
 otelsight build --manifest <builder-config.yaml> [-o <binary>] [--source <otelsight checkout>] [--keep]

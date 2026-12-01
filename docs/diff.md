@@ -1,4 +1,10 @@
-# diff
+---
+title: "otelsight diff: what a Collector config change costs"
+description: "otelsight diff compares two OpenTelemetry Collector configs on the same telemetry: records, bytes, attributes, cardinality and monthly cost, with fail-on rules."
+---
+# otelsight diff
+
+`otelsight diff` runs the same fixtures through two versions of a Collector config and reports what changed: records, bytes, attributes, series and the monthly cost.
 
 ```
 otelsight diff --config <head> --fixtures <glob> (--base <git-ref> | --base-config <path>)

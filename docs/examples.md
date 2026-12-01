@@ -1,3 +1,7 @@
+---
+title: "Examples: routing, spanmetrics, Helm, Operator"
+description: "Runnable otelsight examples for the OpenTelemetry Collector: filter and transform tests, routing, count and spanmetrics connectors, Helm and the Operator."
+---
 # Examples
 
 Every example is a directory in

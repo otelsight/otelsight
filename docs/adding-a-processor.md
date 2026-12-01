@@ -1,3 +1,7 @@
+---
+title: "Adding a processor or connector to otelsight"
+description: "How otelsight builds OpenTelemetry Collector components from upstream factories, and how to add a processor or connector it does not support yet."
+---
 # Adding a processor or connector
 
 otelsight builds components from a registry compiled into the binary

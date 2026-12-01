@@ -1,4 +1,10 @@
-# lint
+---
+title: "otelsight lint: check fixtures, conditions and PII"
+description: "otelsight lint checks OpenTelemetry Collector configs and fixtures: conditions that match nothing, high cardinality attributes and personal data in fixtures."
+---
+# otelsight lint
+
+`otelsight lint` checks a Collector config and its fixtures: conditions that read attributes your data does not have, high cardinality and personal data.
 
 ```
 otelsight lint --fixtures <glob> [--config <path>] [--pipeline <id>]... [--max-distinct n] [--strict]

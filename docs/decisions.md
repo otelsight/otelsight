@@ -1,3 +1,7 @@
+---
+title: "Design decisions"
+description: "The design decisions behind otelsight, unit tests for OpenTelemetry Collector pipelines: what was chosen, the simplest option first, and why."
+---
 # Decisions
 
 Choices made where the spec left room, simplest option first.
@@ -62,7 +66,7 @@ Choices made where the spec left room, simplest option first.
     `-cover`) write coverage data that `make cover` merges with `go tool covdata`; `main` is covered by
     the e2e runs. Error branches that only a broken host can reach (for example `filepath.Abs`) go
     through package level seams that tests replace; no coverage exclusions.
-19. **PR comments follow Infracost and read on a phone** (owner requests): verdict first, triggered
+19. **PR comments read on a phone** (owner requests): verdict first, triggered
     rules in a callout, at most four columns with human units (kB, thousands separators), details
     whose summary is a sentence, and the same four comment behaviors (`update`, `new`,
     `delete-and-new`, `hide-and-new`). The terminal `text` format keeps exact numbers. The rules travel in the report
@@ -141,10 +145,23 @@ Choices made where the spec left room, simplest option first.
     already has is normal; every record already holding the exact literal it writes is the sign of
     recorded output. Only literal string writes count, to keep false alarms out.
 40. **The CLI owns the report and the comment** (`otelsight report`, `otelsight comment github|gitlab`),
-    like Infracost: every CI is a few lines of YAML around two commands, and one Go implementation
+    so every CI is a few lines of YAML around two commands, and one Go implementation
     (tested against fake APIs) replaces shell glue per platform. The GitHub Action and the GitLab
     template are thin wrappers. The token only comes from the environment, never a flag.
 41. **The name is otelsight** (otelsight.io, the `otelsight` GitHub organization). It says what the
     tool gives (sight of a Collector change before it ships) and where it belongs (OTel), and
     the organization leaves room for the Action, the GitLab template and later tools. Earlier
     entries in `history.md` keep the old name, pipetest.
+42. **Search is part of the site's contract.** Every page carries a search `title` (60 characters
+    at most once rendered) and a `description` of its own (110 to 160), checked by `test/repo`
+    `TestDocsSEO`. `website/overrides/main.html` writes the title, Open Graph and structured data
+    (`SoftwareApplication` on the home page, `TechArticle` and breadcrumbs elsewhere);
+    `website/hooks/llms.py` writes `llms.txt` from the same descriptions. Fonts are served from
+    otelsight.io (the `privacy` plugin), so a visitor's browser never calls Google, and the
+    sitemap's dates come from git (`fetch-depth: 0` in the docs workflow). URLs stay flat
+    (`/diff/`): short, stable, and moving them later would cost the links already indexed.
+43. **The logo is a telescope on a tripod with a check in sight** (option 8 of
+    `docs/brand/logo-options` in PR #2, owner's choice). Blue `#3d4fc4` with an amber `#f5a623`
+    check on light backgrounds, white with the amber check on navy `#1f2a5a`. The files are in
+    `docs/assets/brand/` (mark, light and dark lockups, app tile); the site header uses the white
+    mark, the favicon and touch icon the tile, and `og.png` the white mark.

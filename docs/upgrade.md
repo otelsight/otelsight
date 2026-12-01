@@ -1,4 +1,10 @@
-# upgrade
+---
+title: "otelsight upgrade: test the next Collector release"
+description: "otelsight upgrade runs your test suite on another OpenTelemetry Collector release and shows what changes in the output before you upgrade."
+---
+# otelsight upgrade
+
+`otelsight upgrade` runs your test suite on another Collector release and shows what the new version changes in the output.
 
 ```
 otelsight upgrade [otelsight.yaml] --to v0.167.0 [--source <otelsight checkout>] [--format text|markdown|json] [--fail-on <rules>]

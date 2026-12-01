@@ -32,7 +32,7 @@ in [`docs/decisions.md`](docs/decisions.md), the log in [`docs/history.md`](docs
 7. **Exit codes:** 0 ok, 1 test failure or `--fail-on`, 2 usage, config or setup error.
 8. **Errors wrap their context:** `fmt.Errorf("test %q: %w", name, err)`.
 9. **No em or en dashes** in docs, comments or output (`test/repo` enforces it).
-10. **The PR comment starts with `<!-- otelsight-diff -->`** and follows the Infracost layout
+10. **The PR comment starts with `<!-- otelsight-diff -->`** and keeps one layout
     (verdict, rule callout, table, details, footer). Changing the Markdown means updating
     `test/e2e/testdata/golden` (`go test ./test/e2e -update`) and the README demo.
 11. **`--fail-on` rules are two-sided** (`drop`/`grow`, `bytes-up`/`bytes-down`,

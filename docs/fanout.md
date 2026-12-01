@@ -1,4 +1,10 @@
-# fanout
+---
+title: "otelsight fanout: copy pipeline input to the recorder"
+description: "otelsight fanout writes a Collector config overlay that copies what each pipeline receives to otelsight record, so fixtures come from real traffic."
+---
+# otelsight fanout
+
+`otelsight fanout` writes an overlay for your Collector config that sends a copy of each pipeline's input to `otelsight record`.
 
 ```
 otelsight fanout --config <collector.yaml | values.yaml | manifest> [--endpoint host:4317]

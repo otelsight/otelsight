@@ -197,6 +197,44 @@ func TestDocsLinks(t *testing.T) {
 	}
 }
 
+// TestDocsSEO keeps every page of the site findable: a search title that fits a
+// results page and a description of its own, both in the page's front matter.
+func TestDocsSEO(t *testing.T) {
+	files, _ := filepath.Glob(filepath.Join(root, "docs", "*.md"))
+	seen := map[string]string{}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		parts := strings.SplitN(string(b), "---\n", 3)
+		if len(parts) != 3 || parts[0] != "" {
+			t.Errorf("%s: no front matter: add a title and a description", f)
+			continue
+		}
+		var meta struct{ Title, Description string }
+		if err := yaml.Unmarshal([]byte(parts[1]), &meta); err != nil {
+			t.Errorf("%s: front matter: %v", f, err)
+			continue
+		}
+		// The rendered title gets " | otelsight" unless it names otelsight (website/overrides/main.html).
+		title := meta.Title
+		if !strings.Contains(title, "otelsight") {
+			title += " | otelsight"
+		}
+		if meta.Title == "" || len(title) > 60 {
+			t.Errorf("%s: the search title %q must be set and fit 60 characters (%d)", f, title, len(title))
+		}
+		if n := len(meta.Description); n < 110 || n > 160 {
+			t.Errorf("%s: the description must be 110 to 160 characters, it is %d", f, n)
+		}
+		if other, ok := seen[meta.Description]; ok {
+			t.Errorf("%s: same description as %s", f, other)
+		}
+		seen[meta.Description] = f
+	}
+}
+
 // TestSettingsSchemaMatchesFlags keeps schema/otelsight.settings.schema.json
 // in step with the CLI: a section per command holding its flags, and every
 // flag at the top level.

@@ -1,3 +1,7 @@
+---
+title: "Test file: assertions, OTTL and snapshots"
+description: "Reference for otelsight.yaml: fixtures, record counts, OTTL all, any and none conditions, and golden file snapshots for OpenTelemetry Collector pipelines."
+---
 # Test file reference
 
 Default name `otelsight.yaml`; `otelsight run [path]` takes another. Unknown keys fail with the list of

@@ -1,3 +1,7 @@
+---
+title: "Real telemetry as test fixtures, safely"
+description: "Turn real OpenTelemetry traffic into committed test fixtures: record once where telemetry flows, redact PII, and keep CI fast and deterministic."
+---
 # Getting real telemetry into otelsight
 
 otelsight's tests are only as good as their fixtures. This page is about turning real traffic into

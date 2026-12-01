@@ -1,4 +1,10 @@
-# capture
+---
+title: "otelsight capture: OTLP fixtures with sampling and redaction"
+description: "otelsight capture turns OpenTelemetry file exporter output into small, deduplicated test fixtures, with PII redaction by keyed hash, allowlists or regex."
+---
+# otelsight capture
+
+`otelsight capture` turns the output of the Collector's `file` exporter into small test fixtures: sampled, deduplicated and redacted before anything is written.
 
 ```
 otelsight capture --input <file-exporter-output> -o <fixture> [--samples n] [--dedup] [--window d]

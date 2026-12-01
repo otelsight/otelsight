@@ -1,3 +1,7 @@
+---
+title: "Unit tests for OpenTelemetry Collector configs"
+description: "otelsight replays real telemetry through your OpenTelemetry Collector processors and connectors in CI, with assertions, snapshots and a cost diff on every PR."
+---
 # Overview
 
 Unit tests for OpenTelemetry Collector pipeline configs.

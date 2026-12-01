@@ -1,3 +1,7 @@
+---
+title: "Settings file: prices, volumes and fail-on rules"
+description: "otelsight.settings.yaml keeps prices per GB, monthly volumes, fail-on rules and paths out of the command line and your CI workflow."
+---
 # Settings file
 
 Flags you would pass on every run (prices, volume, rules, paths) can live in

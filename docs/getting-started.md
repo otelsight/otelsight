@@ -1,3 +1,7 @@
+---
+title: "Getting started: test a Collector config in CI"
+description: "Save OTLP fixtures, write your first otelsight test for an OpenTelemetry Collector pipeline, and get a diff with its monthly cost on every pull request."
+---
 # Getting started
 
 ## 1. Save some telemetry as fixtures

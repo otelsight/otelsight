@@ -84,9 +84,11 @@
 }
 .pt-comment__head { display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 0.9rem; background: var(--pt-bg-alt); border-bottom: 1px solid var(--pt-border); color: var(--pt-muted); }
 .pt-comment__head strong { color: var(--pt-ink); }
-.pt-avatar { width: 1.3rem; height: 1.3rem; border-radius: 50%; background: linear-gradient(135deg, var(--pt-accent), #3fb68b); }
+.pt-avatar { width: 1.3rem; height: 1.3rem; border-radius: 0.3rem; }
+.pt-bot { margin-left: 0.3rem; padding: 0 0.35rem; border: 1px solid var(--pt-border); border-radius: 1rem; font-size: 0.65rem; line-height: 1.5; color: var(--pt-muted); }
+.pt-comment__title img { width: 1.1em; height: 1.1em; vertical-align: -0.15em; margin-right: 0.15em; border-radius: 0.2em; }
 .pt-comment__body { padding: 0.4rem 1rem 0.8rem; }
-.pt-comment__body h3 { margin: 0.6rem 0 0.4rem; font-size: 1rem; }
+.pt-comment__body .pt-comment__title { margin: 0.6rem 0 0.4rem; font-size: 1rem; font-weight: 700; }
 .pt-comment__body p { margin: 0.4rem 0; }
 .pt-callout { border-left: 0.25rem solid var(--pt-warn-border); background: var(--pt-warn-bg); padding: 0.45rem 0.75rem; border-radius: 0.25rem; margin: 0.6rem 0; }
 .pt-callout ul { margin: 0.2rem 0 0; padding-left: 1.1rem; }
@@ -150,3 +152,46 @@
 .md-typeset.pt-hero { font-size: 0.8rem; }
 .md-typeset.pt-hero .pt-lede { font-size: 1.05rem; }
 .md-typeset.pt-hero pre.pt-install { margin: 1.5rem 0 0; }
+
+/* The footer's copyright line at a contrast of 4.5:1 or more on the dark footer. */
+.md-copyright { color: rgba(255, 255, 255, 0.72); }
+
+/* Code comments and variables, and other light text, at 4.5:1 or more on the light code background. */
+[data-md-color-scheme="default"] { --md-default-fg-color--light: rgba(0, 0, 0, 0.6); }
+
+/* Links in running text are underlined, not told apart by color alone. */
+.md-typeset p a, .md-typeset li a, .md-typeset td a { text-decoration: underline; text-underline-offset: 0.15em; }
+
+/* The telescope reads at header size only a little larger than the theme's default logo. */
+.md-header__button.md-logo { padding: 0.2rem; }
+.md-header__button.md-logo img { height: 1.7rem; width: 1.7rem; }
+
+/* Nothing wider than the screen: on a phone the landing page wraps instead of scrolling sideways
+   (an iPhone sizes an embedded page to its widest content). */
+.pt-wrap img, .pt-wrap pre { max-width: 100%; }
+.pt-hero__grid > *, .pt-split > *, .pt-grid > *, .pt-cta > * { min-width: 0; }
+@media (max-width: 40rem) {
+  .pt-install, .pt-install code, .pt-code, .pt-code code { white-space: pre-wrap !important; overflow-wrap: anywhere; word-break: break-word; }
+  .pt-comment table { width: 100% !important; table-layout: fixed; font-size: 0.7rem !important; }
+  .pt-comment th, .pt-comment td { white-space: normal !important; padding: 0.3rem 0.35rem !important; overflow-wrap: anywhere; }
+  .pt-comment th:first-child, .pt-comment td:first-child { width: 30%; overflow-wrap: normal; }
+}
+
+/* A linked card is a card, not running text: no underline, code in the text colour. */
+a.pt-card--link, a.pt-card--link * { text-decoration: none !important; }
+.pt-card code, .pt-steps code { color: var(--pt-ink) !important; background: var(--pt-bg-alt) !important; border-radius: 0.3em; padding: 0.05em 0.3em; }
+
+/* The telescope stays in the header on phones too, next to the menu button. */
+@media screen and (max-width: 76.2344em) {
+  .md-header__button.md-logo { display: inline-block; margin: 0 0.2rem 0 0; }
+}
+
+/* The home page hides the sidebar on desktop; on a phone the menu drawer still needs it. */
+@media screen and (max-width: 76.2344em) {
+  .md-sidebar--primary[hidden] { display: block !important; visibility: visible !important; }
+}
+
+.pt-comment__title img, .pt-comment__head img { display: inline-block !important; margin: 0 !important; }
+.pt-comment__head { justify-content: flex-start; }
+.pt-comment__title { justify-content: flex-start; text-align: left; }
+.pt-comment__title { display: flex; align-items: center; gap: 0.35rem; }

@@ -1,3 +1,7 @@
+---
+title: "GitLab: test Collector configs on merge requests"
+description: "The otelsight GitLab CI include tests OpenTelemetry Collector config changes on every merge request and keeps one note with the diff, tests and cost."
+---
 # GitLab
 
 otelsight runs on GitLab merge requests like on GitHub pull requests: the diff against the target

@@ -10,7 +10,7 @@ theme:
   name: material
   custom_dir: website/overrides
   logo: assets/logo.svg
-  favicon: assets/logo.svg
+  favicon: assets/favicon.svg
   features: [navigation.tabs, navigation.sections, navigation.top, navigation.footer, content.code.copy, search.suggest]
   palette:
     - media: "(prefers-color-scheme: light)"
@@ -21,6 +21,21 @@ theme:
       toggle: { icon: material/brightness-4, name: Light mode }
 
 extra_css: [assets/stylesheets/home.css]
+
+plugins:
+  - search
+  # Fonts and other third party assets are downloaded at build time and served from otelsight.io:
+  # no request to Google from a visitor's browser, and no render blocking stylesheet from another host.
+  - privacy:
+      assets_include: ["fonts.googleapis.com/*", "fonts.gstatic.com/*"]
+  # Real dates: the sitemap's lastmod and each page's dateModified follow the page's last commit.
+  - git-revision-date-localized:
+      type: date
+      fallback_to_build_date: true
+      enable_creation_date: false
+
+hooks:
+  - website/hooks/llms.py
 
 extra:
   social:
