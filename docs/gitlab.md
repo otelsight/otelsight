@@ -42,6 +42,8 @@ also kept as a job artifact (`otelsight-report.md`).
 | `test-files` | none | test files to run, one per line |
 | `behavior` | `update` | `update` (one note, edited), `new` (a note per push), `delete-and-new` |
 | `comment` | `true` | `false` keeps the report as an artifact only |
+| `summary` | `false` | a plain words summary of the diff written by Claude, from a masked `ANTHROPIC_API_KEY` CI/CD variable; see [AI summary](action.md#ai-summary) |
+| `summary-model` | the newest the key can use | the Claude model for the summary |
 
 The job uses `alpine`, downloads the release archive and checks it against the release's
 `checksums.txt` before running it. An image that already has `otelsight` on `PATH` (and `git`)

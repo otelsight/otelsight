@@ -13,9 +13,11 @@ import (
 )
 
 type reportFlags struct {
-	out       string
-	testFiles []string
-	pii       bool
+	out          string
+	testFiles    []string
+	pii          bool
+	summary      bool
+	summaryModel string
 }
 
 // reportForward are the flags report passes on to diff, as set (by the
@@ -50,6 +52,8 @@ func newReport() *cobra.Command {
 	fl.StringArrayVar(&f.testFiles, "test-file", nil, "test file to run and report, repeatable")
 	fl.BoolVar(&f.pii, "pii-check", true, "scan the fixtures for personal or secret data")
 	fl.String("redact-config", "", "redaction policy file whose rules the PII scan also applies")
+	fl.BoolVar(&f.summary, "summary", false, "add a plain words summary of the diff written by Claude (needs ANTHROPIC_API_KEY; sends numbers and names, no record values)")
+	fl.StringVar(&f.summaryModel, "summary-model", "", "Claude model for --summary (default: the newest the key can use)")
 	fl.StringVarP(&f.out, "out", "o", "", "file to write (default: stdout)")
 	return cmd
 }
@@ -86,6 +90,15 @@ func doReport(cmd *cobra.Command, f reportFlags) error {
 		// Execute ends every error with a newline.
 		fmt.Fprintf(&b, "<!-- otelsight-diff -->\n### otelsight diff\n\notelsight diff failed (exit %d):\n\n```text\n%s```\n", code, errb.String())
 		failedAny = true
+	}
+
+	if f.summary {
+		doc, err := withSummary(cmd.Context(), b.String(), append(append([]string{"diff", "--format", "json"}, common...), forwarded(cmd, reportForward...)...), f.summaryModel)
+		if err != nil {
+			fmt.Fprintf(stderr, "otelsight: report: no summary: %v\n", err)
+		}
+		b.Reset()
+		b.WriteString(doc)
 	}
 
 	heading := false

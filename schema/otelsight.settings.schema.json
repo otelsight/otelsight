@@ -1044,6 +1044,17 @@
             "number"
           ]
         },
+        "summary": {
+          "description": "add a plain words summary of the diff written by Claude (needs ANTHROPIC_API_KEY; sends numbers and names, no record values)",
+          "type": "boolean"
+        },
+        "summary-model": {
+          "description": "Claude model for --summary (default: the newest the key can use)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
         "test-file": {
           "description": "test file to run and report, repeatable",
           "oneOf": [
@@ -1126,6 +1137,17 @@
     "strict": {
       "description": "exit 1 when there are gaps",
       "type": "boolean"
+    },
+    "summary": {
+      "description": "add a plain words summary of the diff written by Claude (needs ANTHROPIC_API_KEY; sends numbers and names, no record values)",
+      "type": "boolean"
+    },
+    "summary-model": {
+      "description": "Claude model for --summary (default: the newest the key can use)",
+      "type": [
+        "string",
+        "number"
+      ]
     },
     "test-file": {
       "description": "test file to run and report, repeatable",

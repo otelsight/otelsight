@@ -68,6 +68,18 @@ inputs:
     description: Scan the fixtures for personal or secret data (otelsight lint --fixtures); findings fail the step.
     required: false
     default: "true"
+  summary:
+    description: Add a plain words summary of the diff above the table, written by Claude (otelsight report --summary). Needs anthropic-api-key; sends the report's numbers and names, never record values. Off by default; it never fails the step.
+    required: false
+    default: "false"
+  summary-model:
+    description: The Claude model for the summary (default the newest model the key can use).
+    required: false
+    default: ""
+  anthropic-api-key:
+    description: Claude API key for the summary, from a secret (secrets.ANTHROPIC_API_KEY). Unset, the comment has no summary.
+    required: false
+    default: ""
   collector-version:
     description: The Collector release the config runs on (v0.160.0) or the path of its builder manifest; the comment notes a drift from the release otelsight is built on.
     required: false
@@ -144,6 +156,9 @@ runs:
         INPUT_PII_CHECK: ${{ inputs.pii-check }}
         INPUT_REDACT_CONFIG: ${{ inputs.redact-config }}
         INPUT_COLLECTOR_VERSION: ${{ inputs.collector-version }}
+        INPUT_SUMMARY: ${{ inputs.summary }}
+        INPUT_SUMMARY_MODEL: ${{ inputs.summary-model }}
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
       run: '"$GITHUB_ACTION_PATH/action/run.sh"'
 
     - name: Comment on the pull request

@@ -70,6 +70,9 @@ Every setting can also be an input (below); an input wins over the file.
 | `test-files` | none | test files to run, one per line |
 | `pii-check` | `true` | scan the fixtures for personal or secret data (`otelsight lint --fixtures`); findings fail the step. See [personal data](getting-real-telemetry.md#personal-data) |
 | `collector-version` | none | the Collector release the config runs on (`v0.160.0`) or its builder manifest path; a release other than otelsight's adds a note to the comment |
+| `summary` | `false` | a plain words summary of the diff above the table, written by Claude; see [AI summary](#ai-summary) |
+| `summary-model` | the newest the key can use | the Claude model for the summary |
+| `anthropic-api-key` | none | Claude API key for the summary, from a secret |
 | `redact-config` | none | a redaction policy file whose rules the PII scan also applies |
 | `version` | `latest` | otelsight release to download |
 | `verify-provenance` | `true` | check the archive's SHA-256 against the release's `checksums.txt` (always) and its build provenance attestation with `gh attestation verify`; `false` keeps the checksum only |
@@ -80,6 +83,32 @@ Every setting can also be an input (below); an input wins over the file.
 
 The action runs from the repository root, so a [`otelsight.settings.yaml`](settings.md) there sets
 the same defaults as on a laptop; inputs win over it.
+
+## AI summary
+
+With `summary: true` and a key, the comment gets one short paragraph above the table that says what
+the change does in plain words, with the report's numbers:
+
+```yaml
+- uses: otelsight/otelsight@<sha> # v0.1.0
+  with:
+    base: ${{ github.event.pull_request.base.sha }}
+    summary: true
+    anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+```
+
+> The change to logs/app drops 12 of its 14 records, so its output falls from 3.3 kB to 572 B
+> (86% less); traces has no fixtures and is not compared.
+
+- **What is sent:** the diff report as JSON, without its record examples: per pipeline the record,
+  byte, series and cost numbers, the attribute names added and removed, and the rules that
+  triggered. No record, attribute value or fixture leaves the runner. Pull requests from forks get
+  no secrets, so they get no summary.
+- **What it never does:** decide anything. The table, the rules, the tests and the exit code are the
+  same with or without it; the summary sits in its own block (`<!-- otelsight-summary -->`), says
+  which model wrote it, and on any error (no key, a refusal, an API outage) the comment is posted
+  without it and the log says why.
+- **Locally:** `ANTHROPIC_API_KEY=... otelsight report --base main --summary`.
 
 Outputs: `report` (path of the Markdown report) and `failed` (`"true"` or `"false"`).
 

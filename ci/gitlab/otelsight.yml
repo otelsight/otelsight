@@ -38,6 +38,13 @@ spec:
       description: update, new or delete-and-new
       default: update
       options: [update, new, delete-and-new]
+    summary:
+      description: a plain words summary of the diff written by Claude, from an ANTHROPIC_API_KEY CI/CD variable (masked); sends numbers and names, no record values
+      type: boolean
+      default: false
+    summary-model:
+      description: Claude model for the summary (default the newest the key can use)
+      default: ""
     comment:
       description: post the report as a merge request note
       type: boolean
@@ -58,6 +65,8 @@ otelsight:
     OTELSIGHT_FAIL_ON: $[[ inputs.fail-on ]]
     OTELSIGHT_BEHAVIOR: $[[ inputs.behavior ]]
     OTELSIGHT_COMMENT: "$[[ inputs.comment ]]"
+    OTELSIGHT_SUMMARY: "$[[ inputs.summary ]]"
+    OTELSIGHT_SUMMARY_MODEL: $[[ inputs.summary-model ]]
   script:
     - |
       set -eu
@@ -79,6 +88,8 @@ otelsight:
       [ -n "$OTELSIGHT_CONFIG" ] && set -- "$@" --config "$OTELSIGHT_CONFIG"
       [ -n "$OTELSIGHT_FIXTURES" ] && set -- "$@" --fixtures "$OTELSIGHT_FIXTURES"
       [ -n "$OTELSIGHT_FAIL_ON" ] && set -- "$@" --fail-on "$OTELSIGHT_FAIL_ON"
+      [ "$OTELSIGHT_SUMMARY" = "true" ] && set -- "$@" --summary
+      [ -n "$OTELSIGHT_SUMMARY_MODEL" ] && set -- "$@" --summary-model "$OTELSIGHT_SUMMARY_MODEL"
       old_ifs="$IFS"
       IFS='
       '

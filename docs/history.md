@@ -206,3 +206,10 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   rules), `.claude-plugin/plugin.json` (the skill plus `otelsight mcp`) and a `marketplace.json`, so
   `/plugin marketplace add otelsight/otelsight` installs both. `docs/agents.md`; `test/repo` checks
   that the skill, the plugin and `docs/mcp.md` name only tools the server has, and document all.
+- 2026-12-01: **AI features, step 4: an opt-in summary in the PR comment.** `report --summary`
+  (Action `summary` + `anthropic-api-key`, GitLab `summary`) asks the Claude API, over `net/http`
+  (rule 4), for one short paragraph above the table. It sends the diff JSON without record examples
+  (numbers and names only), names the model in the block, sits behind its own marker so reports
+  without it are unchanged, and on any error is left out with a log line. No model id in the code
+  (rule 13): the default is the newest model the Models API lists for the key, `--summary-model`
+  picks another.

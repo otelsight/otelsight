@@ -39,6 +39,10 @@ done <<<"${INPUT_TEST_FILES:-}"
 if [[ "${INPUT_PII_CHECK:-true}" != "true" ]]; then
   args+=(--pii-check=false)
 fi
+if [[ "${INPUT_SUMMARY:-false}" == "true" ]]; then
+  args+=(--summary)
+  add --summary-model "${INPUT_SUMMARY_MODEL:-}"
+fi
 
 "$OTELSIGHT" "${args[@]}"
 case $? in
