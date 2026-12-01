@@ -48,7 +48,7 @@ func TestReport(t *testing.T) {
 
 	// A diff that cannot run still yields a report; PII off.
 	otelsight("report", "--base", "HEAD", "--config", "missing.yaml", "--fixtures", "fixtures/*.otlp.json", "--pii-check=false").
-		want(t, 1, "otelsight diff failed (exit 2):\n\n```text\nerror: --base HEAD: ")
+		want(t, 1, "otelsight diff failed (exit 2):", "error: head: config missing.yaml")
 
 	// PII in the fixtures, with a settings file passed on by name.
 	settings := write(t, filepath.Join(t.TempDir(), "s.yaml"), "config: "+filepath.Join(dir, "collector.yaml")+"\n")

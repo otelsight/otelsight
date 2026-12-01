@@ -136,7 +136,7 @@ func TestRunErrors(t *testing.T) {
 		{"pipeline", "{name: t, pipeline: logs/none, input: logs.json, expect: {count: 0}}", `pipeline "logs/none"`},
 		{"fixture missing", "{name: t, pipeline: logs, input: nope.json, expect: {count: 0}}", "fixture:"},
 		{"signal mismatch", "{name: t, pipeline: traces, input: logs.json, expect: {count: 0}}", "fixture logs.json is logs but pipeline traces takes traces"},
-		{"pdata", "{name: t, pipeline: logs, input: bad-pdata.json, expect: {count: 0}}", "fixture bad-pdata.json"},
+		{"pdata", "{name: t, pipeline: logs, input: bad-pdata.json, expect: {count: 0}}", "bad-pdata.json: object 1: decode logs"},
 		{"data", "{name: t, pipeline: logs, data: {logs: [{severity: loud}]}, expect: {count: 0}}", `data: logs[0]: severity "loud"`},
 		{"data signal", "{name: t, pipeline: logs, data: {spans: [{name: x}]}, expect: {count: 0}}", "fixture data is traces but pipeline logs takes logs"},
 		{"output", "{name: t, pipeline: logs, input: logs.json, output: traces, expect: {count: 0}}", `output pipeline "traces" is not reachable`},

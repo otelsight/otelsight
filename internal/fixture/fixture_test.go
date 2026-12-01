@@ -76,6 +76,10 @@ func TestReadFile(t *testing.T) {
 	if _, err := ReadFile(bad); !errContains(err, "fixture "+bad) {
 		t.Errorf("bad file: %v", err)
 	}
+	notOTLP := write(t, dir, "not-otlp.json", tracesLine+"\n"+`{"resourceSpans":[1]}`)
+	if _, err := ReadFile(notOTLP); !errContains(err, "fixture "+notOTLP+": object 2: decode traces") {
+		t.Errorf("JSON that is not OTLP: %v", err)
+	}
 	ok := write(t, dir, "ok.json", tracesLine)
 	if ps, err := ReadFile(ok); err != nil || ps[0].Signal != Traces {
 		t.Errorf("ok file: %v %v", ps, err)

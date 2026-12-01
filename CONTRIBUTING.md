@@ -34,6 +34,8 @@ go test ./test/e2e -update   # rewrite the CLI golden outputs after an intended 
   the `otelsight upgrade` report of each example suite in the PR body. Set a `OTELSIGHT_BUMP_TOKEN`
   secret so that PR starts CI (a `GITHUB_TOKEN` PR does not). By hand: run the script, then
   `make check`.
+- **Release PRs** come from release-please; an `OTELSIGHT_RELEASE_TOKEN` secret (contents and pull
+  requests write) makes them run CI like any other PR.
 
 Adding a component: [docs/adding-a-processor.md](docs/adding-a-processor.md). Design choices:
 [docs/decisions.md](docs/decisions.md).

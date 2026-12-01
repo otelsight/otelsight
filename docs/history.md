@@ -224,3 +224,11 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   switch; rule 4 names v4. `friendly` reads `yaml.LoadErrors` (v4 deprecates `TypeError`) and drops
   v4's `yaml: ` prefix, so test file errors read as before; two tests follow v4's wording
   ("cannot construct"). v3 stays only as an indirect dependency of the Collector modules.
+- 2026-12-01: **Second review round (Copilot on PR #1).** `diff --base` reads everything at the ref:
+  a symlinked config follows the ref's link (retargeting it shows), and repository files included
+  with `${file:...}` are copied from the ref (a change to an include shows), nested up to 10 deep;
+  files outside the repository stay as they are. Without `git`, `--base` says so and points at
+  `--base-config` (the distroless image has none; `docs/mcp.md` says so). An allowlist that yields no
+  patterns is an error instead of keeping every attribute. Fixtures are checked as OTLP when read, so
+  `{"resourceLogs":[1]}` is exit 2, not a panic in the PII scan. `build -o` sets 0755 on an existing
+  file. Release PRs run CI with an optional `OTELSIGHT_RELEASE_TOKEN`.

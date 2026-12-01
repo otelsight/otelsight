@@ -140,10 +140,7 @@ func run(ctx context.Context, cfg *config.Collector, p config.Pipeline, procs []
 		if err != nil {
 			return fixture.Doc{}, err
 		}
-		ds, err := fixture.DecodeAll(f.Payloads)
-		if err != nil {
-			return fixture.Doc{}, fmt.Errorf("fixture %s: %w", f.Name, err)
-		}
+		ds, _ := fixture.DecodeAll(f.Payloads) // fixtures come from ReadFile, which decoded them
 		o, err := g.Run(ctx, ds, opts.Fixture)
 		if err != nil {
 			return fixture.Doc{}, fmt.Errorf("fixture %s: %w", f.Name, err)

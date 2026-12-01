@@ -24,6 +24,9 @@ jobs:
       - id: rp
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
+          # A release PR opened with GITHUB_TOKEN does not start CI; a OTELSIGHT_RELEASE_TOKEN
+          # (contents and pull requests write on this repository) makes it run. Unset, it falls back.
+          token: ${{ secrets.OTELSIGHT_RELEASE_TOKEN || github.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 

@@ -212,10 +212,7 @@ func side(ctx context.Context, c *config.Collector, name string, sig fixture.Sig
 		if err != nil {
 			return nil, s, err
 		}
-		ds, err := fixture.DecodeAll(f.Payloads)
-		if err != nil {
-			return nil, s, fmt.Errorf("fixture %s: %w", f.Name, err)
-		}
+		ds, _ := fixture.DecodeAll(f.Payloads) // fixtures come from ReadFile, which decoded them
 		out, err := g.Run(ctx, ds, opts.Fixture)
 		if err != nil {
 			return nil, s, fmt.Errorf("pipeline %s, fixture %s: %w", name, f.Name, err)

@@ -320,6 +320,7 @@ func TestLint(t *testing.T) {
 		{[]string{"--config", "nope.yaml", "--fixtures", fx}, "config"},
 		{[]string{"--config", cfg, "--fixtures", "nope*"}, "no file matches"},
 		{[]string{"--config", cfg, "--fixtures", fx, "--pipeline", "logs/x"}, `pipeline "logs/x"`},
+		{[]string{"--fixtures", write(t, filepath.Join(dir, "bad.json"), `{"resourceLogs":[1]}`)}, "object 1: decode logs"},
 	} {
 		otelsight(append([]string{"lint"}, tc.args...)...).want(t, 2, tc.err)
 	}

@@ -15,6 +15,9 @@ type buildFlags struct {
 	keep                  bool
 }
 
+// chmod sets the output's mode (a seam: the error cannot be provoked as root).
+var chmod = os.Chmod
+
 func newBuild() *cobra.Command {
 	var f buildFlags
 	cmd := &cobra.Command{
@@ -78,6 +81,10 @@ func doBuild(cmd *cobra.Command, f buildFlags) error {
 		return usage(err)
 	}
 	if err := os.WriteFile(out, exe, 0o755); err != nil {
+		return usage(err)
+	}
+	// WriteFile keeps an existing file's mode: an overwritten output must still run.
+	if err := chmod(out, 0o755); err != nil {
 		return usage(err)
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "wrote %s\nnext: %s run, and set collector_version: %s in the test file\n", out, out, f.manifest)

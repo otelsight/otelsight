@@ -98,7 +98,9 @@ func Parse(data []byte) ([]Payload, error) {
 	return out, nil
 }
 
-// ReadFile parses a fixture file with Parse.
+// ReadFile parses a fixture file with Parse and checks each object is OTLP
+// (valid JSON is not yet valid OTLP: every reader of a fixture relies on it).
+// Parse alone stays lenient, for capture input.
 func ReadFile(path string) ([]Payload, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -111,6 +113,11 @@ func ReadFile(path string) ([]Payload, error) {
 	p, err := parse(b)
 	if err != nil {
 		return nil, fmt.Errorf("fixture %s: %w", path, err)
+	}
+	for i, pl := range p {
+		if _, err := Decode(pl.Signal, pl.JSON); err != nil {
+			return nil, fmt.Errorf("fixture %s: object %d: %w", path, i+1, err)
+		}
 	}
 	return p, nil
 }

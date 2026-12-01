@@ -42,6 +42,8 @@ func TestRedactOptions(t *testing.T) {
 		{redact: []string{"nope"}},
 		{keepKeysFrom: filepath.Join(dir, "missing")},
 		{keepKeys: []string{"a["}},
+		{keepKeysFrom: write(t, filepath.Join(dir, "empty.txt"), "# only a comment\n\n")},
+		{keepKeys: []string{" "}},
 	} {
 		if _, err := bad.options(&warn); err == nil {
 			t.Errorf("%+v accepted", bad)

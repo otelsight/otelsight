@@ -37,15 +37,19 @@ dist: {name: otelcol-shop, otelcol_version: 0.167.0}
 processors: [{gomod: example.com/shop/tagger v1.0.0}]
 receivers: [{gomod: go.opentelemetry.io/collector/receiver/otlpreceiver v0.167.0}]
 `)
-	defer func() { runCommand, mkdirTemp = upgrade.Exec, os.MkdirTemp }()
+	defer func() { runCommand, mkdirTemp, chmod = upgrade.Exec, os.MkdirTemp, os.Chmod }()
 	runCommand = fakeBuild("")
 	out := filepath.Join(dir, "bin", "pt")
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	write(t, out, "old") // an existing 0644 file keeps its mode through os.WriteFile
+	if err := os.Chmod(out, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	otelsight("build", "--manifest", manifest, "--source", src, "-o", out, "--keep").want(t, 0,
 		"info: scratch directory", "against Collector v0.167.0 with 1 processors and connectors", "(1 receivers, exporters and extensions are replaced in tests)", "wrote "+out)
-	if fi, err := os.Stat(out); err != nil || fi.Mode()&0o111 == 0 {
+	if fi, err := os.Stat(out); err != nil || fi.Mode().Perm() != 0o755 {
 		t.Errorf("binary: %v %v", fi, err)
 	}
 
@@ -72,9 +76,10 @@ receivers: [{gomod: go.opentelemetry.io/collector/receiver/otlpreceiver v0.167.0
 		{"go build", []string{"--manifest", manifest, "--source", src}, func() { runCommand = fakeBuild("go build") }, "go build failed"},
 		{"no binary", []string{"--manifest", manifest, "--source", src}, func() { runCommand = fakeBuild("no binary") }, "otelsight-otelcol-shop: no such file"},
 		{"write", []string{"--manifest", manifest, "--source", src, "-o", filepath.Join(dir, "missing", "pt")}, nil, "missing/pt"},
+		{"chmod", []string{"--manifest", manifest, "--source", src}, func() { chmod = func(string, os.FileMode) error { return boom } }, "boom"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			runCommand, mkdirTemp = fakeBuild(""), os.MkdirTemp
+			runCommand, mkdirTemp, chmod = fakeBuild(""), os.MkdirTemp, os.Chmod
 			if tc.set != nil {
 				tc.set()
 			}

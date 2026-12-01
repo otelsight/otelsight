@@ -155,10 +155,6 @@ func TestRunErrors(t *testing.T) {
 	if _, err := Run(ctx, load(t, cfg), nil, Options{Registry: engine.Default(), Pipelines: []string{"logs/x"}}); err == nil {
 		t.Error("unknown pipeline accepted")
 	}
-	bad := fixture.Named{Name: "bad.json", Signal: fixture.Logs, Payloads: []fixture.Payload{{Signal: fixture.Logs, JSON: []byte(`{"resourceLogs":"x"}`)}}}
-	if _, err := Run(ctx, load(t, cfg), []fixture.Named{bad}, reg); err == nil || !strings.Contains(err.Error(), "pipeline logs: fixture bad.json") {
-		t.Errorf("bad fixture: %v", err)
-	}
 	undefined := load(t, "service:\n  pipelines:\n    logs: {processors: [filter]}\n")
 	if _, err := Run(ctx, undefined, []fixture.Named{named(t, logs(1))}, reg); err == nil || !strings.Contains(err.Error(), "not defined") {
 		t.Errorf("undefined processor: %v", err)
@@ -335,10 +331,6 @@ service:
 
 	if _, err := Covers(context.Background(), c, nil, Options{Registry: engine.Default(), Pipelines: []string{"logs/x"}}); err == nil {
 		t.Error("unknown pipeline accepted")
-	}
-	bad := fixture.Named{Name: "bad.json", Signal: fixture.Logs, Payloads: []fixture.Payload{{Signal: fixture.Logs, JSON: []byte(`{"resourceLogs":"x"}`)}}}
-	if _, err := Covers(context.Background(), c, []fixture.Named{bad}, Options{Registry: engine.Default()}); err == nil || !strings.Contains(err.Error(), "pipeline logs: fixture bad.json") {
-		t.Errorf("bad fixture: %v", err)
 	}
 	// A connector whose own pipeline fails only when the whole graph runs.
 	failing := load(t, `

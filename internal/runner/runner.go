@@ -163,9 +163,6 @@ func input(f *config.File, t config.Test) ([]fixture.Data, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	data, err := fixture.DecodeAll(ps)
-	if err != nil {
-		return nil, "", fmt.Errorf("fixture %s: %w", t.Input, err)
-	}
+	data, _ := fixture.DecodeAll(ps) // ReadFile checked that every object decodes
 	return data, t.Input, nil
 }

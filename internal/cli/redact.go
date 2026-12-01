@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -69,6 +70,9 @@ func (r *redactFlags) options(stderr io.Writer) (capture.Options, error) {
 	keep, err := capture.ParseKeepKeys(lines)
 	if err != nil {
 		return o, err
+	}
+	if len(lines) > 0 && len(keep) == 0 {
+		return o, errors.New("keep keys: the allowlist has no key patterns, and an empty allowlist would keep every attribute")
 	}
 	o.KeepKeys = keep
 	if k := getenv(HashKeyEnv); k != "" {

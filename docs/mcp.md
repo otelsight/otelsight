@@ -82,6 +82,9 @@ or commit it for the team in `.mcp.json`:
 }
 ```
 
+The image is distroless and has no `git`, so `otelsight_diff` there takes `base_config` (a file),
+not `base` (a git ref). For base refs, install otelsight on the machine.
+
 ## What an agent does with it
 
 Ask "drop the health check logs in the collector config and prove nothing else changes". The agent

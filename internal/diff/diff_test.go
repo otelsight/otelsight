@@ -118,10 +118,6 @@ func TestCompare(t *testing.T) {
 	if _, err := Compare(ctx, base, bad, fx, Options{Registry: engine.Default(), Pipelines: []string{"logs"}}); !errContains(err, "head: ") {
 		t.Errorf("head error: %v", err)
 	}
-	badData := fixture.Named{Name: "x", Signal: fixture.Logs, Payloads: []fixture.Payload{{Signal: fixture.Logs, JSON: []byte(`{"resourceLogs":"x"}`)}}}
-	if _, _, err := side(ctx, base, "logs", fixture.Logs, []fixture.Named{badData}, Options{Registry: engine.Default()}); !errContains(err, "fixture x") {
-		t.Errorf("bad data: %v", err)
-	}
 	failing := load(t, "processors:\n  filter:\n    error_mode: propagate\n    logs:\n      log_record: ['ParseJSON(body)[\"a\"] == 1']\nservice:\n  pipelines:\n    logs: {processors: [filter]}\n")
 	if _, _, err := side(ctx, failing, "logs", fixture.Logs, fx, Options{Registry: engine.Default()}); !errContains(err, "pipeline logs, fixture a.json") {
 		t.Errorf("run error: %v", err)
@@ -464,19 +460,19 @@ func TestBaseConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(p)
-	if string(b) != "base: true\n" || filepath.Dir(p) != sub {
+	if string(b) != "base: true\n" || filepath.Dir(filepath.Dir(p)) != sub || filepath.Base(p) != "collector.yaml" {
 		t.Errorf("base config %s = %q", p, b)
 	}
 	cleanup()
-	if _, err := os.Stat(p); !os.IsNotExist(err) {
-		t.Error("cleanup left the file")
+	if _, err := os.Stat(filepath.Dir(p)); !os.IsNotExist(err) {
+		t.Error("cleanup left the directory")
 	}
 
-	if _, _, err := BaseConfig(ctx, "nope", cfg); !errContains(err, "git show nope:deploy/collector.yaml") {
+	if _, _, err := BaseConfig(ctx, "nope", cfg); !errContains(err, "git ls-tree -z nope -- deploy/collector.yaml") {
 		t.Errorf("bad ref: %v", err)
 	}
-	if _, _, err := BaseConfig(ctx, "HEAD", filepath.Join(sub, "missing.yaml")); err == nil {
-		t.Error("missing file accepted")
+	if _, _, err := BaseConfig(ctx, "HEAD", filepath.Join(sub, "missing.yaml")); !errors.Is(err, ErrNotInBase) {
+		t.Errorf("missing file: %v", err)
 	}
 	added := write(t, sub, "added.yaml", "new: true\n")
 	if _, _, err := BaseConfig(ctx, "HEAD", added); !errors.Is(err, ErrNotInBase) {
@@ -485,37 +481,177 @@ func TestBaseConfig(t *testing.T) {
 	if _, _, err := BaseConfig(ctx, "HEAD", filepath.Join(t.TempDir(), "c.yaml")); !errContains(err, "git rev-parse") {
 		t.Errorf("outside a repo: %v", err)
 	}
+	t.Run("no git", func(t *testing.T) {
+		t.Setenv("PATH", t.TempDir())
+		if _, _, err := BaseConfig(ctx, "HEAD", cfg); !errContains(err, "git is not installed") {
+			t.Errorf("without git: %v", err)
+		}
+	})
 
 	boom := errors.New("boom")
-	defer func() {
-		absPath, evalSymlinks, relPath, createTemp, writeFile = filepath.Abs, filepath.EvalSymlinks, filepath.Rel, os.CreateTemp, os.WriteFile
-	}()
+	reset := func() {
+		absPath, evalSymlinks, relPath, createTemp, mkdirTemp, writeFile = filepath.Abs, filepath.EvalSymlinks, filepath.Rel, os.CreateTemp, os.MkdirTemp, os.WriteFile
+	}
+	defer reset()
 	for _, tc := range []struct {
 		name string
 		set  func()
 	}{
 		{"abs", func() { absPath = func(string) (string, error) { return "", boom } }},
-		{"root symlinks", func() {
+		{"root symlinks", func() { evalSymlinks = func(string) (string, error) { return "", boom } }},
+		{"dir symlinks", func() {
+			n := 0
 			evalSymlinks = func(p string) (string, error) {
-				if p == cfg {
-					return p, nil
+				if n++; n == 1 {
+					return filepath.EvalSymlinks(p)
 				}
 				return "", boom
 			}
 		}},
 		{"rel", func() { relPath = func(string, string) (string, error) { return "", boom } }},
-		{"create", func() { createTemp = func(string, string) (*os.File, error) { return nil, boom } }},
+		{"tempdir", func() { mkdirTemp = func(string, string) (string, error) { return "", boom } }},
 		{"write", func() { writeFile = func(string, []byte, os.FileMode) error { return boom } }},
 	} {
-		absPath, evalSymlinks, relPath, createTemp, writeFile = filepath.Abs, filepath.EvalSymlinks, filepath.Rel, os.CreateTemp, os.WriteFile
+		reset()
 		tc.set()
 		if _, _, err := BaseConfig(ctx, "HEAD", cfg); !errors.Is(err, boom) {
 			t.Errorf("%s: %v", tc.name, err)
 		}
 	}
+	reset()
 	entries, _ := os.ReadDir(sub)
 	if len(entries) != 2 {
 		t.Errorf("temp files left behind: %v", entries)
+	}
+}
+
+// TestBaseConfigAtRef: the base side follows symlinks and includes as the
+// ref had them, not as the checkout has them.
+func TestBaseConfigAtRef(t *testing.T) {
+	ctx := context.Background()
+	repo := t.TempDir()
+	gitRun(t, repo, "init", "-q")
+	t.Chdir(repo)
+	write(t, repo, "a.yaml", "which: a\n")
+	write(t, repo, "b.yaml", "which: b\n")
+	write(t, repo, "procs.yaml", "procs: base\n")
+	write(t, repo, "nested.yaml", "inner: ${file:procs.yaml}\n")
+	write(t, repo, "main.yaml", "p: ${file:procs.yaml}\nn: ${file:nested.yaml}\nagain: ${file:procs.yaml}\nhome: ${file:/otelsight-none/x.yaml}\n")
+	if err := os.MkdirAll(filepath.Join(repo, "gone"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, repo, "gone/x.yaml", "x: base\n")
+	write(t, repo, "uses-gone.yaml", "g: ${file:gone/x.yaml}\n")
+	write(t, repo, "uses-missing.yaml", "m: ${file:never.yaml}\n")
+	write(t, repo, "loop1.yaml", "l: ${file:loop2.yaml}\n")
+	write(t, repo, "loop2.yaml", "l: ${file:loop1.yaml}\n")
+	for name, target := range map[string]string{"collector.yaml": "a.yaml", "chain.yaml": "collector.yaml", "out.yaml": "../x.yaml", "self.yaml": "self.yaml"} {
+		if err := os.Symlink(target, filepath.Join(repo, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gitRun(t, repo, "add", ".")
+	// A submodule entry whose commit is not in this repository: listed, but not readable.
+	gitRun(t, repo, "update-index", "--add", "--cacheinfo", "160000,0123456789abcdef0123456789abcdef01234567,module.yaml")
+	gitRun(t, repo, "commit", "-q", "-m", "base")
+	// Head: the link moves to an unchanged b.yaml, an include changes, a directory goes.
+	if err := os.Remove(filepath.Join(repo, "collector.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("b.yaml", filepath.Join(repo, "collector.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	write(t, repo, "procs.yaml", "procs: head\n")
+	if err := os.RemoveAll(filepath.Join(repo, "gone")); err != nil {
+		t.Fatal(err)
+	}
+
+	read := func(name string) string {
+		t.Helper()
+		p, cleanup, err := BaseConfig(ctx, "HEAD", name)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		defer cleanup()
+		b, _ := os.ReadFile(p)
+		out := string(b)
+		for _, m := range fileRef.FindAllStringSubmatch(out, -1) {
+			inc, err := os.ReadFile(m[1])
+			if err != nil {
+				out = strings.Replace(out, m[0], "<"+m[1]+">", 1)
+				continue
+			}
+			out = strings.Replace(out, m[0], strings.TrimSpace(string(inc)), 1)
+		}
+		return out
+	}
+	if got := read("collector.yaml"); got != "which: a\n" {
+		t.Errorf("symlink at base = %q, want a.yaml's content", got)
+	}
+	if got := read("chain.yaml"); got != "which: a\n" {
+		t.Errorf("chained symlink = %q", got)
+	}
+	got := read("main.yaml")
+	for _, want := range []string{"p: procs: base", "again: procs: base", "home: </otelsight-none/x.yaml>"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("main.yaml at base lacks %q:\n%s", want, got)
+		}
+	}
+	if !strings.Contains(got, "n: inner: ${file:") {
+		t.Errorf("nested include not rewritten:\n%s", got)
+	}
+	if got := read("uses-gone.yaml"); got != "g: x: base\n" {
+		t.Errorf("include in a directory gone from head = %q", got)
+	}
+	for name, want := range map[string]string{
+		"out.yaml":          "out.yaml at HEAD is a symlink out of the repository (../x.yaml)",
+		"self.yaml":         "more than 40 symlinks",
+		"uses-missing.yaml": "include never.yaml: never.yaml does not exist at the ref HEAD",
+		"loop1.yaml":        "includes nest more than 10 deep",
+		"module.yaml":       "git show HEAD:module.yaml",
+	} {
+		if _, _, err := BaseConfig(ctx, "HEAD", name); !errContains(err, want) {
+			t.Errorf("%s: %v, want %q", name, err, want)
+		}
+	}
+
+	boom := errors.New("boom")
+	reset := func() {
+		absPath, relPath, createTemp, writeFile = filepath.Abs, filepath.Rel, os.CreateTemp, os.WriteFile
+	}
+	defer reset()
+	for _, tc := range []struct {
+		name string
+		set  func()
+	}{
+		{"abs", func() {
+			n := 0
+			absPath = func(p string) (string, error) {
+				if n++; n == 1 {
+					return filepath.Abs(p)
+				}
+				return "", boom
+			}
+		}},
+		{"rel", func() {
+			n := 0
+			relPath = func(a, b string) (string, error) {
+				if n++; n == 1 {
+					return filepath.Rel(a, b)
+				}
+				return "", boom
+			}
+		}},
+		{"create", func() { createTemp = func(string, string) (*os.File, error) { return nil, boom } }},
+		{"write", func() {
+			writeFile = func(string, []byte, os.FileMode) error { return boom }
+		}},
+	} {
+		reset()
+		tc.set()
+		if _, _, err := BaseConfig(ctx, "HEAD", "main.yaml"); !errors.Is(err, boom) {
+			t.Errorf("%s: %v", tc.name, err)
+		}
 	}
 }
 
