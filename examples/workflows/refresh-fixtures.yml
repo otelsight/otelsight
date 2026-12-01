@@ -55,6 +55,10 @@ jobs:
 
       - uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
+          # A PR opened with GITHUB_TOKEN does not start CI. Set a REFRESH_FIXTURES_TOKEN secret
+          # (a GitHub App or fine grained token with contents and pull requests write) so the
+          # fixture PR runs your checks; unset, it falls back and the PR waits for a manual run.
+          token: ${{ secrets.REFRESH_FIXTURES_TOKEN || github.token }}
           branch: otelsight/refresh-fixtures
           title: "test: refresh otelsight fixtures from staging"
           commit-message: "test: refresh otelsight fixtures from staging"

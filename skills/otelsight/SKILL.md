@@ -55,7 +55,7 @@ tests:
   `snapshot: golden/x.json` (normalized output, byte for byte; `otelsight run --update` rewrites it,
   then read the golden diff before you keep it).
 - Connectors: `output: metrics/counts` checks the pipeline the connector feeds.
-- One behaviour per test; name it after the promise ("redacts email"), not the processor.
+- One behavior per test; name it after the promise ("redacts email"), not the processor.
 - Prefer `expect` over a snapshot for what matters; a snapshot catches everything else.
 
 ## Fixtures

@@ -28,6 +28,8 @@ jobs:
         run: make tidy-check
       - name: Lint
         run: make lint
+      - name: Known vulnerabilities
+        run: make govulncheck
       - name: Tests (race)
         run: make test-race
       - name: Coverage (unit and e2e merged, 100% required)

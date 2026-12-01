@@ -131,4 +131,5 @@ On GitLab, the same settings file and an include of the template ([GitLab](gitla
 ```
 
 `refresh-fixtures.yml` records in staging on a schedule and opens a PR with the new fixtures:
-see [getting real telemetry](getting-real-telemetry.md).
+see [getting real telemetry](getting-real-telemetry.md). Give it a `REFRESH_FIXTURES_TOKEN` secret
+(contents and pull requests write) so that PR runs your checks: one opened with `GITHUB_TOKEN` does not.

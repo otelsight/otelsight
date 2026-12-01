@@ -8,9 +8,12 @@ Go 1.26 or newer and `git`; Python 3 for the docs. Every CI step is a make targe
 Collector repositories, so what passes locally passes in CI. `make help` lists them all:
 
 ```sh
-make install-tools   # pinned golangci-lint, goreleaser and actionlint in .tools/
-make check           # what CI runs: tidy-check, lint, test-race, cover (100%), examples
-make fmt             # gofmt and goimports
+make install-tools   # pinned golangci-lint, goreleaser, actionlint, misspell and govulncheck in .tools/
+make check           # what CI runs: tidy-check, lint, govulncheck, test-race, cover (100%), examples
+make fmt             # gofumpt and gci, as .golangci.yml configures them
+make lint            # go vet, misspell (docs too) and golangci-lint, with contrib's rules
+make modernize       # apply the modernize fixes in place
+make test-twice      # every test twice, uncached: catches flaky tests
 make actionlint      # the workflows, the example ones included
 go test ./test/e2e -update   # rewrite the CLI golden outputs after an intended change
 ```

@@ -18,8 +18,8 @@ spec:
             - --logs=300
             - --rate=20
             - --service=checkout
-            - --body=payment by ana.silva@gmail.com from 81.20.44.10 with card 4111 1111 1111 1111
-            - --telemetry-attributes=user.email="ana.silva@gmail.com"
+            - --body=payment by ana.silva@example.com from 203.0.113.10 with card 4111 1111 1111 1111
+            - --telemetry-attributes=user.email="ana.silva@example.com"
             - --telemetry-attributes=user.id="u-1001"
             - --telemetry-attributes=http.request.header.authorization="Bearer s3cr3t-t0ken"
 ---
