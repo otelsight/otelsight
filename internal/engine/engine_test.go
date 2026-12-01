@@ -31,7 +31,7 @@ func load(t *testing.T, yaml string) *config.Collector {
 	if err := os.WriteFile(p, []byte(yaml), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	c, err := config.Load(context.Background(), p, nil)
+	c, err := config.Load(t.Context(), p, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,11 +56,11 @@ func errContains(err error, want string) bool {
 
 func run(t *testing.T, yaml, entry string, sig fixture.Signal, js string, reg Registry) Output {
 	t.Helper()
-	g, err := Build(context.Background(), load(t, yaml), entry, reg)
+	g, err := Build(t.Context(), load(t, yaml), entry, reg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := g.Run(context.Background(), data(t, sig, js), fixture.Options{})
+	out, err := g.Run(t.Context(), data(t, sig, js), fixture.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,14 +124,14 @@ service:
 `
 
 func TestRunSignals(t *testing.T) {
-	g, err := Build(context.Background(), load(t, basic), "logs", Default())
+	g, err := Build(t.Context(), load(t, basic), "logs", Default())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(g.Notes) != 2 || !strings.Contains(strings.Join(g.Notes, "\n"), "processor memory_limiter replaced by a passthrough") {
 		t.Errorf("notes = %v", g.Notes)
 	}
-	out, err := g.Run(context.Background(), data(t, fixture.Logs, logsJSON), fixture.Options{})
+	out, err := g.Run(t.Context(), data(t, fixture.Logs, logsJSON), fixture.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +153,7 @@ func TestRunSignals(t *testing.T) {
 }
 
 func TestBuildErrors(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	for _, tc := range []struct{ name, yaml, entry, err string }{
 		{"missing pipeline", basic, "logs/nope", `pipeline "logs/nope" is not in service::pipelines`},
 		{"profiles", "service:\n  pipelines:\n    profiles: {}\n", "profiles", "signal profiles is not supported"},
@@ -178,7 +178,7 @@ func TestBuildErrors(t *testing.T) {
 }
 
 func TestConnectorSignals(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	for _, tc := range []struct{ in, out, conn, err string }{
 		{"logs", "logs", "forward", ""},
 		{"traces", "traces", "forward", ""},
@@ -239,11 +239,11 @@ func TestConnectors(t *testing.T) {
 }
 
 func TestRunSignalMismatch(t *testing.T) {
-	g, err := Build(context.Background(), load(t, basic), "logs", Default())
+	g, err := Build(t.Context(), load(t, basic), "logs", Default())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := g.Run(context.Background(), data(t, fixture.Traces, tracesJSON), fixture.Options{}); !errContains(err, "fixture object 1 is traces but pipeline logs takes logs") {
+	if _, err := g.Run(t.Context(), data(t, fixture.Traces, tracesJSON), fixture.Options{}); !errContains(err, "fixture object 1 is traces but pipeline logs takes logs") {
 		t.Errorf("Run = %v", err)
 	}
 }
@@ -300,7 +300,7 @@ func fakeRegistry() Registry {
 }
 
 func TestRunErrors(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	for _, tc := range []struct{ name, cfg, err string }{
 		{"start", "start_err: true", "start: start failed"},
 		{"start then shutdown", "start_err: true", "shutdown: shutdown failed"},
@@ -337,7 +337,7 @@ func TestRunErrors(t *testing.T) {
 }
 
 func TestFanoutErrors(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	bad := &fake{cfg: &fakeConfig{ConsumeErr: true}}
 	f := &fanout{next: []any{bad, bad}}
 	if f.Capabilities().MutatesData {

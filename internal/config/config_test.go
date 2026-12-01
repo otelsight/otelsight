@@ -1,7 +1,6 @@
 package config
 
 import (
-	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -62,7 +61,7 @@ func TestSetURI(t *testing.T) {
 func TestLoad(t *testing.T) {
 	t.Setenv("OTELSIGHT_MODE", "ignore")
 	p := writeFile(t, t.TempDir(), "c.yaml", collectorYAML)
-	c, err := Load(context.Background(), p, []string{"processors::filter/health::error_mode=silent", "processors.batch.timeout=2s"})
+	c, err := Load(t.Context(), p, []string{"processors::filter/health::error_mode=silent", "processors.batch.timeout=2s"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +96,7 @@ func TestLoad(t *testing.T) {
 
 func TestLoadErrors(t *testing.T) {
 	dir := t.TempDir()
-	ctx := context.Background()
+	ctx := t.Context()
 	ok := writeFile(t, dir, "ok.yaml", collectorYAML)
 	for _, tc := range []struct {
 		name, content, err string

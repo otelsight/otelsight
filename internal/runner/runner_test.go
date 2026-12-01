@@ -1,7 +1,6 @@
 package runner
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -87,7 +86,7 @@ func TestRun(t *testing.T) {
 	o := opts()
 	o.Note = func(s string) { notes = append(notes, s) }
 	o.Filter = regexp.MustCompile(`^(pass|fail|connector output|snapshot)$`)
-	rs, err := Run(context.Background(), f, o)
+	rs, err := Run(t.Context(), f, o)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +105,7 @@ func TestRun(t *testing.T) {
 	}
 	o.Update = true
 	o.Note = nil
-	rs, _ = Run(context.Background(), f, o)
+	rs, _ = Run(t.Context(), f, o)
 	if rs[3].Status != Pass || !rs[3].Snapshot.Updated {
 		t.Errorf("update: %+v", rs[3])
 	}
@@ -117,7 +116,7 @@ func TestRunDuration(t *testing.T) {
 	tick := time.Unix(0, 0)
 	now = func() time.Time { tick = tick.Add(time.Second); return tick }
 	f := setup(t, "  - {name: t, pipeline: logs, input: logs.json, expect: {count: 1}}\n")
-	rs, err := Run(context.Background(), f, opts())
+	rs, err := Run(t.Context(), f, opts())
 	if err != nil || rs[0].Duration != time.Second {
 		t.Errorf("duration = %v, %v", rs[0].Duration, err)
 	}
@@ -125,7 +124,7 @@ func TestRunDuration(t *testing.T) {
 
 func TestRunData(t *testing.T) {
 	f := setup(t, "  - {name: t, pipeline: logs, data: {logs: [{body: ok}, {attributes: {url.path: /healthz}}]}, expect: {count: 1, all: 'body == \"ok\"'}}\n")
-	rs, err := Run(context.Background(), f, opts())
+	rs, err := Run(t.Context(), f, opts())
 	if err != nil || rs[0].Status != Pass {
 		t.Errorf("data: %+v, %v", rs, err)
 	}
@@ -145,7 +144,7 @@ func TestRunErrors(t *testing.T) {
 		{"snapshot", "{name: t, pipeline: logs, input: logs.json, snapshot: .}", `test "t": snapshot`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			rs, err := Run(context.Background(), setup(t, "  - "+tc.test+"\n"), opts())
+			rs, err := Run(t.Context(), setup(t, "  - "+tc.test+"\n"), opts())
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -158,7 +157,7 @@ func TestRunErrors(t *testing.T) {
 		f := setup(t, "  - {name: t, pipeline: logs, input: logs.json, expect: {count: 0}}\n")
 		o := opts()
 		o.Registry = engine.Registry{} // nothing is supported
-		rs, _ := Run(context.Background(), f, o)
+		rs, _ := Run(t.Context(), f, o)
 		if rs[0].Status != Error || !strings.Contains(rs[0].Err.Error(), "not supported") {
 			t.Errorf("result = %+v", rs[0])
 		}
@@ -166,14 +165,14 @@ func TestRunErrors(t *testing.T) {
 	t.Run("config", func(t *testing.T) {
 		f := setup(t, "  - {name: t, pipeline: logs, input: logs.json, expect: {count: 0}}\n")
 		f.Config = "missing.yaml"
-		if _, err := Run(context.Background(), f, opts()); err == nil {
+		if _, err := Run(t.Context(), f, opts()); err == nil {
 			t.Error("missing config accepted")
 		}
 	})
 	t.Run("run fails", func(t *testing.T) {
 		f := setup(t, "  - {name: t, pipeline: logs, input: logs.json, expect: {count: 0}}\n")
 		f.Set = []string{"processors::filter::logs::log_record=['ParseJSON(body)[\"a\"] == 1']", "processors::filter::error_mode=propagate"}
-		rs, err := Run(context.Background(), f, opts())
+		rs, err := Run(t.Context(), f, opts())
 		if err != nil || rs[0].Status != Error {
 			t.Errorf("result = %+v, %v", rs, err)
 		}

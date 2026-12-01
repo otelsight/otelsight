@@ -21,9 +21,10 @@ type result struct {
 	stdout, stderr string
 }
 
-func otelsight(args ...string) result {
+func otelsight(t testing.TB, args ...string) result {
+	t.Helper()
 	var out, errb bytes.Buffer
-	code := Execute(context.Background(), args, &out, &errb)
+	code := Execute(t.Context(), args, &out, &errb)
 	return result{code, out.String(), errb.String()}
 }
 
@@ -61,8 +62,8 @@ func write(t *testing.T, path, content string) string {
 }
 
 func TestRoot(t *testing.T) {
-	otelsight("version").want(t, 0, "otelsight dev", "collector v0.166.0")
-	otelsight("run", "--bogus").want(t, 2, "error: unknown flag: --bogus")
+	otelsight(t, "version").want(t, 0, "otelsight dev", "collector v0.166.0")
+	otelsight(t, "run", "--bogus").want(t, 2, "error: unknown flag: --bogus")
 	if (&exitError{code: 1}).Error() != "exit 1" || (&exitError{code: 2, err: errors.New("x")}).Error() != "x" {
 		t.Error("exitError.Error")
 	}
@@ -71,20 +72,20 @@ func TestRoot(t *testing.T) {
 func TestRun(t *testing.T) {
 	dir := example(t)
 	pf := filepath.Join(dir, "otelsight.yaml")
-	otelsight("run", pf).want(t, 0, "PASS  drops k8s health checks", "9 passed, 0 failed, 0 errors", "info: processor memory_limiter replaced by a passthrough")
+	otelsight(t, "run", pf).want(t, 0, "PASS  drops k8s health checks", "9 passed, 0 failed, 0 errors", "info: processor memory_limiter replaced by a passthrough")
 
 	wd, _ := os.Getwd()
 	defer func() { _ = os.Chdir(wd) }()
 	if err := os.Chdir(dir); err != nil {
 		t.Fatal(err)
 	}
-	otelsight("run", "--run", "^drops").want(t, 0, "2 passed")
-	otelsight("run", "--run", "nothing").want(t, 2, `no test matches --run "nothing"`)
-	otelsight("run", "--run", "(").want(t, 2, "--run:")
-	otelsight("run", "--format", "xml").want(t, 2, `--format "xml"`)
-	otelsight("run", "missing.yaml").want(t, 2, "test file:")
+	otelsight(t, "run", "--run", "^drops").want(t, 0, "2 passed")
+	otelsight(t, "run", "--run", "nothing").want(t, 2, `no test matches --run "nothing"`)
+	otelsight(t, "run", "--run", "(").want(t, 2, "--run:")
+	otelsight(t, "run", "--format", "xml").want(t, 2, `--format "xml"`)
+	otelsight(t, "run", "missing.yaml").want(t, 2, "test file:")
 
-	r := otelsight("run", "--format", "json")
+	r := otelsight(t, "run", "--format", "json")
 	var js struct {
 		Tests   []map[string]any
 		Summary map[string]int
@@ -92,7 +93,7 @@ func TestRun(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.stdout), &js); err != nil || js.Summary["pass"] != 9 {
 		t.Errorf("json: %v %s", err, r.stdout)
 	}
-	r = otelsight("run", "--format", "junit")
+	r = otelsight(t, "run", "--format", "junit")
 	var ju junitSuites
 	if err := xml.Unmarshal([]byte(r.stdout), &ju); err != nil || ju.Tests != 9 || ju.Failures != 0 {
 		t.Errorf("junit: %v %s", err, r.stdout)
@@ -105,17 +106,17 @@ func TestRunFailures(t *testing.T) {
 	// A broader filter: tests fail with readable messages.
 	b, _ := os.ReadFile(filepath.Join(dir, "collector.filter-broad.yaml"))
 	write(t, filepath.Join(dir, "collector.yaml"), string(b))
-	r := otelsight("run", pf)
+	r := otelsight(t, "run", pf)
 	r.want(t, 1, "FAIL  keeps application logs", "count:\n        got 2 records, want at least 10",
 		"snapshot golden/app-logs.json differs from the output:", "--- golden/app-logs.json\n", "+++ actual", "... ")
 	if strings.Count(r.stdout, "\n") > 400 {
 		t.Errorf("diff not trimmed: %d lines", strings.Count(r.stdout, "\n"))
 	}
-	full := otelsight("run", pf, "-v")
+	full := otelsight(t, "run", pf, "-v")
 	if strings.Contains(full.stdout, "more lines (run with -v") {
 		t.Error("-v trimmed the diff")
 	}
-	otelsight("run", pf, "--format", "junit").want(t, 1, `failures="2"`, "count: got 2 records")
+	otelsight(t, "run", pf, "--format", "junit").want(t, 1, `failures="2"`, "count: got 2 records")
 
 	// Missing golden, an error, a failing condition with its examples.
 	write(t, pf, `config: collector.yaml
@@ -133,15 +134,15 @@ tests:
     input: fixtures/app.otlp.json
     expect: {all: 'severity_number > 9'}
 `)
-	r = otelsight("run", pf)
+	r = otelsight(t, "run", pf)
 	r.want(t, 2, "snapshot golden/none.json is missing: run `otelsight run --update` to create it",
 		"ERROR unsupported", `condition "attributes[ == 1"`, "all: severity_number > 9", `{"record":`)
-	otelsight("run", pf, "--format", "json").want(t, 2, `"missing": true`, `"error": "test \"unsupported\"`)
-	otelsight("run", pf, "--format", "junit").want(t, 2, `errors="1"`, "snapshot golden/none.json differs or is missing")
-	otelsight("run", pf, "--update").want(t, 2, "wrote golden/none.json")
+	otelsight(t, "run", pf, "--format", "json").want(t, 2, `"missing": true`, `"error": "test \"unsupported\"`)
+	otelsight(t, "run", pf, "--format", "junit").want(t, 2, `errors="1"`, "snapshot golden/none.json differs or is missing")
+	otelsight(t, "run", pf, "--update").want(t, 2, "wrote golden/none.json")
 
 	write(t, pf, "config: nope.yaml\ntests:\n  - {name: t, pipeline: logs, input: x, snapshot: y}\n")
-	otelsight("run", pf).want(t, 2, "config")
+	otelsight(t, "run", pf).want(t, 2, "config")
 }
 
 func TestRunUpdate(t *testing.T) {
@@ -152,12 +153,12 @@ func TestRunUpdate(t *testing.T) {
 	if err := os.Remove(golden); err != nil {
 		t.Fatal(err)
 	}
-	otelsight("run", pf, "--update").want(t, 0, "wrote golden/checkout.json")
+	otelsight(t, "run", pf, "--update").want(t, 0, "wrote golden/checkout.json")
 	after, _ := os.ReadFile(golden)
 	if !bytes.Equal(before, after) {
 		t.Error("regenerated golden file differs from the committed one")
 	}
-	r := otelsight("run", pf, "--update")
+	r := otelsight(t, "run", pf, "--update")
 	if strings.Contains(r.stdout, "wrote") {
 		t.Errorf("second update rewrote files:\n%s", r.stdout)
 	}
@@ -167,22 +168,22 @@ func TestDiff(t *testing.T) {
 	dir := example(t)
 	base, head := filepath.Join(dir, "collector.yaml"), filepath.Join(dir, "collector.filter-broad.yaml")
 	fx := filepath.Join(dir, "fixtures", "mixed.otlp.json")
-	otelsight("diff", "--base-config", base, "--config", head, "--fixtures", fx).
+	otelsight(t, "diff", "--base-config", base, "--config", head, "--fixtures", fx).
 		want(t, 0, "logs/app: changed (28 records in)", "records out    14 -> 2 (-85.7%)", "attrs removed  record: http.request.method")
-	otelsight("diff", "--base-config", base, "--config", head, "--fixtures", fx, "--format", "markdown", "--fail-on", "drop>30%,attrs-removed").
+	otelsight(t, "diff", "--base-config", base, "--config", head, "--fixtures", fx, "--format", "markdown", "--fail-on", "drop>30%,attrs-removed").
 		want(t, 1, "<!-- otelsight-diff -->", "| logs/app | 14 → 2 (-86%) |", "fail-on:\n  logs/app: records out fell 85.7%")
-	otelsight("diff", "--base-config", base, "--config", head, "--fixtures", fx, "--format", "json", "--cost-per-gb", "0.3", "--volume-factor", "1000", "--pipeline", "logs/app").
+	otelsight(t, "diff", "--base-config", base, "--config", head, "--fixtures", fx, "--format", "json", "--cost-per-gb", "0.3", "--volume-factor", "1000", "--pipeline", "logs/app").
 		want(t, 0, `"cost_per_month"`, `"pipeline": "logs/app"`)
 	all := filepath.Join(dir, "fixtures", "*.otlp.json")
-	otelsight("diff", "--base-config", base, "--config", base, "--fixtures", all, "--format", "markdown", "--cost-per-gb", "0.30", "--monthly-input", "logs=45TB, traces=5TB").
+	otelsight(t, "diff", "--base-config", base, "--config", base, "--fixtures", all, "--format", "markdown", "--cost-per-gb", "0.30", "--monthly-input", "logs=45TB, traces=5TB").
 		want(t, 0, "45.0 TB of OTLP logs and 5.0 TB of OTLP traces received a month")
 	// Each exporter's copy is priced; otlp_grpc at $0.60 doubles the $0.30 default.
-	cheap := otelsight("diff", "--base-config", base, "--config", base, "--fixtures", all, "--format", "json", "--cost-per-gb", "0.30", "--monthly-input", "50TB")
-	dear := otelsight("diff", "--base-config", base, "--config", base, "--fixtures", all, "--format", "json", "--cost-per-gb", "0.30", "--monthly-input", "50TB", "--exporter-cost", "otlp_grpc=$0.60, debug=0")
+	cheap := otelsight(t, "diff", "--base-config", base, "--config", base, "--fixtures", all, "--format", "json", "--cost-per-gb", "0.30", "--monthly-input", "50TB")
+	dear := otelsight(t, "diff", "--base-config", base, "--config", base, "--fixtures", all, "--format", "json", "--cost-per-gb", "0.30", "--monthly-input", "50TB", "--exporter-cost", "otlp_grpc=$0.60, debug=0")
 	if !strings.Contains(cheap.stdout, `"cost_per_month": 6061.2`) || !strings.Contains(dear.stdout, `"cost_per_month": 12122.4`) || !strings.Contains(dear.stdout, `"otlp_grpc": 0.6`) {
 		t.Errorf("exporter prices:\n%s", dear.stdout)
 	}
-	otelsight("diff", "--base-config", base, "--config", filepath.Join(dir, "collector.no-health-filter.yaml"), "--fixtures", all, "--format", "markdown",
+	otelsight(t, "diff", "--base-config", base, "--config", filepath.Join(dir, "collector.no-health-filter.yaml"), "--fixtures", all, "--format", "markdown",
 		"--cost-per-gb", "0.30", "--monthly-input", "50TB", "--fail-on", "cost-up>$1000").
 		want(t, 1, "**Monthly estimate up $4,412** ($8,370 → $12,782)", "monthly cost grew by $4,412 a month (more than $1,000)",
 			"50.0 TB of OTLP input a month: the fixtures' 15.1 kB in and 12.9 kB out (85% of the input) scale to 42.6 TB out a month.")
@@ -210,7 +211,7 @@ func TestDiff(t *testing.T) {
 		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--exporter-cost", "=1"}, `--exporter-cost "=1"`},
 		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--exporter-cost", "a=-1"}, `--exporter-cost "a=-1"`},
 	} {
-		otelsight(append([]string{"diff"}, tc.args...)...).want(t, 2, tc.err)
+		otelsight(t, append([]string{"diff"}, tc.args...)...).want(t, 2, tc.err)
 	}
 }
 
@@ -233,16 +234,16 @@ func TestDiffGitBase(t *testing.T) {
 	git("add", ".")
 	git("commit", "-q", "-m", "base")
 	write(t, values, stack("/api/orders"))
-	otelsight("diff", "--base", "HEAD", "--config", values+"#daemon", "--fixtures", filepath.Join(dir, "fixtures", "mixed.otlp.json")).
+	otelsight(t, "diff", "--base", "HEAD", "--config", values+"#daemon", "--fixtures", filepath.Join(dir, "fixtures", "mixed.otlp.json")).
 		want(t, 0, "info: config from Helm values collectors.daemon.config", "logs/app: changed")
-	otelsight("lint", "--config", values+"#daemon", "--fixtures", filepath.Join(dir, "fixtures", "mixed.otlp.json")).
+	otelsight(t, "lint", "--config", values+"#daemon", "--fixtures", filepath.Join(dir, "fixtures", "mixed.otlp.json")).
 		want(t, 0, "info: config from Helm values collectors.daemon.config")
 	b, _ := os.ReadFile(filepath.Join(dir, "collector.filter-broad.yaml"))
 	write(t, filepath.Join(dir, "collector.yaml"), string(b))
-	otelsight("diff", "--base", "HEAD", "--config", filepath.Join(dir, "collector.yaml"), "--fixtures", filepath.Join(dir, "fixtures", "mixed.otlp.json"), "--fail-on", "drop>50%").
+	otelsight(t, "diff", "--base", "HEAD", "--config", filepath.Join(dir, "collector.yaml"), "--fixtures", filepath.Join(dir, "fixtures", "mixed.otlp.json"), "--fail-on", "drop>50%").
 		want(t, 1, "records out    14 -> 2", "fail-on:")
 	write(t, filepath.Join(dir, "new", "collector.yaml"), string(b))
-	otelsight("diff", "--base", "HEAD", "--config", filepath.Join(dir, "new", "collector.yaml"), "--fixtures", filepath.Join(dir, "fixtures", "mixed.otlp.json")).
+	otelsight(t, "diff", "--base", "HEAD", "--config", filepath.Join(dir, "new", "collector.yaml"), "--fixtures", filepath.Join(dir, "fixtures", "mixed.otlp.json")).
 		want(t, 0, "does not exist at HEAD: every pipeline is new", "logs/app: pipeline added in head")
 }
 
@@ -250,7 +251,7 @@ func TestCapture(t *testing.T) {
 	dir := t.TempDir()
 	in := "../../testdata/capture/file-exporter.jsonl"
 	out := filepath.Join(dir, "fixture.otlp.json")
-	otelsight("capture", "--input", in, "--samples", "8", "--dedup", "--redact", "hash:user.id", "-o", out).
+	otelsight(t, "capture", "--input", in, "--samples", "8", "--dedup", "--redact", "hash:user.id", "-o", out).
 		want(t, 0, "records in     60", "duplicates     20 dropped", "records kept   8", "hash:user.id 8", "default:email 16", "wrote "+out+" (logs)")
 	b, _ := os.ReadFile(out)
 	for _, leak := range []string{"example.com", "hunter2", "10.42.", "eyJ", "sess-secret"} {
@@ -263,18 +264,18 @@ func TestCapture(t *testing.T) {
 		t.Errorf("volume from timestamps: %+v %v", v, err)
 	}
 	gzOut := filepath.Join(dir, "fixture.otlp.json.gz")
-	otelsight("capture", "--input", in, "--window", "10m", "-o", gzOut).want(t, 0, "volume         ", "over 10m0s (from --window)")
+	otelsight(t, "capture", "--input", in, "--window", "10m", "-o", gzOut).want(t, 0, "volume         ", "over 10m0s (from --window)")
 	if ps, err := fixture.ReadFile(gzOut); err != nil || len(ps) == 0 {
 		t.Errorf("compressed capture does not read back: %v", err)
 	}
 	one := write(t, filepath.Join(dir, "one.json"), `{"resourceLogs":[{"resource":{},"scopeLogs":[{"logRecords":[{"timeUnixNano":"5","body":{"stringValue":"x"}}]}]}]}`)
-	otelsight("capture", "--input", one, "-o", filepath.Join(dir, "one.out.json")).want(t, 0, "volume         unknown: the records span no time")
+	otelsight(t, "capture", "--input", one, "-o", filepath.Join(dir, "one.out.json")).want(t, 0, "volume         unknown: the records span no time")
 	blocked := filepath.Join(dir, "blocked.json")
 	if err := os.MkdirAll(blocked+fixture.VolumeSuffix, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	otelsight("capture", "--input", in, "-o", blocked).want(t, 2, "is a directory")
-	r := otelsight("capture", "--input", in, "--no-default-redact", "-o", out)
+	otelsight(t, "capture", "--input", in, "-o", blocked).want(t, 2, "is a directory")
+	r := otelsight(t, "capture", "--input", in, "--no-default-redact", "-o", out)
 	r.want(t, 0, "records kept   60")
 	if strings.Contains(r.stdout, "redacted") || strings.Contains(r.stdout, "duplicates") {
 		t.Errorf("summary:\n%s", r.stdout)
@@ -289,26 +290,26 @@ func TestCapture(t *testing.T) {
 		{[]string{"--input", "missing.json", "-o", out}, "fixture:"},
 		{[]string{"--input", in, "-o", dir}, "is a directory"},
 	} {
-		otelsight(append([]string{"capture"}, tc.args...)...).want(t, 2, tc.err)
+		otelsight(t, append([]string{"capture"}, tc.args...)...).want(t, 2, tc.err)
 	}
 }
 
 func TestLint(t *testing.T) {
 	dir := example(t)
 	cfg, fx := filepath.Join(dir, "collector.yaml"), filepath.Join(dir, "fixtures", "*.otlp.json")
-	otelsight("lint", "--config", cfg, "--fixtures", fx).want(t, 0, "0 findings")
+	otelsight(t, "lint", "--config", cfg, "--fixtures", fx).want(t, 0, "0 findings")
 	// The PII scan, on by default, also runs without a config. The examples
 	// pass: their emails use example.com, reserved for documentation.
-	otelsight("lint", "--fixtures", fx).want(t, 0, "0 findings")
+	otelsight(t, "lint", "--fixtures", fx).want(t, 0, "0 findings")
 	raw := "../../testdata/capture/file-exporter.jsonl"
-	otelsight("lint", "--fixtures", raw).want(t, 1, "[pii]:", "default:sensitive-key", "default:ipv4")
-	otelsight("lint", "--fixtures", raw, "--no-pii", "--config", cfg).want(t, 0)
+	otelsight(t, "lint", "--fixtures", raw).want(t, 1, "[pii]:", "default:sensitive-key", "default:ipv4")
+	otelsight(t, "lint", "--fixtures", raw, "--no-pii", "--config", cfg).want(t, 0)
 	policy := write(t, filepath.Join(dir, "policy.yaml"), "default_rules: false\nrules: [\"regex:orders\"]\n")
-	otelsight("lint", "--fixtures", raw, "--redact-config", policy).want(t, 1, "regex:orders")
-	otelsight("lint", "--config", cfg, "--fixtures", fx, "--format", "json").want(t, 0, "[]")
+	otelsight(t, "lint", "--fixtures", raw, "--redact-config", policy).want(t, 1, "regex:orders")
+	otelsight(t, "lint", "--config", cfg, "--fixtures", fx, "--format", "json").want(t, 0, "[]")
 	set := `processors.transform/severity.log_statements=[{context: log, statements: ['set(severity_text, "X") where attributes["http.method"] == "GET"']}]`
-	otelsight("lint", "--config", cfg, "--fixtures", fx, "--set", set).want(t, 0, "[unknown-attribute]", `the fixtures carry "http.request.method"`, "2 findings")
-	otelsight("lint", "--config", cfg, "--fixtures", fx, "--set", set, "--strict", "--format", "json").want(t, 1, `"rule": "ottl-never-matches"`)
+	otelsight(t, "lint", "--config", cfg, "--fixtures", fx, "--set", set).want(t, 0, "[unknown-attribute]", `the fixtures carry "http.request.method"`, "2 findings")
+	otelsight(t, "lint", "--config", cfg, "--fixtures", fx, "--set", set, "--strict", "--format", "json").want(t, 1, `"rule": "ottl-never-matches"`)
 	for _, tc := range []struct {
 		args []string
 		err  string
@@ -322,7 +323,7 @@ func TestLint(t *testing.T) {
 		{[]string{"--config", cfg, "--fixtures", fx, "--pipeline", "logs/x"}, `pipeline "logs/x"`},
 		{[]string{"--fixtures", write(t, filepath.Join(dir, "bad.json"), `{"resourceLogs":[1]}`)}, "object 1: decode logs"},
 	} {
-		otelsight(append([]string{"lint"}, tc.args...)...).want(t, 2, tc.err)
+		otelsight(t, append([]string{"lint"}, tc.args...)...).want(t, 2, tc.err)
 	}
 }
 
@@ -330,24 +331,24 @@ func TestOutputs(t *testing.T) {
 	dir := example(t)
 	pf := filepath.Join(dir, "otelsight.yaml")
 	out := t.TempDir()
-	otelsight("outputs", pf, "--dir", out).want(t, 0)
+	otelsight(t, "outputs", pf, "--dir", out).want(t, 0)
 	es, err := os.ReadFile(filepath.Join(out, upgrade.ManifestName))
 	if err != nil || !strings.Contains(string(es), `"records_in": 16`) || !strings.Contains(string(es), `"file": "007.json"`) {
 		t.Errorf("manifest: %s %v", es, err)
 	}
-	otelsight("outputs", pf).want(t, 2, "--dir is required")
-	otelsight("outputs", filepath.Join(dir, "missing.yaml"), "--dir", out).want(t, 2, "test file:")
-	otelsight("outputs", pf, "--dir", filepath.Join(out, "missing")).want(t, 2, "no such file or directory")
+	otelsight(t, "outputs", pf).want(t, 2, "--dir is required")
+	otelsight(t, "outputs", filepath.Join(dir, "missing.yaml"), "--dir", out).want(t, 2, "test file:")
+	otelsight(t, "outputs", pf, "--dir", filepath.Join(out, "missing")).want(t, 2, "no such file or directory")
 
 	write(t, pf, "config: collector.yaml\ntests:\n  - {name: t, pipeline: logs/x, input: x, snapshot: y}\n")
-	otelsight("outputs", pf, "--dir", out).want(t, 0)
+	otelsight(t, "outputs", pf, "--dir", out).want(t, 0)
 	es, _ = os.ReadFile(filepath.Join(out, upgrade.ManifestName))
 	if !strings.Contains(string(es), `"error": "pipeline \"logs/x\"`) {
 		t.Errorf("manifest: %s", es)
 	}
-	otelsight("outputs", pf, "--dir", filepath.Join(out, "missing")).want(t, 2, "no such file or directory")
+	otelsight(t, "outputs", pf, "--dir", filepath.Join(out, "missing")).want(t, 2, "no such file or directory")
 	write(t, pf, "config: nope.yaml\ntests:\n  - {name: t, pipeline: logs/x, input: x, snapshot: y}\n")
-	otelsight("outputs", pf, "--dir", out).want(t, 2, "config")
+	otelsight(t, "outputs", pf, "--dir", out).want(t, 2, "config")
 }
 
 // fakeRunner builds nothing and runs `outputs` in process; the target build
@@ -377,7 +378,7 @@ func fakeRunner(t *testing.T, headConfig string, fail string) upgrade.Runner {
 			}
 			args = append([]string{args[0], p}, args[2:]...)
 		}
-		if r := otelsight(args...); r.code != 0 {
+		if r := otelsight(t, args...); r.code != 0 {
 			return nil, errors.New(r.stderr)
 		}
 		return nil, nil
@@ -393,10 +394,10 @@ func TestUpgrade(t *testing.T) {
 	executable = func() (string, error) { return "self", nil }
 
 	runCommand = fakeRunner(t, "collector.yaml", "")
-	otelsight("upgrade", pf, "--to", "v0.167.0", "--source", dir).want(t, 0, "otelsight upgrade", "drops k8s health checks: unchanged", "info: building otelsight against Collector v0.167.0")
+	otelsight(t, "upgrade", pf, "--to", "v0.167.0", "--source", dir).want(t, 0, "otelsight upgrade", "drops k8s health checks: unchanged", "info: building otelsight against Collector v0.167.0")
 
 	runCommand = fakeRunner(t, "collector.filter-broad.yaml", "")
-	otelsight("upgrade", pf, "--to", "v0.167.0", "--source", dir, "--format", "markdown", "--fail-on", "drop>10%", "--keep").
+	otelsight(t, "upgrade", pf, "--to", "v0.167.0", "--source", dir, "--format", "markdown", "--fail-on", "drop>10%", "--keep").
 		want(t, 1, "<!-- otelsight-upgrade -->", "| keeps application logs | 14 → 2 (-86%)", "info: scratch directory")
 
 	wd, _ := os.Getwd()
@@ -404,7 +405,7 @@ func TestUpgrade(t *testing.T) {
 	if err := os.Chdir(dir); err != nil {
 		t.Fatal(err)
 	}
-	otelsight("upgrade", "--to", "v0.167.0", "--source", dir, "--format", "json").want(t, 0, `"title": "otelsight upgrade"`)
+	otelsight(t, "upgrade", "--to", "v0.167.0", "--source", dir, "--format", "json").want(t, 0, `"title": "otelsight upgrade"`)
 
 	boom := errors.New("boom")
 	for _, tc := range []struct {
@@ -430,7 +431,7 @@ func TestUpgrade(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			runCommand, executable, mkdirTemp, absPath = fakeRunner(t, "collector.yaml", ""), func() (string, error) { return "self", nil }, os.MkdirTemp, filepath.Abs
 			tc.set()
-			otelsight(append([]string{"upgrade", pf}, tc.args...)...).want(t, 2, tc.err)
+			otelsight(t, append([]string{"upgrade", pf}, tc.args...)...).want(t, 2, tc.err)
 		})
 	}
 }

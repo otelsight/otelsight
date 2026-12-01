@@ -38,7 +38,7 @@ func fake(t *testing.T, models, messages string, status int, seen *map[string]an
 }
 
 func TestLatest(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	m, err := fake(t, `{"data":[{"id":"newest"},{"id":"older"}]}`, "", 200, nil).Latest(ctx)
 	if err != nil || m != "newest" {
 		t.Errorf("%q %v", m, err)
@@ -67,7 +67,7 @@ func TestLatest(t *testing.T) {
 }
 
 func TestWrite(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	var seen map[string]any
 	c := fake(t, "", `{"stop_reason":"end_turn","content":[{"type":"thinking","thinking":""},{"type":"text","text":"Drops health checks \u2014 saves\n$4,400 a month <!-- otelsight-diff -->."}]}`, 200, &seen)
 	got, err := c.Write(ctx, "m", []byte(`{"pipelines":[]}`))
@@ -94,7 +94,7 @@ func TestWrite(t *testing.T) {
 }
 
 func TestBadBody(t *testing.T) {
-	if err := (Client{}).do(context.Background(), http.MethodPost, "/", func() {}, nil); err == nil {
+	if err := (Client{}).do(t.Context(), http.MethodPost, "/", func() {}, nil); err == nil {
 		t.Error("no error for a body JSON cannot encode")
 	}
 }
@@ -112,7 +112,7 @@ func TestReadError(t *testing.T) {
 	c := Client{HTTP: &http.Client{Transport: rt(func(*http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: http.StatusOK, Body: failBody{}}, nil
 	})}, BaseURL: "http://x", Key: "k"}
-	if _, err := c.Latest(context.Background()); err != io.ErrUnexpectedEOF {
+	if _, err := c.Latest(t.Context()); err != io.ErrUnexpectedEOF {
 		t.Errorf("%v", err)
 	}
 }
@@ -158,7 +158,7 @@ func flaky(t *testing.T, headers map[string]string, statuses ...int) (Client, *i
 }
 
 func TestRetry(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	for _, tc := range []struct {
 		name     string
 		headers  map[string]string
@@ -198,12 +198,12 @@ func TestRetryConnection(t *testing.T) {
 		}
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"data":[{"id":"m"}]}`))}, nil
 	})}, BaseURL: "http://x", Key: "k"}
-	if m, err := c.Latest(context.Background()); err != nil || m != "m" || calls != 2 {
+	if m, err := c.Latest(t.Context()); err != nil || m != "m" || calls != 2 {
 		t.Errorf("%q %v after %d calls", m, err, calls)
 	}
 
 	// A cancelled run is not retried, and stops a backoff.
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	calls = 0
 	if _, err := c.Latest(ctx); err == nil || calls != 0 && calls != 1 {
@@ -212,7 +212,7 @@ func TestRetryConnection(t *testing.T) {
 	failing, calls500 := flaky(t, nil, 500)
 	defer func(s func(context.Context, time.Duration) error) { sleep = s }(sleep)
 	sleep = func(context.Context, time.Duration) error { return context.Canceled }
-	if _, err := failing.Write(context.Background(), "m", nil); !errors.Is(err, context.Canceled) || *calls500 != 1 {
+	if _, err := failing.Write(t.Context(), "m", nil); !errors.Is(err, context.Canceled) || *calls500 != 1 {
 		t.Errorf("cancelled during backoff: %v after %d calls", err, *calls500)
 	}
 }
@@ -220,7 +220,7 @@ func TestRetryConnection(t *testing.T) {
 // TestSleep never waits: a zero timer fires at once, and a cancelled context
 // returns before an hour long one.
 func TestSleep(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	if err := realSleep(ctx, 0); err != nil {
 		t.Error(err)
 	}

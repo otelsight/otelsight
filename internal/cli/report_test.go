@@ -27,10 +27,10 @@ func TestReport(t *testing.T) {
 	raw, _ := filepath.Abs("../../testdata/capture/file-exporter.jsonl")
 	dir := gitExample(t)
 	chdir(t, dir)
-	otelsight("report").want(t, 2, "--base is required")
+	otelsight(t, "report").want(t, 2, "--base is required")
 
 	// Unchanged config, passing tests, clean fixtures: exit 0, stdout.
-	r := otelsight("report", "--base", "HEAD", "--config", "collector.yaml", "--fixtures", "fixtures/*.otlp.json",
+	r := otelsight(t, "report", "--base", "HEAD", "--config", "collector.yaml", "--fixtures", "fixtures/*.otlp.json",
 		"--pipeline", "logs/app", "--exporter-cost", "debug=0", "--cost-per-gb", "0.30", "--test-file", "otelsight.yaml", "--test-file", " ")
 	r.want(t, 0, "<!-- otelsight-diff -->", "#### Tests", ":white_check_mark: <b>otelsight.yaml</b>: 9 passed, 0 failed, 0 errors", "#### PII\n\n:white_check_mark:")
 	if !strings.HasSuffix(r.stdout, "This comment is updated on every push.</sub>\n") || strings.Count(r.stdout, "This comment is updated") != 1 {
@@ -40,22 +40,22 @@ func TestReport(t *testing.T) {
 	// The PR: a broader filter. Rules and tests fail; the report is written.
 	write(t, filepath.Join(dir, "collector.yaml"), readFile(t, filepath.Join(dir, "collector.filter-broad.yaml")))
 	out := filepath.Join(t.TempDir(), "report.md")
-	otelsight("report", "--base", "HEAD", "--config", "collector.yaml", "--fixtures", "fixtures/*.otlp.json",
+	otelsight(t, "report", "--base", "HEAD", "--config", "collector.yaml", "--fixtures", "fixtures/*.otlp.json",
 		"--fail-on", "drop>30%", "--test-file", "otelsight.yaml", "-o", out).want(t, 1)
 	if rep := readFile(t, out); !strings.Contains(rep, "records out fell") || !strings.Contains(rep, ":x: <b>otelsight.yaml</b>") {
 		t.Errorf("report:\n%s", rep)
 	}
 
 	// A diff that cannot run still yields a report; PII off.
-	otelsight("report", "--base", "HEAD", "--config", "missing.yaml", "--fixtures", "fixtures/*.otlp.json", "--pii-check=false").
+	otelsight(t, "report", "--base", "HEAD", "--config", "missing.yaml", "--fixtures", "fixtures/*.otlp.json", "--pii-check=false").
 		want(t, 1, "otelsight diff failed (exit 2):", "error: head: config missing.yaml")
 
 	// PII in the fixtures, with a settings file passed on by name.
 	settings := write(t, filepath.Join(t.TempDir(), "s.yaml"), "config: "+filepath.Join(dir, "collector.yaml")+"\n")
-	r = otelsight("report", "--settings", settings, "--base", "HEAD", "--fixtures", raw)
+	r = otelsight(t, "report", "--settings", settings, "--base", "HEAD", "--fixtures", raw)
 	r.want(t, 1, "#### PII\n\n> [!CAUTION]", "info: settings from "+settings)
 
-	otelsight("report", "--base", "HEAD", "--config", "collector.yaml", "--fixtures", "fixtures/*.otlp.json", "-o", filepath.Join(dir, "no", "such", "dir", "r.md")).
+	otelsight(t, "report", "--base", "HEAD", "--config", "collector.yaml", "--fixtures", "fixtures/*.otlp.json", "-o", filepath.Join(dir, "no", "such", "dir", "r.md")).
 		want(t, 2, "no such file or directory")
 }
 

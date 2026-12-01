@@ -1,7 +1,6 @@
 package scaffold
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,7 +17,7 @@ func load(t *testing.T, name, content string) (*config.Collector, string) {
 	if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	c, err := config.Load(context.Background(), p, nil)
+	c, err := config.Load(t.Context(), p, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +82,7 @@ func TestFanoutWrapping(t *testing.T) {
 		c, path := load(t, tc.file, tc.content)
 		if tc.sel != "" {
 			var err error
-			if c, err = config.Load(context.Background(), path+tc.sel, nil); err != nil {
+			if c, err = config.Load(t.Context(), path+tc.sel, nil); err != nil {
 				t.Fatal(err)
 			}
 		}

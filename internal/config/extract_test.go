@@ -1,7 +1,6 @@
 package config
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -119,7 +118,7 @@ collectors:
 		t.Fatal(err)
 	}
 	t.Setenv("OTELSIGHT_TEST_VALUE", "x")
-	c, err := Load(context.Background(), p+"#daemon", []string{"processors::attributes::actions::0::value=y"})
+	c, err := Load(t.Context(), p+"#daemon", []string{"processors::attributes::actions::0::value=y"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,17 +130,17 @@ collectors:
 			t.Errorf("pipeline %s", id)
 		}
 	}
-	if _, err := Load(context.Background(), p, nil); err == nil || !strings.Contains(err.Error(), "pick one with") {
+	if _, err := Load(t.Context(), p, nil); err == nil || !strings.Contains(err.Error(), "pick one with") {
 		t.Errorf("ambiguous: %v", err)
 	}
 	bad := filepath.Join(dir, "bad.yaml")
 	if err := os.WriteFile(bad, []byte("processors: {a: \"${nope:x}\"}\n"+pipes), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Load(context.Background(), bad, nil); err == nil || !strings.Contains(err.Error(), "nope") {
+	if _, err := Load(t.Context(), bad, nil); err == nil || !strings.Contains(err.Error(), "nope") {
 		t.Errorf("unknown provider: %v", err)
 	}
-	if _, err := Load(context.Background(), filepath.Join(dir, "missing.yaml"), nil); err == nil || !strings.Contains(err.Error(), "no such file") {
+	if _, err := Load(t.Context(), filepath.Join(dir, "missing.yaml"), nil); err == nil || !strings.Contains(err.Error(), "no such file") {
 		t.Errorf("missing: %v", err)
 	}
 }

@@ -1,7 +1,6 @@
 package upgrade
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -53,7 +52,7 @@ func TestBuildComponents(t *testing.T) {
 	}
 	f := &fakeGo{modJSON: goModJSON}
 	work := t.TempDir()
-	bin, err := Build(context.Background(), Options{To: m.Release, Source: src, Work: work, Run: f.run, Components: m.Components, Label: m.Name})
+	bin, err := Build(t.Context(), Options{To: m.Release, Source: src, Work: work, Run: f.run, Components: m.Components, Label: m.Name})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +81,7 @@ func TestBuildComponents(t *testing.T) {
 		}
 	}
 	// A source tree without internal/engine cannot take the generated file.
-	if _, err := Build(context.Background(), Options{To: m.Release, Source: source(t), Work: t.TempDir(), Run: (&fakeGo{modJSON: goModJSON}).run, Components: m.Components}); !errContains(err, "register components:") {
+	if _, err := Build(t.Context(), Options{To: m.Release, Source: source(t), Work: t.TempDir(), Run: (&fakeGo{modJSON: goModJSON}).run, Components: m.Components}); !errContains(err, "register components:") {
 		t.Errorf("register: %v", err)
 	}
 }

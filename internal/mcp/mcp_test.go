@@ -24,7 +24,7 @@ func server() *Server {
 func session(t *testing.T, lines ...string) []map[string]any {
 	t.Helper()
 	var out strings.Builder
-	if err := server().Serve(context.Background(), strings.NewReader(strings.Join(lines, "\n")+"\n"), &out); err != nil {
+	if err := server().Serve(t.Context(), strings.NewReader(strings.Join(lines, "\n")+"\n"), &out); err != nil {
 		t.Fatal(err)
 	}
 	var got []map[string]any
@@ -92,7 +92,7 @@ type failReader struct{}
 func (failReader) Read([]byte) (int, error) { return 0, errors.New("broken pipe") }
 
 func TestServeErrors(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	for _, in := range []string{`{"jsonrpc":"2.0","id":1,"method":"ping"}`, `not json`} {
 		if err := server().Serve(ctx, strings.NewReader(in+"\n"), failWriter{}); err == nil || err.Error() != "closed" {
 			t.Errorf("%s: err %v, want closed", in, err)

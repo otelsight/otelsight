@@ -1,7 +1,6 @@
 package assert
 
 import (
-	"context"
 	"strings"
 	"testing"
 
@@ -34,8 +33,6 @@ const metrics = `{"resourceMetrics":[{"resource":{},"scopeMetrics":[{"scope":{},
 {"name":"h","histogram":{"dataPoints":[{"count":"3"}]}},
 {"name":"e","exponentialHistogram":{"dataPoints":[{"count":"4"}]}},
 {"name":"y","summary":{"dataPoints":[{"count":"5"}]}}]}]}]}`
-
-func ctx() context.Context { return context.Background() }
 
 func TestCompile(t *testing.T) {
 	for _, tc := range []struct {
@@ -72,7 +69,7 @@ func TestMatches(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		m, err := c.Matches(ctx(), doc(t, tc.sig, tc.js))
+		m, err := c.Matches(t.Context(), doc(t, tc.sig, tc.js))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -83,7 +80,7 @@ func TestMatches(t *testing.T) {
 	noPoints := `{"resourceMetrics":[{"resource":{},"scopeMetrics":[{"scope":{},"metrics":[{"name":"empty"}]}]}]}`
 	d, _ := fixture.NewDoc(fixture.Metrics, []byte(noPoints))
 	c, _ := Compile(fixture.Metrics, "true")
-	if m, err := c.Matches(ctx(), d); err != nil || len(m) != 0 {
+	if m, err := c.Matches(t.Context(), d); err != nil || len(m) != 0 {
 		t.Errorf("metric without points: %v %v", m, err)
 	}
 }
@@ -103,7 +100,7 @@ func fmtBools(b []bool) string {
 func TestMatchesErrors(t *testing.T) {
 	bad := fixture.Doc{Signal: fixture.Logs, Root: map[string]any{"resourceLogs": "x"}}
 	c, _ := Compile(fixture.Logs, "true")
-	if _, err := c.Matches(ctx(), bad); err == nil {
+	if _, err := c.Matches(t.Context(), bad); err == nil {
 		t.Error("bad doc accepted")
 	}
 	for _, tc := range []struct {
@@ -119,7 +116,7 @@ func TestMatchesErrors(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := c.Matches(ctx(), doc(t, tc.sig, tc.js)); err == nil || !strings.Contains(err.Error(), "on record 1") {
+		if _, err := c.Matches(t.Context(), doc(t, tc.sig, tc.js)); err == nil || !strings.Contains(err.Error(), "on record 1") {
 			t.Errorf("%s: %v", tc.sig, err)
 		}
 	}
@@ -138,7 +135,7 @@ func TestCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fs, err := set.Check(ctx(), d)
+	fs, err := set.Check(t.Context(), d)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,11 +151,11 @@ func TestCheck(t *testing.T) {
 		t.Errorf("failures:\n%s\nwant\n%s", kinds, want)
 	}
 	few, _ := CompileExpect(fixture.Logs, &config.Expect{All: config.Conditions{"false"}})
-	if fs, _ := few.Check(ctx(), doc(t, fixture.Logs, logs(2))); len(fs) != 1 || len(fs[0].Examples) != 2 {
+	if fs, _ := few.Check(t.Context(), doc(t, fixture.Logs, logs(2))); len(fs) != 1 || len(fs[0].Examples) != 2 {
 		t.Errorf("two records: %+v", fs)
 	}
 	ok, _ := CompileExpect(fixture.Logs, &config.Expect{All: config.Conditions{"true"}, None: config.Conditions{"false"}, Any: config.Conditions{"true"}})
-	if fs, err := ok.Check(ctx(), d); err != nil || len(fs) != 0 {
+	if fs, err := ok.Check(t.Context(), d); err != nil || len(fs) != 0 {
 		t.Errorf("passing set: %v %v", fs, err)
 	}
 	if _, err := CompileExpect(fixture.Logs, &config.Expect{None: config.Conditions{"=="}}); err == nil {
@@ -169,7 +166,7 @@ func TestCheck(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := s.Check(ctx(), d); err == nil {
+		if _, err := s.Check(t.Context(), d); err == nil {
 			t.Error("eval error swallowed")
 		}
 	}

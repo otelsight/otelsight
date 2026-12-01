@@ -43,43 +43,43 @@ func TestComment(t *testing.T) {
 		return calls[len(calls)-1]
 	}
 
-	otelsight("comment", "github").want(t, 2, "--path is required")
-	otelsight("comment", "github", "--path", "nope.md").want(t, 2, "no such file")
-	otelsight("comment", "bitbucket", "--path", report).want(t, 2, `provider "bitbucket": want github or gitlab`)
-	otelsight("comment").want(t, 2, "accepts 1 arg")
+	otelsight(t, "comment", "github").want(t, 2, "--path is required")
+	otelsight(t, "comment", "github", "--path", "nope.md").want(t, 2, "no such file")
+	otelsight(t, "comment", "bitbucket", "--path", report).want(t, 2, `provider "bitbucket": want github or gitlab`)
+	otelsight(t, "comment").want(t, 2, "accepts 1 arg")
 
 	// GitHub.
-	otelsight("comment", "github", "--path", report).want(t, 2, "set $GITHUB_TOKEN")
+	otelsight(t, "comment", "github", "--path", report).want(t, 2, "set $GITHUB_TOKEN")
 	t.Setenv("GH_TOKEN", "tok")
-	otelsight("comment", "github", "--path", report).want(t, 2, "pass --repo")
+	otelsight(t, "comment", "github", "--path", report).want(t, 2, "pass --repo")
 	t.Setenv("GITHUB_REPOSITORY", "o/r")
-	otelsight("comment", "github", "--path", report).want(t, 2, "pass --pr")
+	otelsight(t, "comment", "github", "--path", report).want(t, 2, "pass --pr")
 	t.Setenv("GITHUB_EVENT_PATH", filepath.Join(tmp, "missing.json"))
-	otelsight("comment", "github", "--path", report).want(t, 2, "event file")
+	otelsight(t, "comment", "github", "--path", report).want(t, 2, "event file")
 	t.Setenv("GITHUB_EVENT_PATH", write(t, filepath.Join(tmp, "bad.json"), "{"))
-	otelsight("comment", "github", "--path", report).want(t, 2, "event file")
+	otelsight(t, "comment", "github", "--path", report).want(t, 2, "event file")
 	t.Setenv("GITHUB_EVENT_PATH", write(t, filepath.Join(tmp, "push.json"), `{"ref":"refs/heads/main"}`))
-	otelsight("comment", "github", "--path", report).want(t, 2, "pass --pr")
+	otelsight(t, "comment", "github", "--path", report).want(t, 2, "pass --pr")
 	t.Setenv("GITHUB_EVENT_PATH", write(t, filepath.Join(tmp, "pr.json"), `{"pull_request":{"number":9}}`))
 	t.Setenv("GITHUB_API_URL", srv.URL)
-	otelsight("comment", "github", "--path", report).want(t, 0, "updated comment 5")
+	otelsight(t, "comment", "github", "--path", report).want(t, 0, "updated comment 5")
 	if got := last(); got != "PATCH /repos/o/r/issues/comments/5" {
 		t.Errorf("last call %s", got)
 	}
-	otelsight("comment", "github", "--path", report, "--repo", "x/fail", "--pr", "3", "--behavior", "new").
+	otelsight(t, "comment", "github", "--path", report, "--repo", "x/fail", "--pr", "3", "--behavior", "new").
 		want(t, 2, "github: post comment: POST /repos/x/fail/issues/3/comments: 403 Forbidden: Resource not accessible by integration")
 
 	// GitLab.
-	otelsight("comment", "gitlab", "--path", report).want(t, 2, "set $GITLAB_TOKEN")
+	otelsight(t, "comment", "gitlab", "--path", report).want(t, 2, "set $GITLAB_TOKEN")
 	t.Setenv("GITLAB_TOKEN", "glpat")
-	otelsight("comment", "gitlab", "--path", report).want(t, 2, "pass --project")
+	otelsight(t, "comment", "gitlab", "--path", report).want(t, 2, "pass --project")
 	t.Setenv("CI_PROJECT_ID", "group/proj")
-	otelsight("comment", "gitlab", "--path", report).want(t, 2, "pass --merge-request")
+	otelsight(t, "comment", "gitlab", "--path", report).want(t, 2, "pass --merge-request")
 	t.Setenv("CI_MERGE_REQUEST_IID", "4")
 	t.Setenv("CI_API_V4_URL", srv.URL+"/api/v4")
-	otelsight("comment", "gitlab", "--path", report, "--behavior", "delete-and-new").want(t, 0, "deleted comment 5", "posted a comment")
+	otelsight(t, "comment", "gitlab", "--path", report, "--behavior", "delete-and-new").want(t, 0, "deleted comment 5", "posted a comment")
 	if got := last(); got != "POST /api/v4/projects/group%2Fproj/merge_requests/4/notes" {
 		t.Errorf("last call %s", got)
 	}
-	otelsight("comment", "gitlab", "--path", report, "--behavior", "hide-and-new").want(t, 2, "cannot hide comments")
+	otelsight(t, "comment", "gitlab", "--path", report, "--behavior", "hide-and-new").want(t, 2, "cannot hide comments")
 }

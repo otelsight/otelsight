@@ -54,12 +54,12 @@ func TestRedactOptions(t *testing.T) {
 func TestCaptureAllowlist(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "f.otlp.json")
-	otelsight("capture", "--input", "../../testdata/capture/file-exporter.jsonl", "--keep-keys", "service.name,http.*", "-o", out).
+	otelsight(t, "capture", "--input", "../../testdata/capture/file-exporter.jsonl", "--keep-keys", "service.name,http.*", "-o", out).
 		want(t, 0, "attributes outside the allowlist")
 	b, _ := os.ReadFile(out)
 	if strings.Contains(string(b), "user.email") || !strings.Contains(string(b), "http.request.method") {
 		t.Errorf("allowlist not applied:\n%s", b)
 	}
-	otelsight("capture", "--input", "../../testdata/capture/file-exporter.jsonl", "--keep-keys", "a[", "-o", out).want(t, 2, "keep key")
-	otelsight("record", "--out-dir", dir, "--keep-keys", "a[").want(t, 2, "keep key")
+	otelsight(t, "capture", "--input", "../../testdata/capture/file-exporter.jsonl", "--keep-keys", "a[", "-o", out).want(t, 2, "keep key")
+	otelsight(t, "record", "--out-dir", dir, "--keep-keys", "a[").want(t, 2, "keep key")
 }

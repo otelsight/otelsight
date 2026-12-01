@@ -2,7 +2,6 @@ package comment
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -90,7 +89,7 @@ func seed(n int, marked ...int) []map[string]any {
 }
 
 func TestGitHub(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	for _, tc := range []struct {
 		behavior string
 		seed     []map[string]any
@@ -138,7 +137,7 @@ func TestGitHubGraphQLURL(t *testing.T) {
 }
 
 func TestGitLab(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	notes := func(marked ...int) []map[string]any {
 		s := seed(3, marked...)
 		s = append(s, map[string]any{"id": 9, "body": "<!-- otelsight-diff -->\nsystem", "system": true})
@@ -188,7 +187,7 @@ func TestGitLab(t *testing.T) {
 }
 
 func TestErrors(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	f := &fake{comments: seed(2, 2), token: "tok"}
 	srv := httptest.NewServer(f.handler(t))
 	defer srv.Close()

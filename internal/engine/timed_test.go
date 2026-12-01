@@ -138,6 +138,7 @@ func (k *ticker) Start(context.Context, component.Host) error {
 				for _, h := range held {
 					h.ResourceSpans().MoveAndAppendTo(td.ResourceSpans())
 				}
+				// Component code, not test code: like spanmetrics' own flush, it has no caller's context.
 				_ = k.next.ConsumeTraces(context.Background(), td)
 			}
 		}
@@ -225,18 +226,18 @@ func TestFlushErrors(t *testing.T) {
 		{"silent: true", "connector ticker did not flush within 20ms"},
 	} {
 		yaml := "connectors:\n  ticker: {" + tc.cfg + "}\nservice:\n  pipelines:\n    traces:\n      exporters: [ticker]\n    traces/out:\n      receivers: [ticker]\n"
-		g, err := Build(context.Background(), load(t, yaml), "traces", tickerRegistry(&order, &mu))
+		g, err := Build(t.Context(), load(t, yaml), "traces", tickerRegistry(&order, &mu))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := g.Run(context.Background(), data(t, fixture.Traces, tracesJSON), fixture.Options{}); !errContains(err, tc.err) {
+		if _, err := g.Run(t.Context(), data(t, fixture.Traces, tracesJSON), fixture.Options{}); !errContains(err, tc.err) {
 			t.Errorf("%s: %v, want %q", tc.cfg, err, tc.err)
 		}
 	}
 }
 
 func TestNotifier(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	done := make(chan error, 1)
 	bad := &fake{cfg: &fakeConfig{ConsumeErr: true}}
 	n := &notifier{next: bad, done: done}
@@ -272,11 +273,11 @@ func TestFlushDownstreamError(t *testing.T) {
 	}
 	yaml := "processors:\n  fake: {consume_err: true}\nconnectors:\n  ticker: {}\nservice:\n  pipelines:\n    traces:\n      exporters: [ticker]\n" +
 		"    traces/out:\n      receivers: [ticker]\n      processors: [fake]\n"
-	g, err := Build(context.Background(), load(t, yaml), "traces", r)
+	g, err := Build(t.Context(), load(t, yaml), "traces", r)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := g.Run(context.Background(), data(t, fixture.Traces, tracesJSON), fixture.Options{}); !errContains(err, "connector ticker: its flush failed downstream: consume failed") {
+	if _, err := g.Run(t.Context(), data(t, fixture.Traces, tracesJSON), fixture.Options{}); !errContains(err, "connector ticker: its flush failed downstream: consume failed") {
 		t.Errorf("run: %v", err)
 	}
 }

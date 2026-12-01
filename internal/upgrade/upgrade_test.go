@@ -17,11 +17,11 @@ func errContains(err error, want string) bool {
 }
 
 func TestExec(t *testing.T) {
-	out, err := Exec(context.Background(), t.TempDir(), "echo", "hi")
+	out, err := Exec(t.Context(), t.TempDir(), "echo", "hi")
 	if err != nil || string(out) != "hi\n" {
 		t.Errorf("echo = %q, %v", out, err)
 	}
-	if _, err := Exec(context.Background(), t.TempDir(), "sh", "-c", "echo oops; exit 3"); !errContains(err, "sh -c echo oops; exit 3: exit status 3: oops") {
+	if _, err := Exec(t.Context(), t.TempDir(), "sh", "-c", "echo oops; exit 3"); !errContains(err, "sh -c echo oops; exit 3: exit status 3: oops") {
 		t.Errorf("failing command: %v", err)
 	}
 }
@@ -64,7 +64,7 @@ func source(t *testing.T) string {
 }
 
 func TestBuild(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	src := source(t)
 	f := &fakeGo{modJSON: goModJSON}
 	work := t.TempDir()
@@ -91,7 +91,7 @@ func TestBuild(t *testing.T) {
 }
 
 func TestBuildFromModuleCache(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	defer func(v string) { version.Version = v }(version.Version)
 	if _, err := Build(ctx, Options{To: "v0.167.0", Work: t.TempDir()}); !errContains(err, "pass --source") {
 		t.Errorf("dev build: %v", err)
@@ -118,7 +118,7 @@ func TestBuildFromModuleCache(t *testing.T) {
 }
 
 func TestBuildErrors(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	src := source(t)
 	if _, err := Build(ctx, Options{To: "1.0", Source: src}); !errContains(err, "want a v0.x.y") {
 		t.Errorf("bad --to: %v", err)
@@ -162,7 +162,7 @@ func outputsDir(t *testing.T, body string) (string, []Entry) {
 }
 
 func TestOutputs(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	src, _ := outputsDir(t, logsDoc)
 	copyManifest := func(_ context.Context, _, _ string, args ...string) ([]byte, error) {
 		b, err := os.ReadFile(filepath.Join(src, ManifestName))

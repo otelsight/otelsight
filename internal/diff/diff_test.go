@@ -1,7 +1,6 @@
 package diff
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -34,7 +33,7 @@ func write(t *testing.T, dir, name, content string) string {
 
 func load(t *testing.T, yaml string) *config.Collector {
 	t.Helper()
-	c, err := config.Load(context.Background(), write(t, t.TempDir(), "c.yaml", yaml), nil)
+	c, err := config.Load(t.Context(), write(t, t.TempDir(), "c.yaml", yaml), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +88,7 @@ service:
 `
 
 func TestCompare(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	base, head := load(t, baseYAML), load(t, headYAML)
 	fx := []fixture.Named{named(t, "a.json", logRecords(10, 10, ""))}
 	rep, err := Compare(ctx, base, head, fx, Options{Registry: engine.Default()})
@@ -247,7 +246,7 @@ func TestCost(t *testing.T) {
 }
 
 func TestCompareMeasuredVolume(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	c := load(t, "service:\n  pipelines:\n    logs: {}\n")
 	f := named(t, "a.json", logRecords(10, 10, ""))
 	f.Volume = &fixture.Volume{WindowSeconds: fixture.Month.Seconds(), RecordsReceived: 1000, RecordsKept: 10} // 100x
@@ -443,7 +442,7 @@ func gitRun(t *testing.T, dir string, args ...string) {
 }
 
 func TestBaseConfig(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	repo := t.TempDir()
 	gitRun(t, repo, "init", "-q")
 	sub := filepath.Join(repo, "deploy")
@@ -528,7 +527,7 @@ func TestBaseConfig(t *testing.T) {
 // TestBaseConfigAtRef: the base side follows symlinks and includes as the
 // ref had them, not as the checkout has them.
 func TestBaseConfigAtRef(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	repo := t.TempDir()
 	gitRun(t, repo, "init", "-q")
 	t.Chdir(repo)
@@ -666,7 +665,7 @@ func TestNotes(t *testing.T) {
 }
 
 func TestExporterPricing(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	base := load(t, `
 connectors: {forward: {}}
 exporters: {otlp_grpc: {endpoint: "x:4317"}, awss3/archive: {}}
@@ -741,7 +740,7 @@ func TestExportersLine(t *testing.T) {
 }
 
 func TestSeries(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	points := func(n int) string {
 		var dps []string
 		for i := 0; i < n; i++ {

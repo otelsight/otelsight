@@ -47,7 +47,7 @@ receivers: [{gomod: go.opentelemetry.io/collector/receiver/otlpreceiver v0.167.0
 	if err := os.Chmod(out, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	otelsight("build", "--manifest", manifest, "--source", src, "-o", out, "--keep").want(t, 0,
+	otelsight(t, "build", "--manifest", manifest, "--source", src, "-o", out, "--keep").want(t, 0,
 		"info: scratch directory", "against Collector v0.167.0 with 1 processors and connectors", "(1 receivers, exporters and extensions are replaced in tests)", "wrote "+out)
 	if fi, err := os.Stat(out); err != nil || fi.Mode().Perm() != 0o755 {
 		t.Errorf("binary: %v %v", fi, err)
@@ -58,9 +58,9 @@ receivers: [{gomod: go.opentelemetry.io/collector/receiver/otlpreceiver v0.167.0
 	if err := os.Chdir(dir); err != nil {
 		t.Fatal(err)
 	}
-	otelsight("build", "--manifest", manifest, "--source", src).want(t, 0, "wrote otelsight-otelcol-shop")
+	otelsight(t, "build", "--manifest", manifest, "--source", src).want(t, 0, "wrote otelsight-otelcol-shop")
 	write(t, filepath.Join(dir, "release.yaml"), "dist: {otelcol_version: 0.150.0}\n")
-	otelsight("build", "--manifest", "release.yaml", "--source", src).want(t, 0, "wrote otelsight-v0.150.0")
+	otelsight(t, "build", "--manifest", "release.yaml", "--source", src).want(t, 0, "wrote otelsight-v0.150.0")
 
 	boom := errors.New("boom")
 	for _, tc := range []struct {
@@ -83,7 +83,7 @@ receivers: [{gomod: go.opentelemetry.io/collector/receiver/otlpreceiver v0.167.0
 			if tc.set != nil {
 				tc.set()
 			}
-			otelsight(append([]string{"build"}, tc.args...)...).want(t, 2, tc.want)
+			otelsight(t, append([]string{"build"}, tc.args...)...).want(t, 2, tc.want)
 		})
 	}
 }

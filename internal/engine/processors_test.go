@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"context"
 	"strings"
 	"testing"
 
@@ -18,11 +17,11 @@ func runCompact(t *testing.T, cfg, entry, in string) (string, *Graph) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g, err := Build(context.Background(), load(t, cfg), entry, Default())
+	g, err := Build(t.Context(), load(t, cfg), entry, Default())
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := g.Run(context.Background(), []fixture.Data{d}, fixture.Options{})
+	out, err := g.Run(t.Context(), []fixture.Data{d}, fixture.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

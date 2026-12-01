@@ -1,7 +1,6 @@
 package lint
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -22,7 +21,7 @@ func load(t *testing.T, yaml string) *config.Collector {
 	if err := os.WriteFile(p, []byte(yaml), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	c, err := config.Load(context.Background(), p, nil)
+	c, err := config.Load(t.Context(), p, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +103,7 @@ func rules(fs []Finding) string {
 func TestRun(t *testing.T) {
 	c := load(t, cfg)
 	fx := []fixture.Named{named(t, logs(3)), named(t, spans), named(t, metrics)}
-	fs, err := Run(context.Background(), c, fx, Options{Registry: engine.Default(), MaxDistinct: 2})
+	fs, err := Run(t.Context(), c, fx, Options{Registry: engine.Default(), MaxDistinct: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,14 +142,14 @@ func TestRun(t *testing.T) {
 	// High cardinality: url.path has 3 values; without a filter it reaches
 	// the output. The traces pipeline has no fixture and is skipped.
 	c2 := load(t, "service:\n  pipelines:\n    logs: {}\n    traces: {}\n")
-	fs, err = Run(context.Background(), c2, fx[:1], Options{Registry: engine.Default(), MaxDistinct: 2})
+	fs, err = Run(t.Context(), c2, fx[:1], Options{Registry: engine.Default(), MaxDistinct: 2})
 	if err != nil || len(fs) != 1 || fs[0].Rule != "high-cardinality" || fs[0].Component != "" || !strings.Contains(fs[0].String(), "WARNING logs [high-cardinality]: record url.path attribute has 3 distinct values") {
 		t.Errorf("cardinality: %v %v", fs, err)
 	}
 }
 
 func TestRunErrors(t *testing.T) {
-	ctx := context.Background()
+	ctx := t.Context()
 	reg := Options{Registry: engine.Default()}
 	if _, err := Run(ctx, load(t, cfg), nil, Options{Registry: engine.Default(), Pipelines: []string{"logs/x"}}); err == nil {
 		t.Error("unknown pipeline accepted")
@@ -193,10 +192,10 @@ func TestHelpers(t *testing.T) {
 		t.Errorf("attributes conditions: %v", got)
 	}
 	d, _ := fixture.NewDoc(fixture.Logs, []byte(logs(1)))
-	if got := checkCondition(context.Background(), "logs", component.MustNewID("filter"), condition{text: "attributes[ == 1"}, d, 1); len(got) != 1 || got[0].Rule != "ottl-unparsed" {
+	if got := checkCondition(t.Context(), "logs", component.MustNewID("filter"), condition{text: "attributes[ == 1"}, d, 1); len(got) != 1 || got[0].Rule != "ottl-unparsed" {
 		t.Errorf("unparsable condition: %v", got)
 	}
-	if got := checkCondition(context.Background(), "logs", component.MustNewID("filter"), condition{text: "true"}, fixture.Empty(fixture.Logs), 0); got != nil {
+	if got := checkCondition(t.Context(), "logs", component.MustNewID("filter"), condition{text: "true"}, fixture.Empty(fixture.Logs), 0); got != nil {
 		t.Errorf("no records: %v", got)
 	}
 }
@@ -243,7 +242,7 @@ service:
   pipelines:
     logs: {processors: [attributes, resource, transform]}
 `)
-	fs, err := Run(context.Background(), c, []fixture.Named{named(t, processed)}, Options{Registry: engine.Default()})
+	fs, err := Run(t.Context(), c, []fixture.Named{named(t, processed)}, Options{Registry: engine.Default()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,7 +264,7 @@ service:
 		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 	// Input as recorded before the processors: nothing to report.
-	fs, _ = Run(context.Background(), c, []fixture.Named{named(t, logs(2))}, Options{Registry: engine.Default()})
+	fs, _ = Run(t.Context(), c, []fixture.Named{named(t, logs(2))}, Options{Registry: engine.Default()})
 	for _, f := range fs {
 		if f.Rule == "fixture-processed" {
 			t.Errorf("raw input reported: %v", f)
@@ -300,7 +299,7 @@ service:
     logs/never: {receivers: [routing]}
     traces: {}
 `)
-	cov, err := Covers(context.Background(), c, []fixture.Named{named(t, logs(3))}, Options{Registry: engine.Default(), Pipelines: []string{"logs", "traces"}})
+	cov, err := Covers(t.Context(), c, []fixture.Named{named(t, logs(3))}, Options{Registry: engine.Default(), Pipelines: []string{"logs", "traces"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +317,7 @@ service:
 		t.Errorf("transform conditions = %+v", conds)
 	}
 	d, _ := fixture.NewDoc(fixture.Logs, []byte(logs(1)))
-	if m := match(context.Background(), "attributes[ == 1", d); m.Error == "" || m.Of != 1 {
+	if m := match(t.Context(), "attributes[ == 1", d); m.Error == "" || m.Of != 1 {
 		t.Errorf("unparsable condition: %+v", m)
 	}
 	if fmt.Sprint(got.Routes) != "[{logs/default 2} {logs/never 0}]" {
@@ -329,7 +328,7 @@ service:
 		t.Errorf("gaps = %q", got.Gaps)
 	}
 
-	if _, err := Covers(context.Background(), c, nil, Options{Registry: engine.Default(), Pipelines: []string{"logs/x"}}); err == nil {
+	if _, err := Covers(t.Context(), c, nil, Options{Registry: engine.Default(), Pipelines: []string{"logs/x"}}); err == nil {
 		t.Error("unknown pipeline accepted")
 	}
 	// A connector whose own pipeline fails only when the whole graph runs.
@@ -342,14 +341,14 @@ service:
     logs: {exporters: [forward]}
     logs/after: {receivers: [forward], processors: [filter/boom]}
 `)
-	if _, err := Covers(context.Background(), failing, []fixture.Named{named(t, logs(1))}, Options{Registry: engine.Default(), Pipelines: []string{"logs"}}); err == nil || !strings.Contains(err.Error(), "fixture f.json") {
+	if _, err := Covers(t.Context(), failing, []fixture.Named{named(t, logs(1))}, Options{Registry: engine.Default(), Pipelines: []string{"logs"}}); err == nil || !strings.Contains(err.Error(), "fixture f.json") {
 		t.Errorf("graph error: %v", err)
 	}
 	unsupported := load(t, "connectors: {forward: {}}\nprocessors: {servicegraph: {}}\nservice:\n  pipelines:\n    logs: {exporters: [forward]}\n    logs/after: {receivers: [forward], processors: [servicegraph]}\n")
-	if _, err := Covers(context.Background(), unsupported, []fixture.Named{named(t, logs(1))}, Options{Registry: engine.Default(), Pipelines: []string{"logs"}}); err == nil || !strings.Contains(err.Error(), "not supported") {
+	if _, err := Covers(t.Context(), unsupported, []fixture.Named{named(t, logs(1))}, Options{Registry: engine.Default(), Pipelines: []string{"logs"}}); err == nil || !strings.Contains(err.Error(), "not supported") {
 		t.Errorf("build error: %v", err)
 	}
-	if _, err := Covers(context.Background(), unsupported, []fixture.Named{named(t, logs(1))}, Options{Registry: engine.Default(), Pipelines: []string{"logs/after"}}); err == nil {
+	if _, err := Covers(t.Context(), unsupported, []fixture.Named{named(t, logs(1))}, Options{Registry: engine.Default(), Pipelines: []string{"logs/after"}}); err == nil {
 		t.Error("unsupported processor in the pipeline itself")
 	}
 }

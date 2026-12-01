@@ -35,7 +35,7 @@ func TestInit(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	otelsight("init", "--config", cfg, "-o", out).want(t, 0,
+	otelsight(t, "init", "--config", cfg, "-o", out).want(t, 0,
 		"skipped traces: ", "wrote "+out+": 2 tests", "wrote "+filepath.Join(filepath.Dir(out), "golden", "logs.json"), "golden", "metrics.json")
 	b, _ := os.ReadFile(out)
 	if !strings.Contains(string(b), `config: "../otel/collector.yaml"`) || strings.Contains(string(b), "logs/after") {
@@ -45,9 +45,9 @@ func TestInit(t *testing.T) {
 	if !strings.Contains(string(golden), `"team"`) {
 		t.Errorf("golden:\n%s", golden)
 	}
-	otelsight("run", out).want(t, 0, "2 passed")
-	otelsight("init", "--config", cfg, "-o", out).want(t, 2, "exists: pass --force")
-	otelsight("init", "--config", cfg, "-o", out, "--force", "--no-run").want(t, 0, "next: otelsight run --update "+out)
+	otelsight(t, "run", out).want(t, 0, "2 passed")
+	otelsight(t, "init", "--config", cfg, "-o", out).want(t, 2, "exists: pass --force")
+	otelsight(t, "init", "--config", cfg, "-o", out, "--force", "--no-run").want(t, 0, "next: otelsight run --update "+out)
 }
 
 func TestInitErrors(t *testing.T) {
@@ -97,7 +97,7 @@ func TestInitErrors(t *testing.T) {
 			if tc.setup != nil {
 				tc.setup()
 			}
-			otelsight(append([]string{"init"}, tc.args...)...).want(t, 2, tc.want)
+			otelsight(t, append([]string{"init"}, tc.args...)...).want(t, 2, tc.want)
 		})
 	}
 }

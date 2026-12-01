@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"encoding/json"
 	"path/filepath"
 	"strings"
@@ -42,7 +41,7 @@ func TestMCPServer(t *testing.T) {
 	if strings.Contains(string(b), "required") {
 		t.Errorf("diff schema has required: %s", b)
 	}
-	otelsight("mcp", "--help").want(t, 0, "otelsight_run, otelsight_diff, otelsight_lint, otelsight_coverage, otelsight_init")
+	otelsight(t, "mcp", "--help").want(t, 0, "otelsight_run, otelsight_diff, otelsight_lint, otelsight_coverage, otelsight_init")
 }
 
 func TestMCPArgs(t *testing.T) {
@@ -79,7 +78,7 @@ func TestMCPArgs(t *testing.T) {
 		if _, err := tool(t, tc.tool).args(tc.in); err == nil || err.Error() != tc.want {
 			t.Errorf("%s %v: err %v, want %s", tc.tool, tc.in, err, tc.want)
 		}
-		if r := tool(t, tc.tool).call(context.Background(), tc.in); !r.IsError || r.Text != "error: "+tc.want {
+		if r := tool(t, tc.tool).call(t.Context(), tc.in); !r.IsError || r.Text != "error: "+tc.want {
 			t.Errorf("%s %v: result %+v", tc.tool, tc.in, r)
 		}
 	}
@@ -89,7 +88,7 @@ func TestMCPCall(t *testing.T) {
 	dir := example(t)
 	cfg := filepath.Join(dir, "collector.yaml")
 	fx := filepath.Join(dir, "fixtures", "*.otlp.json")
-	ctx := context.Background()
+	ctx := t.Context()
 
 	r := tool(t, "otelsight_lint").call(ctx, map[string]any{"config": cfg, "fixtures": fx})
 	if r.IsError || !strings.HasSuffix(r.Text, "exit code 0: ok") {

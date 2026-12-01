@@ -35,7 +35,7 @@ func recordWith(t *testing.T, send func(httpAddr string), args ...string) result
 	now = func() time.Time { calls++; return t0.Add(time.Duration(calls-1) * 5 * time.Minute) }
 	done := make(chan result, 1)
 	go func() {
-		done <- otelsight(append([]string{"record", "--grpc", "", "--admin", "", "--http", "127.0.0.1:0"}, args...)...)
+		done <- otelsight(t, append([]string{"record", "--grpc", "", "--admin", "", "--http", "127.0.0.1:0"}, args...)...)
 	}()
 	if send != nil {
 		send(<-addrs)
@@ -99,7 +99,7 @@ func TestRecord(t *testing.T) {
 	}
 	// diff picks the measured volume up from the volume file.
 	cfg := write(t, filepath.Join(dir, "c.yaml"), "service:\n  pipelines:\n    logs: {}\n")
-	otelsight("diff", "--base-config", cfg, "--config", cfg, "--fixtures", filepath.Join(dir, "*.otlp.json"), "--format", "markdown", "--cost-per-gb", "1").
+	otelsight(t, "diff", "--base-config", cfg, "--config", cfg, "--fixtures", filepath.Join(dir, "*.otlp.json"), "--format", "markdown", "--cost-per-gb", "1").
 		want(t, 0, "the traffic volume otelsight record measured")
 }
 

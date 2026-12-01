@@ -236,3 +236,8 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   timeout, a conflict, a server error and a dropped connection are retried twice, after 1 s and
   2 s or the server's `retry-after` (capped at a minute); the API's `x-should-retry` wins. A
   cancelled run is never retried. Still stdlib only (rule 4).
+- 2026-12-01: **Tests use `t.Context()`** (owner request) instead of `context.Background()`, across
+  20 test files; the CLI helper became `otelsight(t, args...)`. The fake timed connector keeps
+  `context.Background()`: it stands in for component code (spanmetrics flushes without a caller's
+  context). No test sleeps: the summary backoff is stubbed, `realSleep` is tested with a zero timer.
+  Both rules are a CLAUDE.md gotcha now.

@@ -9,20 +9,20 @@ func TestCoverage(t *testing.T) {
 	t.Setenv(SettingsEnv, "")
 	dir := example(t)
 	cfg, fx := filepath.Join(dir, "collector.yaml"), filepath.Join(dir, "fixtures", "*.otlp.json")
-	otelsight("coverage", "--config", cfg, "--fixtures", fx).
+	otelsight(t, "coverage", "--config", cfg, "--fixtures", fx).
 		want(t, 0, "logs/app: 56 records in, from 3 fixtures", "filter/health                56 -> 28 (-28)", "matches 24 of 56", "every condition and route is reached by the fixtures")
-	otelsight("coverage", "--config", cfg, "--fixtures", fx, "--format", "json", "--pipeline", "traces").want(t, 0, `"pipeline": "traces"`, `"matched": 4`)
+	otelsight(t, "coverage", "--config", cfg, "--fixtures", fx, "--format", "json", "--pipeline", "traces").want(t, 0, `"pipeline": "traces"`, `"matched": 4`)
 	health := filepath.Join(dir, "fixtures", "health.otlp.json")
-	otelsight("coverage", "--config", cfg, "--fixtures", health, "--strict").want(t, 1, "GAP filter/health: no record matches", "gaps: record more traffic")
-	otelsight("coverage", "--config", cfg, "--fixtures", health).want(t, 0, "GAP")
+	otelsight(t, "coverage", "--config", cfg, "--fixtures", health, "--strict").want(t, 1, "GAP filter/health: no record matches", "gaps: record more traffic")
+	otelsight(t, "coverage", "--config", cfg, "--fixtures", health).want(t, 0, "GAP")
 	spans := write(t, filepath.Join(dir, "only.yaml"), "service: {pipelines: {metrics: {}}}\n")
-	otelsight("coverage", "--config", spans, "--fixtures", fx).want(t, 0, "no pipeline has fixtures of its signal")
+	otelsight(t, "coverage", "--config", spans, "--fixtures", fx).want(t, 0, "no pipeline has fixtures of its signal")
 	long := write(t, filepath.Join(dir, "long.yaml"), "processors:\n  filter:\n    error_mode: ignore\n    logs: {log_record: ['ParseJSON(body)[\"a_very_long_key_name_to_make_this_condition_longer_than_eighty_characters\"] == 1']}\nservice: {pipelines: {logs/app: {processors: [filter]}}}\n")
-	otelsight("coverage", "--config", long, "--fixtures", fx).want(t, 0, "...  not evaluated:")
+	otelsight(t, "coverage", "--config", long, "--fixtures", fx).want(t, 0, "...  not evaluated:")
 	conn := "../../examples/connectors/"
-	otelsight("coverage", "--config", conn+"collector.yaml", "--fixtures", conn+"fixtures/*", "--pipeline", "logs/in").
+	otelsight(t, "coverage", "--config", conn+"collector.yaml", "--fixtures", conn+"fixtures/*", "--pipeline", "logs/in").
 		want(t, 0, "  -> logs/payments             3 records")
-	otelsight("run", "../../examples/helm/otelsight.yaml").want(t, 0, "info: config from Helm values config", "2 passed")
+	otelsight(t, "run", "../../examples/helm/otelsight.yaml").want(t, 0, "info: config from Helm values config", "2 passed")
 	for _, tc := range []struct {
 		args []string
 		want string
@@ -33,6 +33,6 @@ func TestCoverage(t *testing.T) {
 		{[]string{"--config", cfg, "--fixtures", filepath.Join(dir, "none*")}, "no file matches"},
 		{[]string{"--config", cfg, "--fixtures", fx, "--pipeline", "logs/x"}, `pipeline "logs/x"`},
 	} {
-		otelsight(append([]string{"coverage"}, tc.args...)...).want(t, 2, tc.want)
+		otelsight(t, append([]string{"coverage"}, tc.args...)...).want(t, 2, tc.want)
 	}
 }

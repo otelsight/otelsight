@@ -41,18 +41,18 @@ diff:
 	}
 	chdir(t, sub)
 	// Found from a subfolder; relative paths are the settings file's; the section wins.
-	r := otelsight("diff", "--config", filepath.Join(dir, "collector.no-health-filter.yaml"), "--format", "markdown")
+	r := otelsight(t, "diff", "--config", filepath.Join(dir, "collector.no-health-filter.yaml"), "--format", "markdown")
 	r.want(t, 1, "info: settings from "+filepath.Join(dir, SettingsFile), "Monthly estimate up $4,412", "monthly cost grew by $4,412")
 	if strings.Contains(r.stdout, "traces") {
 		t.Error("pipeline from the settings ignored")
 	}
 	// The command line wins over the settings.
-	otelsight("diff", "--config", filepath.Join(dir, "collector.no-health-filter.yaml"), "--fail-on", "drop>99%").want(t, 0, "logs/app: changed")
+	otelsight(t, "diff", "--config", filepath.Join(dir, "collector.no-health-filter.yaml"), "--fail-on", "drop>99%").want(t, 0, "logs/app: changed")
 	// --settings and $OTELSIGHT_SETTINGS name another file; an empty one sets nothing.
 	empty := write(t, filepath.Join(t.TempDir(), "empty.yaml"), "")
-	otelsight("diff", "--settings", empty, "--config", "x").want(t, 2, "--config and --fixtures are required")
+	otelsight(t, "diff", "--settings", empty, "--config", "x").want(t, 2, "--config and --fixtures are required")
 	t.Setenv(SettingsEnv, empty)
-	otelsight("diff", "--config", "x").want(t, 2, "--config and --fixtures are required")
+	otelsight(t, "diff", "--config", "x").want(t, 2, "--config and --fixtures are required")
 	t.Setenv(SettingsEnv, "")
 
 	for _, tc := range []struct{ content, err string }{
@@ -64,11 +64,11 @@ diff:
 		{"diff: {volume-factor: lots}", `volume-factor: invalid argument "lots"`},
 	} {
 		write(t, filepath.Join(dir, SettingsFile), tc.content)
-		otelsight("diff").want(t, 2, tc.err)
+		otelsight(t, "diff").want(t, 2, tc.err)
 	}
-	otelsight("diff", "--settings", filepath.Join(dir, "missing.yaml")).want(t, 2, "settings: open")
+	otelsight(t, "diff", "--settings", filepath.Join(dir, "missing.yaml")).want(t, 2, "settings: open")
 	write(t, filepath.Join(dir, SettingsFile), "lint: {}\n")
-	otelsight("version").want(t, 0, "info: settings from")
+	otelsight(t, "version").want(t, 0, "info: settings from")
 }
 
 func TestFindSettings(t *testing.T) {
@@ -80,5 +80,5 @@ func TestFindSettings(t *testing.T) {
 	}
 	defer func() { getwd = os.Getwd }()
 	getwd = func() (string, error) { return "", errors.New("no cwd") }
-	otelsight("version").want(t, 2, "settings: no cwd")
+	otelsight(t, "version").want(t, 2, "settings: no cwd")
 }

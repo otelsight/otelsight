@@ -1,7 +1,6 @@
 package scaffold
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,11 +26,11 @@ service:
 	if err := os.WriteFile(p, []byte(cfg), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	c, err := config.Load(context.Background(), p, nil)
+	c, err := config.Load(t.Context(), p, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := Generate(context.Background(), c, "c.yaml", engine.Default())
+	r := Generate(t.Context(), c, "c.yaml", engine.Default())
 	if r.Tests != 3 || len(r.Skipped) != 1 || r.Skipped[0].Pipeline != "logs/bad" {
 		t.Fatalf("tests %d, skipped %+v", r.Tests, r.Skipped)
 	}

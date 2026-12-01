@@ -127,14 +127,14 @@ func TestServeAllProtocols(t *testing.T) {
 	g, h := listener(t), listener(t)
 	// The gRPC client stays connected until after the stop, like a Collector
 	// exporter: the bounded grace closes it.
-	wait := serve(t, context.Background(), Listeners{GRPC: g, HTTP: h}, Options{MaxRecords: 12, Now: clock(), Grace: 100 * time.Millisecond})
+	wait := serve(t, t.Context(), Listeners{GRPC: g, HTTP: h}, Options{MaxRecords: 12, Now: clock(), Grace: 100 * time.Millisecond})
 
 	conn, err := grpc.NewClient(g.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	ctx := context.Background()
+	ctx := t.Context()
 	if _, err := plogotlp.NewGRPCClient(conn).Export(ctx, plogotlp.NewExportRequestFromLogs(logs(2))); err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestServeAllProtocols(t *testing.T) {
 
 func TestAdminHealthAndStop(t *testing.T) {
 	h, a := listener(t), listener(t)
-	wait := serve(t, context.Background(), Listeners{GRPC: listener(t), HTTP: h, Admin: a}, Options{Now: clock()})
+	wait := serve(t, t.Context(), Listeners{GRPC: listener(t), HTTP: h, Admin: a}, Options{Now: clock()})
 	admin := "http://" + a.Addr().String()
 	resp, err := http.Get(admin + "/health")
 	if err != nil {
@@ -198,16 +198,16 @@ func TestAdminHealthAndStop(t *testing.T) {
 }
 
 func TestStopConditions(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	wait := serve(t, ctx, Listeners{}, Options{Now: clock()})
 	cancel()
 	if rec := wait(); rec.Total() != 0 || rec.Window != 5*time.Minute {
 		t.Errorf("cancel: %+v", rec)
 	}
-	if rec := serve(t, context.Background(), Listeners{}, Options{Duration: time.Millisecond, Now: clock()})(); rec.Total() != 0 {
+	if rec := serve(t, t.Context(), Listeners{}, Options{Duration: time.Millisecond, Now: clock()})(); rec.Total() != 0 {
 		t.Errorf("duration: %+v", rec)
 	}
-	if rec := serve(t, context.Background(), Listeners{}, Options{Inactivity: time.Millisecond, Now: clock()})(); rec.Total() != 0 {
+	if rec := serve(t, t.Context(), Listeners{}, Options{Inactivity: time.Millisecond, Now: clock()})(); rec.Total() != 0 {
 		t.Errorf("inactivity: %+v", rec)
 	}
 }
@@ -220,7 +220,7 @@ func TestInactivityResets(t *testing.T) {
 	r.add(fixture.Data{Signal: fixture.Logs, Logs: logs(1)})
 	r.add(fixture.Data{Signal: fixture.Logs, Logs: logs(1)}) // the activity channel is full: no block
 	done := make(chan struct{})
-	go func() { r.wait(context.Background(), Options{Inactivity: 50 * time.Millisecond}); close(done) }()
+	go func() { r.wait(t.Context(), Options{Inactivity: 50 * time.Millisecond}); close(done) }()
 	<-done
 	if r.total != 2 {
 		t.Errorf("total %d", r.total)
@@ -243,7 +243,7 @@ func TestWindowIsTheTrafficSpan(t *testing.T) {
 		}
 		return t0.Add(time.Duration(calls-1) * time.Minute)
 	}
-	wait := serve(t, context.Background(), Listeners{HTTP: h}, Options{MaxRecords: 3, Now: now})
+	wait := serve(t, t.Context(), Listeners{HTTP: h}, Options{MaxRecords: 3, Now: now})
 	lp, _ := plogotlp.NewExportRequestFromLogs(logs(1)).MarshalProto()
 	for i := 0; i < 3; i++ {
 		post(t, "http://"+h.Addr().String()+"/v1/logs", "application/x-protobuf", "", lp)
@@ -319,14 +319,14 @@ func (errReader) Read([]byte) (int, error) { return 0, io.ErrUnexpectedEOF }
 // deflate. An unknown encoding is refused with a clear 400.
 func TestCompression(t *testing.T) {
 	g, h := listener(t), listener(t)
-	wait := serve(t, context.Background(), Listeners{GRPC: g, HTTP: h}, Options{MaxRecords: 6, Now: clock(), Grace: 100 * time.Millisecond})
+	wait := serve(t, t.Context(), Listeners{GRPC: g, HTTP: h}, Options{MaxRecords: 6, Now: clock(), Grace: 100 * time.Millisecond})
 	conn, err := grpc.NewClient(g.Addr().String(), grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer conn.Close()
 	for _, c := range []string{"gzip", "zstd", "snappy"} {
-		if _, err := plogotlp.NewGRPCClient(conn).Export(context.Background(), plogotlp.NewExportRequestFromLogs(logs(1)), grpc.UseCompressor(c)); err != nil {
+		if _, err := plogotlp.NewGRPCClient(conn).Export(t.Context(), plogotlp.NewExportRequestFromLogs(logs(1)), grpc.UseCompressor(c)); err != nil {
 			t.Fatalf("gRPC %s: %v", c, err)
 		}
 	}

@@ -104,4 +104,5 @@ test/repo/             CLAUDE.md budget and links, dashes, schema vs Go types
 - **actionlint runs shellcheck** on `run:` scripts in CI: have `shellcheck` on PATH locally too.
 - **Releases:** release-please on `main`, then goreleaser (cosign, SBOM) and provenance. Actions are
   pinned by SHA (`# vX` comment); resolve annotated tags to the commit (`^{}`).
+- **Tests:** `t.Context()`, never `context.Background()`; no real sleeps (stub the wait, inject the clock).
 - **Fork PRs** get a read-only token: the comment fails, the job summary still has the report.
