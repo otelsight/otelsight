@@ -12,7 +12,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // DefaultBaseURL is the Claude API; ANTHROPIC_BASE_URL overrides it.
@@ -35,44 +37,115 @@ type Client struct {
 	Key     string
 }
 
+// maxRetries is how many times a request is retried: a rate limit, a
+// timeout, an overloaded or failing server and a dropped connection are, like
+// the official SDKs do it, with backoff (1s, then 2s) or the server's retry-after.
+const maxRetries = 2
+
+// maxRetryAfter caps how long a retry-after header can make us wait.
+const maxRetryAfter = time.Minute
+
+// sleep is the backoff wait (a seam: tests do not wait).
+var sleep = realSleep
+
+// realSleep waits d, or less when ctx ends.
+func realSleep(ctx context.Context, d time.Duration) error {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}
+
 func (c Client) do(ctx context.Context, method, path string, body any, out any) error {
-	var rd io.Reader
+	var payload []byte
 	if body != nil {
 		b, err := json.Marshal(body)
 		if err != nil {
 			return err
 		}
-		rd = bytes.NewReader(b)
+		payload = b
+	}
+	for attempt := 0; ; attempt++ {
+		retry, after, err := c.once(ctx, method, path, payload, out)
+		if err == nil || !retry || attempt == maxRetries {
+			return err
+		}
+		if after <= 0 {
+			after = time.Second << attempt
+		}
+		if err := sleep(ctx, after); err != nil {
+			return err
+		}
+	}
+}
+
+// once sends one request. It reports whether a failure is worth retrying,
+// and how long the server asked us to wait first.
+func (c Client) once(ctx context.Context, method, path string, payload []byte, out any) (bool, time.Duration, error) {
+	var rd io.Reader
+	if payload != nil {
+		rd = bytes.NewReader(payload)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(c.BaseURL, "/")+path, rd)
 	if err != nil {
-		return err
+		return false, 0, err
 	}
 	req.Header.Set("x-api-key", c.Key)
 	req.Header.Set("anthropic-version", apiVersion)
 	req.Header.Set("content-type", "application/json")
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return err
+		return ctx.Err() == nil, 0, err // a dropped connection, not a cancelled run
 	}
 	defer resp.Body.Close()
 	b, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return err
+		return false, 0, err
 	}
 	if resp.StatusCode != http.StatusOK {
+		err := fmt.Errorf("%s %s: %d", method, path, resp.StatusCode)
 		var e struct {
 			Error struct{ Type, Message string } `json:"error"`
 		}
 		if json.Unmarshal(b, &e) == nil && e.Error.Message != "" {
-			return fmt.Errorf("%s %s: %d %s: %s", method, path, resp.StatusCode, e.Error.Type, e.Error.Message)
+			err = fmt.Errorf("%s %s: %d %s: %s", method, path, resp.StatusCode, e.Error.Type, e.Error.Message)
 		}
-		return fmt.Errorf("%s %s: %d", method, path, resp.StatusCode)
+		return retryable(resp), retryAfter(resp.Header.Get("retry-after")), err
 	}
 	if err := json.Unmarshal(b, out); err != nil {
-		return fmt.Errorf("%s %s: %w", method, path, err)
+		return false, 0, fmt.Errorf("%s %s: %w", method, path, err)
 	}
-	return nil
+	return false, 0, nil
+}
+
+// retryable: the API's x-should-retry header when it sends one, else a
+// timeout, a conflict, a rate limit or a server error.
+func retryable(resp *http.Response) bool {
+	switch resp.Header.Get("x-should-retry") {
+	case "true":
+		return true
+	case "false":
+		return false
+	}
+	switch resp.StatusCode {
+	case http.StatusRequestTimeout, http.StatusConflict, http.StatusTooManyRequests:
+		return true
+	}
+	return resp.StatusCode >= http.StatusInternalServerError
+}
+
+// retryAfter reads a retry-after header in seconds, capped; 0 when absent or
+// not a number of seconds.
+func retryAfter(v string) time.Duration {
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil || n <= 0 {
+		return 0
+	}
+	return min(time.Duration(n)*time.Second, maxRetryAfter)
 }
 
 // Latest returns the newest model the key can use: the Models API lists the

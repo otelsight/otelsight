@@ -232,3 +232,7 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   patterns is an error instead of keeping every attribute. Fixtures are checked as OTLP when read, so
   `{"resourceLogs":[1]}` is exit 2, not a panic in the PII scan. `build -o` sets 0755 on an existing
   file. Release PRs run CI with an optional `OTELSIGHT_RELEASE_TOKEN`.
+- 2026-12-01: **`--summary` retries** (owner: keep `net/http`, add the retry). A rate limit, a
+  timeout, a conflict, a server error and a dropped connection are retried twice, after 1 s and
+  2 s or the server's `retry-after` (capped at a minute); the API's `x-should-retry` wins. A
+  cancelled run is never retried. Still stdlib only (rule 4).

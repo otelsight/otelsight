@@ -106,7 +106,7 @@ the change does in plain words, with the report's numbers:
   no secrets, so they get no summary.
 - **What it never does:** decide anything. The table, the rules, the tests and the exit code are the
   same with or without it; the summary sits in its own block (`<!-- otelsight-summary -->`), says
-  which model wrote it, and on any error (no key, a refusal, an API outage) the comment is posted
+  which model wrote it, and on any error that remains after two retries (no key, a refusal, an API outage) the comment is posted
   without it and the log says why.
 - **Locally:** `ANTHROPIC_API_KEY=... otelsight report --base main --summary`.
 

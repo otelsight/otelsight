@@ -3,11 +3,15 @@ package summary
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fake answers the Models and Messages APIs with the given bodies.
@@ -116,4 +120,111 @@ func TestReadError(t *testing.T) {
 func encode(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)
+}
+
+// waits records the backoffs instead of sleeping.
+var waits []time.Duration
+
+func TestMain(m *testing.M) {
+	sleep = func(ctx context.Context, d time.Duration) error {
+		waits = append(waits, d)
+		return ctx.Err()
+	}
+	os.Exit(m.Run())
+}
+
+// flaky answers with the given statuses in turn, then 200.
+func flaky(t *testing.T, headers map[string]string, statuses ...int) (Client, *int) {
+	t.Helper()
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		if r.Method == http.MethodPost && !strings.Contains(string(b), `"model":"m"`) {
+			t.Errorf("attempt %d lost the body: %s", calls+1, b)
+		}
+		calls++
+		if calls <= len(statuses) {
+			for k, v := range headers {
+				w.Header().Set(k, v)
+			}
+			w.WriteHeader(statuses[calls-1])
+			_, _ = io.WriteString(w, `{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"stop_reason":"end_turn","content":[{"type":"text","text":"ok"}]}`)
+	}))
+	t.Cleanup(srv.Close)
+	return Client{HTTP: srv.Client(), BaseURL: srv.URL, Key: "k"}, &calls
+}
+
+func TestRetry(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name     string
+		headers  map[string]string
+		statuses []int
+		calls    int
+		waits    []time.Duration
+		err      string
+	}{
+		{"overloaded then ok", nil, []int{529, 500}, 3, []time.Duration{time.Second, 2 * time.Second}, ""},
+		{"rate limit, retry-after", map[string]string{"retry-after": "7"}, []int{429}, 2, []time.Duration{7 * time.Second}, ""},
+		{"retry-after capped", map[string]string{"retry-after": "3600"}, []int{408}, 2, []time.Duration{time.Minute}, ""},
+		{"retry-after not seconds", map[string]string{"retry-after": "Wed, 21 Oct 2026 07:28:00 GMT"}, []int{409}, 2, []time.Duration{time.Second}, ""},
+		{"gives up", nil, []int{503, 503, 503}, 3, []time.Duration{time.Second, 2 * time.Second}, "POST /v1/messages: 503 overloaded_error: Overloaded"},
+		{"not retried", nil, []int{400}, 1, nil, "400"},
+		{"server says no", map[string]string{"x-should-retry": "false"}, []int{500}, 1, nil, "500"},
+		{"server says yes", map[string]string{"x-should-retry": "true"}, []int{400}, 2, []time.Duration{time.Second}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			waits = nil
+			c, calls := flaky(t, tc.headers, tc.statuses...)
+			got, err := c.Write(ctx, "m", nil)
+			if tc.err == "" && (err != nil || got != "ok") || tc.err != "" && (err == nil || !strings.Contains(err.Error(), tc.err)) {
+				t.Errorf("got %q, %v; want error %q", got, err, tc.err)
+			}
+			if *calls != tc.calls || !reflect.DeepEqual(waits, tc.waits) {
+				t.Errorf("calls %d waits %v, want %d %v", *calls, waits, tc.calls, tc.waits)
+			}
+		})
+	}
+}
+
+func TestRetryConnection(t *testing.T) {
+	calls := 0
+	c := Client{HTTP: &http.Client{Transport: rt(func(r *http.Request) (*http.Response, error) {
+		if calls++; calls == 1 {
+			return nil, errors.New("connection reset")
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"data":[{"id":"m"}]}`))}, nil
+	})}, BaseURL: "http://x", Key: "k"}
+	if m, err := c.Latest(context.Background()); err != nil || m != "m" || calls != 2 {
+		t.Errorf("%q %v after %d calls", m, err, calls)
+	}
+
+	// A cancelled run is not retried, and stops a backoff.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	calls = 0
+	if _, err := c.Latest(ctx); err == nil || calls != 0 && calls != 1 {
+		t.Errorf("cancelled: %v after %d calls", err, calls)
+	}
+	failing, calls500 := flaky(t, nil, 500)
+	defer func(s func(context.Context, time.Duration) error) { sleep = s }(sleep)
+	sleep = func(context.Context, time.Duration) error { return context.Canceled }
+	if _, err := failing.Write(context.Background(), "m", nil); !errors.Is(err, context.Canceled) || *calls500 != 1 {
+		t.Errorf("cancelled during backoff: %v after %d calls", err, *calls500)
+	}
+}
+
+func TestSleep(t *testing.T) {
+	ctx := context.Background()
+	if err := realSleep(ctx, time.Millisecond); err != nil {
+		t.Error(err)
+	}
+	done, cancel := context.WithCancel(ctx)
+	cancel()
+	if err := realSleep(done, time.Hour); !errors.Is(err, context.Canceled) {
+		t.Errorf("cancelled sleep: %v", err)
+	}
 }
