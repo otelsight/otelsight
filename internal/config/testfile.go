@@ -10,7 +10,7 @@ import (
 	"regexp"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 
 	"github.com/otelsight/otelsight/internal/fixture"
 )
@@ -188,12 +188,13 @@ func ParseTestFile(b []byte) (*File, error) {
 }
 
 func friendly(err error) error {
-	var te *yaml.TypeError
-	if !errors.As(err, &te) {
+	var le *yaml.LoadErrors
+	if !errors.As(err, &le) {
 		return err
 	}
-	msgs := make([]string, len(te.Errors))
-	for i, e := range te.Errors {
+	msgs := make([]string, len(le.Errors))
+	for i, le := range le.Errors {
+		e := strings.TrimPrefix(le.Error(), "yaml: ")
 		if m := unknownField.FindStringSubmatch(e); m != nil && keyed[m[3]] != nil {
 			e = fmt.Sprintf("line %s: unknown key %q in %s (allowed: %s)", m[1], m[2], typeName(m[3]), allowed(keyed[m[3]]))
 		}

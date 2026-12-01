@@ -9,7 +9,7 @@ import (
 	"regexp"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 var semver = regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)$`)

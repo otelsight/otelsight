@@ -220,3 +220,7 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   and documentation values pass); `ParseBytes` refuses a size that overflows once scaled; a
   malformed builder manifest is an error, not an empty import; each Action install gets its own
   directory; the release passes `HOMEBREW_TAP_TOKEN` to goreleaser.
+- 2026-12-01: **YAML moves to `go.yaml.in/yaml/v4` (v4.0.0)** (owner request). All 13 importers
+  switch; rule 4 names v4. `friendly` reads `yaml.LoadErrors` (v4 deprecates `TypeError`) and drops
+  v4's `yaml: ` prefix, so test file errors read as before; two tests follow v4's wording
+  ("cannot construct"). v3 stays only as an indirect dependency of the Collector modules.

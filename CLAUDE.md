@@ -22,7 +22,7 @@ in [`docs/decisions.md`](docs/decisions.md), the log in [`docs/history.md`](docs
 2. **One Collector release for every module** (core and contrib v0.166.0 today; the stable
    modules follow): `scripts/bump-collector.sh` moves them and `internal/version` together.
 3. **Never import contrib `internal/` packages**; only public factories and `pkg/ottl`.
-4. **No new heavy dependencies:** Collector modules, `cobra`, `go.yaml.in/yaml/v3`, stdlib.
+4. **No new heavy dependencies:** Collector modules, `cobra`, `go.yaml.in/yaml/v4`, stdlib.
 5. **Output is byte-stable.** Anything that reaches a golden file or a diff goes through
    `fixture.Doc.Normalize`; wall clock fields of a component are masked via `volatile` in
    `internal/engine/registry.go`. `TestDeterminism` runs the suite 5 times.

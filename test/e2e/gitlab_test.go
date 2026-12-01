@@ -14,7 +14,7 @@ import (
 	"sync"
 	"testing"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 )
 
 // gitlabTemplate is ci/gitlab/otelsight.yml: the spec and the job.

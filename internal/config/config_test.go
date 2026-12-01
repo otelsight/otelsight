@@ -185,7 +185,7 @@ func TestParseTestFileErrors(t *testing.T) {
 		{"unknown top key", "config: c\nbogus: 1\ntests: []\n", `line 2: unknown key "bogus" in file (allowed: config, set, collector_version, tests)`},
 		{"unknown test key", test("    inptu: x\n    snapshot: s\n"), `unknown key "inptu" in test (allowed: name, pipeline, input, data, output, expect, snapshot)`},
 		{"unknown expect key", test("    expect:\n      alll: x\n"), `unknown key "alll" in expect (allowed: count, all, any, none)`},
-		{"other type error", "config: [1]\ntests: []\n", "cannot unmarshal"},
+		{"other type error", "config: [1]\ntests: []\n", "cannot construct !!seq into string"},
 		{"syntax", "config: [", "yaml"},
 		{"no config", "tests: []\n", "config is required"},
 		{"no tests", "config: c\n", "tests is empty"},
