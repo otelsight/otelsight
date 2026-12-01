@@ -54,15 +54,15 @@ func TestNoDashes(t *testing.T) {
 			return err
 		}
 		// Generated or installed, not ours: git, release and site output, the
-		// make tools, the docs virtualenv, coverage data.
+		// make tools, the site's packages and cache, coverage data.
 		switch d.Name() {
-		case ".git", "dist", "site", ".tools", ".venv-docs", ".cover", "bin":
+		case ".git", "dist", ".tools", "node_modules", ".astro", ".cover", "bin":
 			if d.IsDir() {
 				return filepath.SkipDir
 			}
 		}
 		switch filepath.Ext(p) {
-		case ".go", ".md", ".yaml", ".yml", ".json", ".txt", ".sh", ".html", ".css":
+		case ".go", ".md", ".yaml", ".yml", ".json", ".txt", ".sh", ".html", ".css", ".astro", ".mjs", ".ts":
 		default:
 			return nil
 		}
@@ -217,7 +217,7 @@ func TestDocsSEO(t *testing.T) {
 			t.Errorf("%s: front matter: %v", f, err)
 			continue
 		}
-		// The rendered title gets " | otelsight" unless it names otelsight (website/overrides/main.html).
+		// The rendered title gets " | otelsight" unless it names otelsight (website/scripts/sync-docs.mjs).
 		title := meta.Title
 		if !strings.Contains(title, "otelsight") {
 			title += " | otelsight"
