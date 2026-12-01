@@ -186,3 +186,7 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   mise, binary, Go, verifying a release), the README and the landing page lead with Homebrew. A
   snapshot release produced the cask and the four packages. To do once the org exists: create
   `otelsight/homebrew-tap` and install the release App on it.
+- 2026-12-01: **The site moves to `otelsight/otelsight.io`** (owner request). `website/`, the docs
+  workflow and `make docs` leave this repository; the new repository (prepared, pushed once the
+  organization exists) builds the same site with the docs synced from here. The infrastructure
+  repo's `otelsight/org` stack creates it and serves Pages for otelsight.io from it.

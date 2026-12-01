@@ -22,7 +22,7 @@ ACTIONLINT    := $(TOOLS_BIN)/actionlint-$(strip $(ACTIONLINT_VERSION))
 EXAMPLES := basic connectors helm kube-stack operator
 
 .PHONY: help all check install-tools fmt tidy tidy-check vet lint test test-race cover build examples \
-	docs actionlint goreleaser-check clean
+	actionlint goreleaser-check clean
 
 help: ## list the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -95,11 +95,6 @@ examples: build ## run every example suite with the binary
 
 # Docs, workflows, releases.
 
-website/node_modules/.package-lock.json: website/package-lock.json
-	cd website && npm ci --no-audit --no-fund
-
-docs: website/node_modules/.package-lock.json ## build otelsight.io (Starlight, docs/ synced in) into website/dist
-	cd website && npm run build
 
 actionlint: $(ACTIONLINT) ## lint the workflows, the example ones included (CI uses the same tool as an Action)
 	$(ACTIONLINT) .github/workflows/*.yml examples/workflows/*.yml
@@ -107,5 +102,5 @@ actionlint: $(ACTIONLINT) ## lint the workflows, the example ones included (CI u
 goreleaser-check: $(GORELEASER) ## validate .goreleaser.yaml
 	$(GORELEASER) check
 
-clean: ## remove build, coverage, docs and tool output
-	rm -rf bin $(COVER_DIR) dist $(TOOLS_BIN) website/dist website/node_modules website/.astro
+clean: ## remove build, coverage and tool output
+	rm -rf bin $(COVER_DIR) dist $(TOOLS_BIN)

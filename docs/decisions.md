@@ -183,3 +183,9 @@ Choices made where the spec left room, simplest option first.
     once (notarization is a later step). No `.apk`: unsigned, it would need `--allow-untrusted`. mise reads the GitHub releases as they are. The tap
     token comes from the release GitHub App, scoped to the tap; without it the cask upload is
     skipped and the release still completes. Windows is not built yet.
+46. **The site has its own repository, `otelsight/otelsight.io`** (owner: "I want to have the site in
+    otelsight.io repo"). It holds the Starlight project and its deploy workflow; the docs stay here in
+    `docs/`, next to the code, still checked by `test/repo` (links, SEO front matter, dashes). Its
+    workflow checks this repository out and syncs the docs in on every push there, every six hours
+    and on demand. The repository and its Pages domain are created by the infrastructure repo's
+    `otelsight/org` stack.

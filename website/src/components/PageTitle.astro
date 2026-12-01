@@ -1,7 +1,0 @@
----
-// The landing page has its own H1 in the hero, so Starlight's page title is left out there:
-// one H1 per page.
-import Default from '@astrojs/starlight/components/PageTitle.astro';
-const home = Astro.url.pathname === '/';
----
-{!home && <Default />}

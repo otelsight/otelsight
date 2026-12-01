@@ -69,7 +69,6 @@ ci/gitlab/             GitLab CI include (inputs; runs report and comment)
 examples/              basic, connectors (routing, count, spanmetrics), helm, kube-stack, operator, kubernetes, workflows
 Dockerfile             distroless image, built by goreleaser dockers_v2
 scripts/               bump-collector.sh (the weekly collector-bump workflow runs it)
-website/               otelsight.io: Starlight (Astro); scripts/sync-docs.mjs turns docs/*.md into pages
 schema/                test file and settings schemas (editors; kept in step by test/repo)
 test/e2e/              builds the binary; CLI goldens; Action and GitLab scripts against fake APIs
 test/repo/             CLAUDE.md budget and links, dashes, schema vs Go types
