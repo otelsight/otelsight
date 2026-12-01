@@ -9,7 +9,6 @@ PKG       := github.com/otelsight/otelsight/...
 BIN       ?= $(CURDIR)/bin/otelsight
 COVER_DIR := $(CURDIR)/.cover
 TOOLS_BIN := $(CURDIR)/.tools
-DOCS_VENV := $(CURDIR)/.venv-docs
 
 GOLANGCI_LINT_VERSION := v2.15.0
 GORELEASER_VERSION    := v2.20.3
@@ -96,13 +95,11 @@ examples: build ## run every example suite with the binary
 
 # Docs, workflows, releases.
 
-$(DOCS_VENV)/.installed: .github/docs-requirements.txt
-	python3 -m venv $(DOCS_VENV)
-	$(DOCS_VENV)/bin/pip install -q -r $<
-	touch $@
+website/node_modules/.package-lock.json: website/package-lock.json
+	cd website && npm ci --no-audit --no-fund
 
-docs: $(DOCS_VENV)/.installed ## build the docs site with mkdocs --strict (in site/)
-	$(DOCS_VENV)/bin/mkdocs build --strict
+docs: website/node_modules/.package-lock.json ## build otelsight.io (Starlight, docs/ synced in) into website/dist
+	cd website && npm run build
 
 actionlint: $(ACTIONLINT) ## lint the workflows, the example ones included (CI uses the same tool as an Action)
 	$(ACTIONLINT) .github/workflows/*.yml examples/workflows/*.yml
@@ -111,4 +108,4 @@ goreleaser-check: $(GORELEASER) ## validate .goreleaser.yaml
 	$(GORELEASER) check
 
 clean: ## remove build, coverage, docs and tool output
-	rm -rf bin $(COVER_DIR) site dist $(TOOLS_BIN) $(DOCS_VENV)
+	rm -rf bin $(COVER_DIR) dist $(TOOLS_BIN) website/dist website/node_modules website/.astro

@@ -1,7 +1,5 @@
 .cover/
 bin/
 dist/
-site/
 .tools/
-.venv-docs/
 .cache/

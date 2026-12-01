@@ -4,6 +4,8 @@ description: "Save OTLP fixtures, write your first otelsight test for an OpenTel
 ---
 # Getting started
 
+[Install otelsight](install.md) first (Homebrew, a container image, Linux packages or Go).
+
 ## 1. Save some telemetry as fixtures
 
 A fixture is OTLP JSON as the `file` exporter writes it with `format: json`: one

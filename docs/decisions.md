@@ -165,3 +165,21 @@ Choices made where the spec left room, simplest option first.
     check on light backgrounds, white with the amber check on navy `#1f2a5a`. The files are in
     `docs/assets/brand/` (mark, light and dark lockups, app tile); the site header uses the white
     mark, the favicon and touch icon the tile, and `og.png` the white mark.
+44. **The site is Starlight (Astro), the docs stay in `docs/`** (owner, after clickable previews of
+    Zensical and Starlight: "Use starlight"). Starlight's grouped, collapsible sidebar and phone
+    menu were the reason. `docs/*.md` remain plain Markdown that GitHub renders and `test/repo`
+    checks; `website/scripts/sync-docs.mjs` copies them in at build time (H1 as the page heading,
+    the front matter `title` as `<title>`, `--8<--` includes, `x.md` links as `/x/`, the last commit
+    as the page date). The landing page is `website/src/pages/index.astro`; `Head.astro` adds the
+    preview image and the JSON-LD; `llms.txt` is an endpoint. URLs are unchanged (`/diff/` ...), and
+    so are the asset paths the PR comment uses (`/assets/brand/...`). Node packages are pinned with a
+    lockfile and Dependabot; the Go rule on dependencies is about the binary, not the site.
+45. **Install the way each team already does** (owner: "We will only have go as installation
+    method? I would like to have other good options like homebrew"). goreleaser publishes, from one
+    build: a Homebrew cask in `otelsight/homebrew-tap` (`brew install otelsight/tap/otelsight`; a
+    cask because goreleaser moved prebuilt binaries from formulas to casks), `.deb` and `.rpm`
+    packages, the tarballs and the image. The cask does not strip macOS's quarantine flag: the
+    binary is Sigstore signed but not Apple notarized, so the Install page says how to allow it
+    once (notarization is a later step). No `.apk`: unsigned, it would need `--allow-untrusted`. mise reads the GitHub releases as they are. The tap
+    token comes from the release GitHub App, scoped to the tap; without it the cask upload is
+    skipped and the release still completes. Windows is not built yet.

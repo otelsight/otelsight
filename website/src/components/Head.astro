@@ -1,0 +1,55 @@
+---
+// Starlight's head plus what it does not write: the link preview image and structured data
+// (SoftwareApplication on the home page, TechArticle and breadcrumbs on a docs page).
+import Default from '@astrojs/starlight/components/Head.astro';
+
+const site = Astro.site!.href;
+const route = Astro.locals.starlightRoute;
+const home = Astro.url.pathname === '/';
+const url = new URL(Astro.url.pathname, site).href;
+const title = route.head.find((h) => h.tag === 'title')?.content ?? route.entry.data.title;
+const description = route.entry.data.description ?? '';
+const image = `${site}assets/og.png`;
+const alt = 'otelsight: unit tests for OpenTelemetry Collector pipelines';
+const ld = home
+  ? {
+      '@context': 'https://schema.org',
+      '@graph': [
+        { '@type': 'WebSite', '@id': `${site}#website`, url: site, name: 'otelsight', inLanguage: 'en', description },
+        {
+          '@type': 'SoftwareApplication', '@id': `${site}#software`, name: 'otelsight', url: site, description,
+          applicationCategory: 'DeveloperApplication', applicationSubCategory: 'Observability',
+          operatingSystem: 'Linux, macOS', license: 'https://www.apache.org/licenses/LICENSE-2.0',
+          isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+          codeRepository: 'https://github.com/otelsight/otelsight', downloadUrl: 'https://github.com/otelsight/otelsight/releases',
+          image, keywords: 'OpenTelemetry, OpenTelemetry Collector, OTTL, unit testing, CI, observability cost, pull request',
+        },
+      ],
+    }
+  : {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'TechArticle', headline: title, description, url, inLanguage: 'en', image,
+          ...(route.lastUpdated ? { dateModified: route.lastUpdated.toISOString() } : {}),
+          about: { '@id': `${site}#software` }, isPartOf: { '@id': `${site}#website` },
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'otelsight', item: site },
+            { '@type': 'ListItem', position: 2, name: route.entry.data.title, item: url },
+          ],
+        },
+      ],
+    };
+---
+<Default />
+<meta property="og:type" content={home ? 'website' : 'article'} />
+<meta property="og:image" content={image} />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content={alt} />
+<meta name="twitter:image" content={image} />
+<meta name="twitter:image:alt" content={alt} />
+<script type="application/ld+json" set:html={JSON.stringify(ld)} />

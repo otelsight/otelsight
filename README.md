@@ -127,12 +127,14 @@ include:
 ## Install
 
 ```sh
-go install github.com/otelsight/otelsight/cmd/otelsight@latest
+brew install otelsight/tap/otelsight                                   # Homebrew, macOS and Linux
+docker run --rm -v "$PWD:/work" -w /work ghcr.io/otelsight/otelsight:v0 run   # container
+go install github.com/otelsight/otelsight/cmd/otelsight@latest        # from source
 ```
 
-or download a binary (linux and darwin, amd64 and arm64) from the
-[releases](https://github.com/otelsight/otelsight/releases), or use the image
-`ghcr.io/otelsight/otelsight` (linux/amd64 and linux/arm64).
+Releases also ship `.deb` and `.rpm` packages and tarballs for Linux and macOS (amd64 and
+arm64), all signed with Sigstore; [Install](docs/install.md) has every option, mise included, and
+how to verify a release.
 
 otelsight v0.1 is built against **Collector v0.166.0** (core and contrib; `pkg/ottl` v1.5.0, pdata
 v1.72.0). `otelsight version` prints both versions; `otelsight upgrade --to <version>` runs your tests

@@ -176,3 +176,13 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   image proxy and GitLab both show it); the marker stays the first line, so finding a comment is
   unchanged. The landing page, `og.png` and the README demo show the comment as otelsight[bot]
   with the tile as avatar, as the planned GitHub App will post it.
+- 2026-12-01: **otelsight.io moves to Starlight** (owner: "Use starlight"). MkDocs (`mkdocs.yml`,
+  `website/overrides`, the Python requirements) is gone; `make docs` builds `website/` with Node and
+  the docs workflow uploads `website/dist`. Same URLs, same search titles and descriptions, the
+  same JSON-LD, robots.txt and llms.txt; one H1 per page; dates from git.
+- 2026-12-01: **Install options** (owner request): Homebrew cask (`otelsight/homebrew-tap`), `.deb`
+  and `.rpm` packages from goreleaser (no quarantine stripping on macOS, no unsigned `.apk`), a
+  new Install page (Homebrew, container, packages,
+  mise, binary, Go, verifying a release), the README and the landing page lead with Homebrew. A
+  snapshot release produced the cask and the four packages. To do once the org exists: create
+  `otelsight/homebrew-tap` and install the release App on it.

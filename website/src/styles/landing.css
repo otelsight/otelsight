@@ -1,0 +1,204 @@
+/* The landing page (website/overrides/home.html) and brand colors. */
+:root[data-theme="light"] .lp {
+  --pt-accent: #5b4bdb;
+  --pt-accent-ink: #ffffff;
+  --pt-bg-alt: #f6f6fb;
+  --pt-card: #ffffff;
+  --pt-border: #e3e3ee;
+  --pt-ink: #1c1b29;
+  --pt-muted: #5d5b72;
+  --pt-code-bg: #16151f;
+  --pt-code-ink: #e8e6f5;
+  --pt-code-key: #a99cff;
+  --pt-code-str: #8fd6a8;
+  --pt-code-com: #8a879e;
+  --pt-down: #c0392b;
+  --pt-warn-bg: #fff8e1;
+  --pt-warn-border: #e0a400;
+  --md-primary-fg-color: #2b2650;
+  --md-primary-fg-color--light: #3b3570;
+  --md-primary-fg-color--dark: #1d1a38;
+  --md-accent-fg-color: var(--pt-accent);
+}
+
+:root[data-theme="dark"] .lp, :root:not([data-theme="light"]) .lp {
+  --pt-accent: #8f82ff;
+  --pt-accent-ink: #11101a;
+  --pt-bg-alt: #1b1a26;
+  --pt-card: #22212f;
+  --pt-border: #34334a;
+  --pt-ink: #ecebf5;
+  --pt-muted: #a6a4bb;
+  --pt-code-bg: #0f0e16;
+  --pt-down: #ff7b6e;
+  --pt-warn-bg: #2d2714;
+  --pt-warn-border: #c99a1c;
+  --md-primary-fg-color: #2b2650;
+  --md-primary-fg-color--dark: #1d1a38;
+  --md-default-bg-color: #14131d;
+  --md-accent-fg-color: var(--pt-accent);
+}
+
+.pt-wrap { max-width: 76.25rem; margin: 0 auto; padding: 0 1.25rem; }
+.pt-hero__grid > *, .pt-split > *, .pt-grid > * { min-width: 0; }
+.pt-wrap * { box-sizing: border-box; }
+
+/* Hero */
+.pt-hero {
+  background:
+    radial-gradient(75rem 37.5rem at 85% -10%, rgba(143, 130, 255, 0.35), transparent 60%),
+    linear-gradient(180deg, var(--md-primary-fg-color--dark), var(--md-primary-fg-color));
+  color: #f4f3ff;
+  padding: 5rem 0 5.625rem;
+}
+.pt-hero__grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: 3.75rem; align-items: center; }
+.pt-eyebrow { margin: 0 0 0.9375rem; font-size: 0.9375rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.8; }
+.pt-hero h1 { margin: 0 0 1.25rem; font-size: 3.25rem; line-height: 1.12; font-weight: 800; color: inherit; letter-spacing: -0.01em; }
+.pt-hero h1 span { color: #c9c1ff; }
+.pt-lede { font-size: 1.3125rem; line-height: 1.6; margin: 0 0 2.1875rem; opacity: 0.92; max-width: 42.5rem; }
+.pt-cta { display: flex; flex-wrap: wrap; gap: 0.9375rem; }
+.pt-cta--center { justify-content: center; }
+.pt-hero .lp-btn { color: #f4f3ff; border-color: rgba(255, 255, 255, 0.5); }
+.pt-hero .lp-btn--primary,
+.pt-final .lp-btn--primary { background: var(--pt-accent); border-color: var(--pt-accent); color: var(--pt-accent-ink); }
+.pt-hero .lp-btn:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.pt-hero .lp-btn--primary:hover { background: #fff; border-color: #fff; color: #1d1a38; }
+.pt-install {
+  margin: 1.875rem 0 0; padding: 0.875rem 1.25rem; border-radius: 0.625rem; overflow-x: auto;
+  background: rgba(0, 0, 0, 0.3); border: 1px solid rgba(255, 255, 255, 0.15); font-size: 0.975rem;
+}
+.pt-install code { background: none; color: #f4f3ff; padding: 0; }
+.pt-prompt { opacity: 0.6; margin-right: 0.625rem; user-select: none; }
+
+/* The PR comment mock */
+.pt-comment {
+  text-align: left;
+  margin: 0; background: var(--pt-card); color: var(--pt-ink); border: 1px solid var(--pt-border);
+  border-radius: 0.75rem; box-shadow: 0 1.875rem 3.75rem rgba(0, 0, 0, 0.35); overflow: hidden; font-size: 1rem;
+}
+.pt-comment__head { display: flex; align-items: center; gap: 0.625rem; padding: 0.75rem 1.125rem; background: var(--pt-bg-alt); border-bottom: 1px solid var(--pt-border); color: var(--pt-muted); }
+.pt-comment__head strong { color: var(--pt-ink); }
+.pt-avatar { width: 1.625rem; height: 1.625rem; border-radius: 50%; background: linear-gradient(135deg, var(--pt-accent), #3fb68b); }
+.pt-comment__body { padding: 0.5rem 1.25rem 1rem; }
+.pt-comment__body .pt-comment__title { margin: 0.75rem 0 0.5rem; font-size: 1.25rem; font-weight: 700; }
+.pt-comment__body p { margin: 0.5rem 0; }
+.pt-callout { border-left: 0.3125rem solid var(--pt-warn-border); background: var(--pt-warn-bg); padding: 0.5625rem 0.9375rem; border-radius: 0.3125rem; margin: 0.75rem 0; }
+.pt-callout ul { margin: 0.25rem 0 0; padding-left: 1.375rem; }
+.pt-table { overflow-x: auto; }
+.pt-comment table { display: table; width: 100%; border-collapse: collapse; margin: 0.5rem 0; font-size: 0.9375rem; }
+.pt-comment th, .pt-comment td { padding: 0.4375rem 0.625rem; border: 1px solid var(--pt-border); text-align: right; white-space: nowrap; }
+.pt-comment th:first-child, .pt-comment td:first-child { text-align: left; }
+.pt-comment th { background: var(--pt-bg-alt); }
+.pt-down { color: var(--pt-down); font-style: normal; }
+.pt-details { color: var(--pt-muted); }
+.pt-foot { font-size: 0.85rem; color: var(--pt-muted); }
+
+/* Sections */
+.pt-section { padding: 5rem 0; }
+.pt-section--alt { background: var(--pt-bg-alt); }
+.pt-section h2, .pt-final h2 { margin: 0 0 0.75rem; font-size: 2.1875rem; font-weight: 700; color: var(--pt-ink); }
+.pt-sub { color: var(--pt-muted); font-size: 1.1875rem; max-width: 55rem; margin: 0 0 2.1875rem; }
+.pt-grid { display: grid; gap: 1.25rem; }
+.pt-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pt-card {
+  display: block; background: var(--pt-card); border: 1px solid var(--pt-border); border-radius: 0.75rem;
+  padding: 1.375rem 1.5rem; color: var(--pt-ink);
+}
+.pt-card h3 { margin: 0 0 0.5rem; font-size: 1.1875rem; color: var(--pt-ink); }
+.pt-card p { margin: 0; color: var(--pt-muted); font-size: 1.025rem; line-height: 1.55; }
+.pt-card--link { transition: border-color 0.15s, transform 0.15s; }
+a.pt-card--link { color: var(--pt-ink); }
+.pt-card--link:hover { border-color: var(--pt-accent); transform: translateY(-2px); }
+
+ol.pt-steps:not([hidden]) { list-style: none; margin: 1.875rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.875rem; }
+ol.pt-steps li { margin: 0; }
+.pt-step {
+  display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%;
+  background: var(--pt-accent); color: var(--pt-accent-ink); font-weight: 700; margin-bottom: 0.75rem;
+}
+.pt-steps h3 { margin: 0 0 0.5rem; font-size: 1.25rem; color: var(--pt-ink); }
+.pt-steps p { margin: 0; color: var(--pt-muted); font-size: 1.0625rem; line-height: 1.6; }
+
+.pt-split { display: grid; grid-template-columns: 1fr 1.2fr; gap: 3.125rem; align-items: center; }
+.pt-split--even { grid-template-columns: 1fr 1fr; gap: 1.5625rem; align-items: stretch; margin-bottom: 1.875rem; }
+.pt-code {
+  margin: 0; padding: 1.375rem 1.5625rem; border-radius: 0.75rem; overflow-x: auto;
+  background: var(--pt-code-bg); color: var(--pt-code-ink); font-size: 0.95rem; line-height: 1.6;
+}
+.pt-code code { background: none; color: inherit; padding: 0; }
+.pt-code--wide { margin-bottom: 1.875rem !important; }
+.pt-code .k { color: var(--pt-code-key); }
+.pt-code .s { color: var(--pt-code-str); }
+.pt-code .c { color: var(--pt-code-com); }
+
+.pt-final { padding: 5rem 0; text-align: center; border-top: 1px solid var(--pt-border); }
+
+@media (max-width: 75rem) {
+  .pt-hero__grid, .pt-split { grid-template-columns: 1fr; gap: 2.5rem; }
+  .pt-grid--3, ol.pt-steps:not([hidden]) { grid-template-columns: 1fr; }
+  .pt-hero { padding: 3.125rem 0 3.75rem; }
+  .pt-hero h1 { font-size: 2.375rem; }
+  .pt-section { padding: 3.4375rem 0; }
+}
+
+.pt-hero { font-size: 1rem; }
+.pt-hero .pt-lede { font-size: 1.3125rem; }
+.pt-hero pre.pt-install { margin: 1.875rem 0 0; }
+
+
+/* Full width inside Starlight's splash page. */
+.lp { width: 100vw; margin-inline: calc(50% - 50vw); margin-top: -2rem; font-size: 1rem; line-height: 1.6; color: var(--pt-ink); }
+main:has(.lp) .content-panel { padding-inline: 0; }
+.lp-btn { display: inline-block; padding: 0.7rem 1.4rem; border-radius: 0.5rem; border: 1px solid var(--pt-accent); color: var(--pt-accent); font-weight: 600; text-decoration: none; }
+.lp-btn:hover { background: var(--pt-accent); color: var(--pt-accent-ink); }
+.lp a { text-decoration: none; }
+.lp code { font-size: 0.9em; }
+.pt-card code, .pt-steps code, .pt-sub code { background: var(--pt-bg-alt); padding: 0.1em 0.35em; border-radius: 0.3em; }
+/* The landing page has its own hero: hide Starlight's page title panel. */
+main:has(.lp) .content-panel:not(:has(.lp)) { display: none; }
+main:has(.lp) .content-panel { padding-top: 0; border-top: 0; }
+.lp { margin-top: 0; }
+
+/* Every section paints its own background, so the page reads the same whatever the host page behind it. */
+:root[data-theme="light"] .lp, [data-md-color-scheme="default"] { --pt-bg: #ffffff; }
+:root[data-theme="dark"] .lp, [data-md-color-scheme="slate"] { --pt-bg: #14131d; }
+.lp, .pt-section, .pt-final { background-color: var(--pt-bg); color: var(--pt-ink); }
+.pt-section--alt { background-color: var(--pt-bg-alt); }
+.pt-section h2, .pt-final h2, .pt-hero h1 { line-height: 1.2; }
+@media (max-width: 40rem) {
+  .pt-hero h1 { font-size: 2rem !important; }
+  .pt-section h2, .pt-final h2 { font-size: 1.5rem; }
+  .pt-lede { font-size: 1rem !important; line-height: 1.55; }
+  .pt-sub, .pt-card p, .pt-steps p { font-size: 0.95rem; line-height: 1.55; }
+  .pt-section, .pt-final { padding: 2.25rem 0; }
+  .pt-wrap { padding: 0 1.1rem; }
+  .pt-code { font-size: 0.8rem !important; }
+}
+.lp { --pt-code-ink: #e8e6f5; --pt-code-key: #a99cff; --pt-code-str: #8fd6a8; --pt-code-com: #8a879e; }
+
+/* Nothing wider than the screen: on a phone the landing page wraps instead of scrolling sideways. */
+.pt-wrap img, .pt-wrap pre { max-width: 100%; }
+.pt-hero__grid > *, .pt-split > *, .pt-grid > *, .pt-cta > * { min-width: 0; }
+@media (max-width: 40rem) {
+  .pt-install, .pt-install code, .pt-code, .pt-code code { white-space: pre-wrap !important; overflow-wrap: anywhere; word-break: break-word; }
+  .pt-comment table { width: 100% !important; table-layout: fixed; font-size: 0.7rem !important; }
+  .pt-comment th, .pt-comment td { white-space: normal !important; padding: 0.3rem 0.35rem !important; overflow-wrap: anywhere; }
+  .pt-comment th:first-child, .pt-comment td:first-child { width: 30%; overflow-wrap: normal; }
+}
+
+/* A linked card is a card, not running text: no underline, code in the text colour. */
+a.pt-card--link, a.pt-card--link * { text-decoration: none !important; }
+.pt-card code, .pt-steps code { color: var(--pt-ink) !important; background: var(--pt-bg-alt) !important; border-radius: 0.3em; padding: 0.05em 0.3em; }
+
+/* The comment as the otelsight app posts it: the telescope tile as avatar, a bot badge. */
+.pt-avatar { width: 1.3rem; height: 1.3rem; border-radius: 0.3rem; background: none !important; }
+.pt-bot { margin-left: 0.3rem; padding: 0 0.35rem; border: 1px solid var(--pt-border); border-radius: 1rem; font-size: 0.65rem; line-height: 1.5; color: var(--pt-muted); }
+.pt-comment__title img { width: 1.1em; height: 1.1em; vertical-align: -0.15em; margin-right: 0.15em; border-radius: 0.2em; }
+
+.pt-comment__title img, .pt-comment__head img { display: inline-block !important; margin: 0 !important; }
+.pt-comment__head { justify-content: flex-start; }
+.pt-comment__title { justify-content: flex-start; text-align: left; }
+.pt-comment__title { display: flex; align-items: center; gap: 0.35rem; }
+.pt-install-more { margin: 0.6rem 0 0; font-size: 0.85rem; opacity: 0.85; }
+.pt-install-more a { color: inherit; text-decoration: underline; text-underline-offset: 0.15em; }
+.pt-install-more code { background: rgba(0, 0, 0, 0.25) !important; color: inherit !important; }

@@ -1,9 +1,10 @@
-{#- The landing page: docs/index.md sets `template: home.html`. -#}
-{% extends "main.html" %}
-
-{% block tabs %}
-{{ super() }}
-<section class="pt-hero md-typeset">
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import '../styles/landing.css';
+---
+<StarlightPage frontmatter={{ title: 'otelsight: unit tests for OpenTelemetry Collector configs', description: 'Test OpenTelemetry Collector config changes in CI: replay real telemetry through your pipelines and see dropped data and the monthly cost on every pull request.', template: 'splash', pagefind: false, head: [{ tag: 'title', content: 'otelsight: unit tests for OpenTelemetry Collector configs' }] }} hasSidebar={false}>
+<div class="lp not-content">
+<section class="pt-hero">
   <div class="pt-wrap pt-hero__grid">
     <div class="pt-hero__copy">
       <p class="pt-eyebrow">Open source &middot; OpenTelemetry Collector</p>
@@ -13,19 +14,20 @@
         request: which records are dropped, which attributes disappear, and what it does to the bill.
       </p>
       <div class="pt-cta">
-        <a class="md-button md-button--primary" href="{{ 'getting-started/' | url }}">Get started</a>
-        <a class="md-button" href="{{ config.repo_url }}">View on GitHub</a>
+        <a class="lp-btn lp-btn--primary" href="/getting-started/">Get started</a>
+        <a class="lp-btn" href="https://github.com/otelsight/otelsight">View on GitHub</a>
       </div>
-      <pre class="pt-install"><code><span class="pt-prompt">$</span> go install github.com/otelsight/otelsight/cmd/otelsight@latest</code></pre>
+      <pre class="pt-install"><code><span class="pt-prompt">$</span> brew install otelsight/tap/otelsight</code></pre>
+      <p class="pt-install-more">Also as a container image, <code>.deb</code> and <code>.rpm</code>, mise or <code>go install</code>: <a href="/install/">all install options</a>.</p>
     </div>
 
     <figure class="pt-comment" aria-label="A otelsight pull request comment">
       <header class="pt-comment__head">
-        <img class="pt-avatar" src="{{ 'assets/brand/otelsight-tile.svg' | url }}" alt="" width="20" height="20">
+        <img class="pt-avatar" src="/assets/brand/otelsight-tile.svg" alt="" width="20" height="20">
         <strong>otelsight</strong><span class="pt-bot">bot</span>&nbsp;commented
       </header>
       <div class="pt-comment__body">
-        <h2 class="pt-comment__title"><img src="{{ 'assets/brand/otelsight-tile.svg' | url }}" alt="" width="18" height="18"> otelsight diff</h2>
+        <h2 class="pt-comment__title"><img src="/assets/brand/otelsight-tile.svg" alt="" width="18" height="18"> otelsight diff</h2>
         <p><span aria-hidden="true">&#128200;</span> <strong>Monthly estimate up $4,412</strong> ($8,370 &rarr; $12,782)<br>
           1 of 2 pipelines changed. Records out: 39 &rarr; 67 (+72%).</p>
         <div class="pt-callout">
@@ -47,9 +49,6 @@
     </figure>
   </div>
 </section>
-{% endblock %}
-
-{% block content %}
 <section class="pt-section">
   <div class="pt-wrap">
     <h2>What a pull request shows with otelsight</h2>
@@ -87,7 +86,7 @@
         The processors are the real ones, built from the upstream Collector factories, so a test
         passes only if the Collector would do the same thing.
       </p>
-      <a class="md-button" href="{{ 'test-file/' | url }}">The test file</a>
+      <a class="lp-btn" href="/test-file/">The test file</a>
     </div>
 <pre class="pt-code"><code><span class="c"># otelsight.yaml</span>
 <span class="k">config</span>: collector.yaml
@@ -96,8 +95,8 @@
     <span class="k">pipeline</span>: logs/app
     <span class="k">data</span>:
       <span class="k">logs</span>:
-        - { <span class="k">body</span>: GET /healthz, <span class="k">attributes</span>: { url.path: /healthz } }
-        - { <span class="k">body</span>: payment failed, <span class="k">severity</span>: ERROR }
+        - &#123; <span class="k">body</span>: GET /healthz, <span class="k">attributes</span>: &#123; url.path: /healthz &#125; &#125;
+        - &#123; <span class="k">body</span>: payment failed, <span class="k">severity</span>: ERROR &#125;
     <span class="k">expect</span>:
       <span class="k">count</span>: 1
       <span class="k">none</span>: <span class="s">'attributes["url.path"] == "/healthz"'</span>
@@ -109,15 +108,15 @@
   <div class="pt-wrap">
     <h2>Everything a pipeline change needs</h2>
     <div class="pt-grid pt-grid--3">
-      <a class="pt-card pt-card--link" href="{{ 'test-file/' | url }}"><h3>Assertions and snapshots</h3><p>Record counts, OTTL <code>all</code> / <code>any</code> / <code>none</code>, and byte-stable golden files.</p></a>
-      <a class="pt-card pt-card--link" href="{{ 'diff/' | url }}"><h3>Base vs head diff</h3><p>Records, bytes, attributes, cardinality and monthly cost, with two-sided <code>--fail-on</code> rules.</p></a>
-      <a class="pt-card pt-card--link" href="{{ 'getting-real-telemetry/' | url }}"><h3>Real traffic, no flaky CI</h3><p>Record once where telemetry flows, commit the fixtures; CI only replays them.</p></a>
-      <a class="pt-card pt-card--link" href="{{ 'capture/' | url }}"><h3>PII safe by default</h3><p>Keyed hashes, allowlists and a team policy; a scan fails a PR that commits raw data.</p></a>
-      <a class="pt-card pt-card--link" href="{{ 'helm/' | url }}"><h3>Helm and the Operator</h3><p>Point it at your values file or <code>OpenTelemetryCollector</code> manifest. No cluster needed.</p></a>
-      <a class="pt-card pt-card--link" href="{{ 'upgrade/' | url }}"><h3>Collector upgrades</h3><p>Run the same suite on the next release and see what upstream changed.</p></a>
-      <a class="pt-card pt-card--link" href="{{ 'build/' | url }}"><h3>Your distribution</h3><p><code>otelsight build</code> reads your <code>ocb</code> manifest, custom processors included.</p></a>
-      <a class="pt-card pt-card--link" href="{{ 'action/' | url }}"><h3>GitHub and GitLab</h3><p>One comment per pull or merge request, updated on every push, readable on a phone.</p></a>
-      <a class="pt-card pt-card--link" href="{{ 'init/' | url }}"><h3>Start in one command</h3><p><code>otelsight init</code> writes a snapshot test for every pipeline.</p></a>
+      <a class="pt-card pt-card--link" href="/test-file/"><h3>Assertions and snapshots</h3><p>Record counts, OTTL <code>all</code> / <code>any</code> / <code>none</code>, and byte-stable golden files.</p></a>
+      <a class="pt-card pt-card--link" href="/diff/"><h3>Base vs head diff</h3><p>Records, bytes, attributes, cardinality and monthly cost, with two-sided <code>--fail-on</code> rules.</p></a>
+      <a class="pt-card pt-card--link" href="/getting-real-telemetry/"><h3>Real traffic, no flaky CI</h3><p>Record once where telemetry flows, commit the fixtures; CI only replays them.</p></a>
+      <a class="pt-card pt-card--link" href="/capture/"><h3>PII safe by default</h3><p>Keyed hashes, allowlists and a team policy; a scan fails a PR that commits raw data.</p></a>
+      <a class="pt-card pt-card--link" href="/helm/"><h3>Helm and the Operator</h3><p>Point it at your values file or <code>OpenTelemetryCollector</code> manifest. No cluster needed.</p></a>
+      <a class="pt-card pt-card--link" href="/upgrade/"><h3>Collector upgrades</h3><p>Run the same suite on the next release and see what upstream changed.</p></a>
+      <a class="pt-card pt-card--link" href="/build/"><h3>Your distribution</h3><p><code>otelsight build</code> reads your <code>ocb</code> manifest, custom processors included.</p></a>
+      <a class="pt-card pt-card--link" href="/action/"><h3>GitHub and GitLab</h3><p>One comment per pull or merge request, updated on every push, readable on a phone.</p></a>
+      <a class="pt-card pt-card--link" href="/init/"><h3>Start in one command</h3><p><code>otelsight init</code> writes a snapshot test for every pipeline.</p></a>
     </div>
   </div>
 </section>
@@ -140,7 +139,7 @@
       <span class="k">pull-requests</span>: write
     <span class="k">steps</span>:
       - <span class="k">uses</span>: actions/checkout@&lt;sha&gt;
-        <span class="k">with</span>: { fetch-depth: 0 }
+        <span class="k">with</span>: &#123; fetch-depth: 0 &#125;
       - <span class="k">uses</span>: otelsight/otelsight@v0.1.0
 </code></pre>
 <pre class="pt-code"><code><span class="c"># otelsight.settings.yaml</span>
@@ -166,9 +165,11 @@
   <div class="pt-wrap">
     <h2>Test your next Collector change</h2>
     <div class="pt-cta pt-cta--center">
-      <a class="md-button md-button--primary" href="{{ 'getting-started/' | url }}">Read the docs</a>
-      <a class="md-button" href="{{ config.repo_url }}">Star on GitHub</a>
+      <a class="lp-btn lp-btn--primary" href="/getting-started/">Read the docs</a>
+      <a class="lp-btn" href="https://github.com/otelsight/otelsight">Star on GitHub</a>
     </div>
   </div>
 </section>
-{% endblock %}
+
+</div>
+</StarlightPage>
