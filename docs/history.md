@@ -201,3 +201,8 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   (`run`, `diff`, `lint`, `coverage`, `init`); the result ends with the exit code and its meaning,
   and only exit 2 marks the call as an error, so a failing test reads as an answer, not a fault.
   `docs/mcp.md` has the Claude Code, Cursor, VS Code and container setups.
+- 2026-12-01: **AI features, step 3: the agent skill and the Claude Code plugin.**
+  `skills/otelsight/SKILL.md` (the lint, run, diff, coverage loop; writing tests and fixtures; the
+  rules), `.claude-plugin/plugin.json` (the skill plus `otelsight mcp`) and a `marketplace.json`, so
+  `/plugin marketplace add otelsight/otelsight` installs both. `docs/agents.md`; `test/repo` checks
+  that the skill, the plugin and `docs/mcp.md` name only tools the server has, and document all.

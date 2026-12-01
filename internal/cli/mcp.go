@@ -100,12 +100,16 @@ func newMCP() *cobra.Command {
 	}
 }
 
-func toolNames() string {
+func toolNames() string { return strings.Join(MCPToolNames(), ", ") }
+
+// MCPToolNames lists the tools otelsight mcp serves (test/repo checks the
+// skill and the docs against it).
+func MCPToolNames() []string {
 	names := make([]string, len(mcpTools))
 	for i, t := range mcpTools {
 		names[i] = t.name
 	}
-	return strings.Join(names, ", ")
+	return names
 }
 
 func mcpServer() *mcp.Server {

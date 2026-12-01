@@ -1,0 +1,14 @@
+{
+  "name": "otelsight",
+  "owner": {
+    "name": "otelsight",
+    "url": "https://otelsight.io"
+  },
+  "plugins": [
+    {
+      "name": "otelsight",
+      "source": "./",
+      "description": "Test OpenTelemetry Collector configs while you edit them: the otelsight MCP tools (run, diff, lint, coverage, init) and a skill for writing tests and fixtures."
+    }
+  ]
+}
