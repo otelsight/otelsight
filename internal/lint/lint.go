@@ -262,21 +262,57 @@ func checkCondition(ctx context.Context, pipe string, id component.ID, c conditi
 var attrRef = regexp.MustCompile(`(?:\b(resource|scope|log|span|datapoint)\.)?\battributes\["([^"]+)"\]`)
 
 // renames maps deprecated semantic convention attribute names to their
-// current names.
+// current names (the HTTP, network and database migrations).
 var renames = map[string]string{
-	"http.method":      "http.request.method",
-	"http.status_code": "http.response.status_code",
-	"http.url":         "url.full",
-	"http.target":      "url.path",
-	"http.scheme":      "url.scheme",
-	"http.user_agent":  "user_agent.original",
-	"http.client_ip":   "client.address",
-	"net.peer.name":    "server.address",
-	"net.peer.port":    "server.port",
-	"net.host.name":    "server.address",
-	"net.host.port":    "server.port",
-	"db.statement":     "db.query.text",
-	"db.system":        "db.system.name",
+	"http.method":          "http.request.method",
+	"http.status_code":     "http.response.status_code",
+	"http.url":             "url.full",
+	"http.target":          "url.path",
+	"http.scheme":          "url.scheme",
+	"http.user_agent":      "user_agent.original",
+	"http.client_ip":       "client.address",
+	"http.flavor":          "network.protocol.version",
+	"net.peer.name":        "server.address",
+	"net.peer.port":        "server.port",
+	"net.host.name":        "server.address",
+	"net.host.port":        "server.port",
+	"net.sock.peer.addr":   "network.peer.address",
+	"net.sock.peer.port":   "network.peer.port",
+	"net.protocol.name":    "network.protocol.name",
+	"net.protocol.version": "network.protocol.version",
+	"db.statement":         "db.query.text",
+	"db.system":            "db.system.name",
+	"db.name":              "db.namespace",
+	"db.operation":         "db.operation.name",
+}
+
+// renamedFrom maps a current name back to the deprecated names it replaced.
+var renamedFrom = func() map[string][]string {
+	out := map[string][]string{}
+	for old, cur := range renames {
+		out[cur] = append(out[cur], old)
+	}
+	for _, olds := range out {
+		sort.Strings(olds)
+	}
+	return out
+}()
+
+// renameHint points at the other name of a renamed semantic convention
+// attribute: as a fix when the fixtures carry it, as a note otherwise.
+func renameHint(key string, present map[string]bool) string {
+	if cur := renames[key]; cur != "" {
+		if present[cur] {
+			return fmt.Sprintf("; the fixtures carry %q, its current semantic convention name: use that", cur)
+		}
+		return fmt.Sprintf("; it was renamed to %q in the semantic conventions", cur)
+	}
+	for _, old := range renamedFrom[key] {
+		if present[old] {
+			return fmt.Sprintf("; the fixtures carry %q, its older semantic convention name: the services still send that one", old)
+		}
+	}
+	return ""
 }
 
 func presentKeys(doc fixture.Doc) map[fixture.Level]map[string]bool {
@@ -305,10 +341,7 @@ func unknownAttributes(pipe string, id component.ID, text string, present map[fi
 		if present[level][key] {
 			continue
 		}
-		msg := fmt.Sprintf("%s attribute %q is in no fixture record", level, key)
-		if to := renames[key]; to != "" {
-			msg += fmt.Sprintf("; it was renamed to %q in the semantic conventions", to)
-		}
+		msg := fmt.Sprintf("%s attribute %q is in no fixture record", level, key) + renameHint(key, present[level])
 		out = append(out, Finding{Rule: "unknown-attribute", Severity: Warning, Pipeline: pipe, Component: id.String(), Message: msg})
 	}
 	return out

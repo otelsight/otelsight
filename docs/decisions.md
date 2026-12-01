@@ -189,3 +189,8 @@ Choices made where the spec left room, simplest option first.
     workflow checks this repository out and syncs the docs in on every push there, every six hours
     and on demand. The repository and its Pages domain are created by the infrastructure repo's
     `otelsight/org` stack.
+47. **AI helps write and explain tests; it never decides them** (owner asked for AI features and
+    chose all four directions: smarter lint, an MCP server, an agent skill, a PR summary). `run`,
+    `diff`, `lint`, `--fail-on` and the exit codes never depend on a model, need no API key and stay
+    byte-stable. Anything that calls a model is opt-in, sends no fixture records or attribute values,
+    and on any failure leaves the result exactly as it would be without it.

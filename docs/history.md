@@ -190,3 +190,8 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   workflow and `make docs` leave this repository; the new repository (prepared, pushed once the
   organization exists) builds the same site with the docs synced from here. The infrastructure
   repo's `otelsight/org` stack creates it and serves Pages for otelsight.io from it.
+- 2026-12-01: **AI features, step 1: semantic convention fixes in `lint`** (decision 47). The
+  `unknown-attribute` finding now reads the fixtures for the other name of a renamed attribute: a
+  condition on `http.method` while the data carries `http.request.method` gets "use that"; a
+  condition on the new name while services still send the old one says so. Eight more renames
+  (network and database migrations).

@@ -127,7 +127,7 @@ func TestRun(t *testing.T) {
 		all += f.String() + "\n"
 	}
 	for _, s := range []string{
-		`WARNING logs filter/new [unknown-attribute]: record attribute "http.method" is in no fixture record; it was renamed to "http.request.method"`,
+		`WARNING logs filter/new [unknown-attribute]: record attribute "http.method" is in no fixture record; the fixtures carry "http.request.method", its current semantic convention name: use that`,
 		`scope attribute "team" is in no fixture record` + "\n",
 		`ERROR logs/unsupported spanmetrics [unsupported-processor]`,
 		`matches all 3 records that reach it: the filter drops everything`,
@@ -359,5 +359,31 @@ service:
 	}
 	if _, err := Covers(context.Background(), unsupported, []fixture.Named{named(t, logs(1))}, Options{Registry: engine.Default(), Pipelines: []string{"logs/after"}}); err == nil {
 		t.Error("unsupported processor in the pipeline itself")
+	}
+}
+
+func TestRenameHint(t *testing.T) {
+	for _, c := range []struct {
+		key     string
+		present []string
+		want    string
+	}{
+		{"http.method", []string{"http.request.method"}, `the fixtures carry "http.request.method", its current semantic convention name: use that`},
+		{"http.method", nil, `it was renamed to "http.request.method" in the semantic conventions`},
+		{"server.address", []string{"net.host.name"}, `the fixtures carry "net.host.name", its older semantic convention name`},
+		{"server.address", nil, ""},
+		{"team", nil, ""},
+	} {
+		present := map[string]bool{}
+		for _, k := range c.present {
+			present[k] = true
+		}
+		got := renameHint(c.key, present)
+		if c.want == "" && got != "" || !strings.Contains(got, c.want) {
+			t.Errorf("renameHint(%q, %v) = %q, want %q", c.key, c.present, got, c.want)
+		}
+	}
+	if olds := renamedFrom["server.address"]; strings.Join(olds, ",") != "net.host.name,net.peer.name" {
+		t.Errorf("renamedFrom sorted: %v", olds)
 	}
 }

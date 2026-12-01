@@ -307,7 +307,7 @@ func TestLint(t *testing.T) {
 	otelsight("lint", "--fixtures", raw, "--redact-config", policy).want(t, 1, "regex:orders")
 	otelsight("lint", "--config", cfg, "--fixtures", fx, "--format", "json").want(t, 0, "[]")
 	set := `processors.transform/severity.log_statements=[{context: log, statements: ['set(severity_text, "X") where attributes["http.method"] == "GET"']}]`
-	otelsight("lint", "--config", cfg, "--fixtures", fx, "--set", set).want(t, 0, "[unknown-attribute]", `renamed to "http.request.method"`, "2 findings")
+	otelsight("lint", "--config", cfg, "--fixtures", fx, "--set", set).want(t, 0, "[unknown-attribute]", `the fixtures carry "http.request.method"`, "2 findings")
 	otelsight("lint", "--config", cfg, "--fixtures", fx, "--set", set, "--strict", "--format", "json").want(t, 1, `"rule": "ottl-never-matches"`)
 	for _, tc := range []struct {
 		args []string
