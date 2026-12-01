@@ -46,6 +46,39 @@ dockers_v2:
       org.opencontainers.image.version: "{{ .Version }}"
       org.opencontainers.image.revision: "{{ .FullCommit }}"
 
+# Linux packages: apt and dnf users install the release file directly. They are covered by
+# checksums.txt and its signature like the archives. No .apk: an unsigned one needs
+# --allow-untrusted; Alpine users take the tarball or the image.
+nfpms:
+  - id: packages
+    package_name: otelsight
+    file_name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    vendor: otelsight
+    homepage: https://otelsight.io
+    maintainer: otelsight <me@otelsight.io>
+    description: Unit tests for OpenTelemetry Collector pipeline configs
+    license: Apache-2.0
+    formats: [deb, rpm]
+    bindir: /usr/bin
+
+# Homebrew: brew install otelsight/tap/otelsight. The cask goes to the tap repository with a
+# token from the release GitHub App; without that token (before the tap exists) the upload is
+# skipped and the release goes on.
+homebrew_casks:
+  - name: otelsight
+    binaries: [otelsight]
+    homepage: https://otelsight.io
+    description: Unit tests for OpenTelemetry Collector pipeline configs
+    license: Apache-2.0
+    repository:
+      owner: otelsight
+      name: homebrew-tap
+      token: '{{ index .Env "HOMEBREW_TAP_TOKEN" }}'
+    skip_upload: '{{ if index .Env "HOMEBREW_TAP_TOKEN" }}false{{ else }}true{{ end }}'
+    commit_author:
+      name: otelsight-release
+      email: me@otelsight.io
+
 checksum:
   name_template: checksums.txt
 
