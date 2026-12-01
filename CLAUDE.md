@@ -9,7 +9,7 @@ An open source Go CLI that unit tests OpenTelemetry Collector pipeline configs i
 replays OTLP JSON fixtures through the processors and connectors of a pipeline, built in
 memory from upstream factories, and checks the output: `run` (counts, OTTL `all`/`any`/`none`,
 snapshots), `diff` (base vs head, `--fail-on`, cost model), `init`, `capture`, `record`, `fanout`,
-`lint`, `coverage`, `upgrade`, `report`, `comment`, plus a composite GitHub Action and a GitLab
+`lint`, `coverage`, `upgrade`, `report`, `comment`, `mcp`, plus a composite GitHub Action and a GitLab
 include that keep one PR comment or MR note. User docs in `README.md` and `docs/`, the choices
 in [`docs/decisions.md`](docs/decisions.md), the log in [`docs/history.md`](docs/history.md)
 (not auto-loaded: grep it). `test/repo` keeps this file under 8 KB and its links valid.
@@ -59,6 +59,7 @@ internal/diff/         base vs head, cost, fail-on rules, text/markdown/json, gi
 internal/comment/      PR comments (GitHub REST + GraphQL) and MR notes (GitLab), found by marker
 internal/capture/      sampling, dedup, redaction
 internal/record/       OTLP receiver (configgrpc/confighttp servers), /health, /stop, bounded stop
+internal/mcp/          MCP server over stdio (stdlib JSON-RPC); tools in cli/mcp.go
 internal/human/        thousands separators, kB/MB
 internal/lint/         findings over config + fixtures; coverage (per processor, condition, route)
 internal/scaffold/     init (a snapshot test per entry pipeline), fanout (the recording overlay)

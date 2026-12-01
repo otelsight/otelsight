@@ -156,6 +156,7 @@ against another release.
 | `build` | a otelsight binary for your distribution, from its `ocb` builder manifest | [build](docs/build.md) |
 | `report` | the pull request report: the diff, the test files and the PII scan in one Markdown | [Action](docs/action.md), [GitLab](docs/gitlab.md) |
 | `comment` | post the report as a GitHub PR comment or a GitLab MR note, and keep one up to date (GitHub Enterprise and self-managed GitLab too) | [Action](docs/action.md), [GitLab](docs/gitlab.md) |
+| `mcp` | the commands above as Model Context Protocol tools, so a coding agent tests the config while it edits it | [mcp](docs/mcp.md) |
 
 Start with `otelsight init --config collector.yaml` or [getting started](docs/getting-started.md).
 Flags you use on every run can live in a [settings file](docs/settings.md) (`otelsight.settings.yaml`).

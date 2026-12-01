@@ -195,3 +195,9 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   condition on `http.method` while the data carries `http.request.method` gets "use that"; a
   condition on the new name while services still send the old one says so. Eight more renames
   (network and database migrations).
+- 2026-12-01: **AI features, step 2: `otelsight mcp`** (decision 47). A Model Context Protocol server
+  over stdio, standard library only (`internal/mcp`: newline-delimited JSON-RPC 2.0, `initialize`,
+  `ping`, `tools/list`, `tools/call`). Five tools run the commands in process with `--format json`
+  (`run`, `diff`, `lint`, `coverage`, `init`); the result ends with the exit code and its meaning,
+  and only exit 2 marks the call as an error, so a failing test reads as an answer, not a fault.
+  `docs/mcp.md` has the Claude Code, Cursor, VS Code and container setups.

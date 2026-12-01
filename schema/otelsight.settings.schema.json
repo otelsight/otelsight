@@ -709,6 +709,12 @@
       "description": "stop after this many records (0: no limit)",
       "type": "number"
     },
+    "mcp": {
+      "additionalProperties": false,
+      "description": "Settings for otelsight mcp only; they win over the top level.",
+      "properties": {},
+      "type": "object"
+    },
     "merge-request": {
       "description": "gitlab: merge request IID (default: $CI_MERGE_REQUEST_IID)",
       "type": "number"
