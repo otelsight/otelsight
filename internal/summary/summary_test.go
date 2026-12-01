@@ -217,9 +217,11 @@ func TestRetryConnection(t *testing.T) {
 	}
 }
 
+// TestSleep never waits: a zero timer fires at once, and a cancelled context
+// returns before an hour long one.
 func TestSleep(t *testing.T) {
 	ctx := context.Background()
-	if err := realSleep(ctx, time.Millisecond); err != nil {
+	if err := realSleep(ctx, 0); err != nil {
 		t.Error(err)
 	}
 	done, cancel := context.WithCancel(ctx)
