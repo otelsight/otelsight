@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -26,7 +25,7 @@ const summaryMarker = "<!-- otelsight-summary -->"
 // withSummary puts a model written paragraph above the diff table of doc. It
 // returns doc unchanged, with the reason, when there is no key, no table or the
 // call fails: a summary never changes a result.
-func withSummary(ctx context.Context, doc string, diffArgs []string, model string) (string, error) {
+func withSummary(ctx context.Context, doc, reportJSON, model string) (string, error) {
 	key := os.Getenv("ANTHROPIC_API_KEY")
 	if key == "" {
 		return doc, errors.New("ANTHROPIC_API_KEY is not set")
@@ -35,11 +34,11 @@ func withSummary(ctx context.Context, doc string, diffArgs []string, model strin
 	if at < 0 {
 		return doc, errors.New("the diff has no table to summarize")
 	}
-	var out, errb bytes.Buffer
-	if code := Execute(ctx, diffArgs, &out, &errb); code == ExitUsage {
-		return doc, fmt.Errorf("diff --format json: %s", strings.TrimSpace(errb.String()))
+	raw, err := os.ReadFile(reportJSON)
+	if err != nil {
+		return doc, err
 	}
-	report, err := summaryInput(out.Bytes())
+	report, err := summaryInput(raw)
 	if err != nil {
 		return doc, err
 	}
@@ -64,7 +63,7 @@ func withSummary(ctx context.Context, doc string, diffArgs []string, model strin
 func summaryInput(diffJSON []byte) ([]byte, error) {
 	var rep diff.Report
 	if err := json.Unmarshal(diffJSON, &rep); err != nil {
-		return nil, fmt.Errorf("diff --format json: %w", err)
+		return nil, fmt.Errorf("diff JSON: %w", err)
 	}
 	for i := range rep.Pipelines {
 		rep.Pipelines[i].Examples = nil

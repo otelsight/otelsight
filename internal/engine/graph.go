@@ -34,7 +34,9 @@ type Graph struct {
 	sinks      map[pipeline.ID]*sink
 	components []component.Component // creation order: downstream first
 	volatile   fixture.Options
-	flushers   []*flusher // timed components, creation order: downstream first
+	// flushAt maps a timed connector's last created instance, in components, to
+	// its flusher: shutdown flushes it there, after everything upstream stopped.
+	flushAt map[int]*flusher
 }
 
 type sink struct {
@@ -258,7 +260,6 @@ func (b *builder) connector(id component.ID, pid pipeline.ID, in fixture.Signal)
 	if sched, ok := timed[id.Type().String()]; ok {
 		fl = &flusher{id: id, clock: clockwork.NewFakeClockAt(FlushEpoch), schedule: sched(cfg), done: make(chan error, len(downstream))}
 		ctx = clockwork.AddToContext(ctx, fl.clock)
-		b.g.flushers = append(b.g.flushers, fl)
 	}
 	var next []any
 	for _, out := range []fixture.Signal{fixture.Logs, fixture.Traces, fixture.Metrics} {
@@ -277,6 +278,12 @@ func (b *builder) connector(id component.ID, pid pipeline.ID, in fixture.Signal)
 		}
 		b.g.components = append(b.g.components, c)
 		next = append(next, c)
+	}
+	if fl != nil {
+		if b.g.flushAt == nil {
+			b.g.flushAt = map[int]*flusher{}
+		}
+		b.g.flushAt[len(b.g.components)-1] = fl
 	}
 	var c any = &fanout{next: next}
 	b.conns[key] = c
@@ -362,15 +369,19 @@ func (g *Graph) Run(ctx context.Context, in []fixture.Data, opts fixture.Options
 			errs = append(errs, fmt.Errorf("fixture object %d: %w", i+1, err))
 		}
 	}
-	// Upstream first, so a flush reaches downstream timed components before
-	// they flush in turn.
-	for _, v := range slices.Backward(g.flushers) {
-		if err := v.flush(ctx); err != nil {
-			errs = append(errs, err)
+	// Shut down upstream first, like the Collector. A timed connector flushes
+	// just before its own shutdown: by then everything upstream has stopped and
+	// delivered what it held (tail_sampling decides pending traces on shutdown),
+	// and its flush still reaches downstream components that are running.
+	for i, c := range slices.Backward(g.components) {
+		if fl := g.flushAt[i]; fl != nil {
+			if err := fl.flush(ctx); err != nil {
+				errs = append(errs, err)
+			}
 		}
-	}
-	if err := shutdown(ctx, g.components); err != nil {
-		errs = append(errs, err)
+		if err := c.Shutdown(ctx); err != nil {
+			errs = append(errs, fmt.Errorf("shutdown: %w", err))
+		}
 	}
 	if err := errors.Join(errs...); err != nil {
 		return nil, err

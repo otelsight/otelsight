@@ -158,7 +158,7 @@ func validate(root *cobra.Command, raw map[string]any) error {
 func flagNames(c *cobra.Command) string {
 	var names []string
 	c.Flags().VisitAll(func(f *pflag.Flag) {
-		if f.Name != "help" && f.Name != "settings" {
+		if f.Name != "help" && f.Name != "settings" && !f.Hidden {
 			names = append(names, f.Name)
 		}
 	})

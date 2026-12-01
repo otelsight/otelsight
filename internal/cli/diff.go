@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 
@@ -21,6 +22,7 @@ type diffFlags struct {
 	monthlyInput                                       string
 	ignoreObservedTime                                 bool
 	collectorVersion                                   string
+	jsonOut                                            string // report's --summary reads the same run
 }
 
 func newDiff() *cobra.Command {
@@ -47,6 +49,8 @@ func newDiff() *cobra.Command {
 	fl.Float64Var(&f.volumeFactor, "volume-factor", 0, "how many times a month of production traffic is larger than the fixtures (0: the volume otelsight record measured for each fixture, else 1)")
 	fl.StringArrayVar(&f.exporterCosts, "exporter-cost", nil, "price per GB for one exporter, by ID or type, like awss3/archive=0.02 (repeatable; others cost --cost-per-gb)")
 	fl.StringVar(&f.monthlyInput, "monthly-input", "", "OTLP the pipelines receive a month, like 50TB, or per signal, like logs=40TB,traces=8TB,metrics=2TB: the fixtures stand for that traffic (instead of --volume-factor)")
+	fl.StringVar(&f.jsonOut, "json-out", "", "also write the report as JSON to this file")
+	_ = fl.MarkHidden("json-out") // internal: otelsight report --summary
 	fl.BoolVar(&f.ignoreObservedTime, "ignore-observed-time", true, "drop log records' observed timestamps before comparing")
 	fl.StringVar(&f.collectorVersion, "collector-version", "", "the Collector release the config runs on, or its builder manifest: a note when otelsight's differs")
 	return cmd
@@ -129,12 +133,18 @@ func doDiff(cmd *cobra.Command, f diffFlags) error {
 	if note != "" {
 		rep.Notes = append(rep.Notes, note)
 	}
-	return report(cmd, rep, f.format, rules)
+	return report(cmd, rep, f.format, rules, f.jsonOut)
 }
 
-// report prints a diff report and applies --fail-on rules.
-func report(cmd *cobra.Command, rep *diff.Report, format string, rules []diff.Rule) error {
+// report prints a diff report and applies --fail-on rules; with jsonOut it
+// also writes the JSON report there.
+func report(cmd *cobra.Command, rep *diff.Report, format string, rules []diff.Rule, jsonOut string) error {
 	failedRules := rep.Apply(rules)
+	if jsonOut != "" {
+		if err := os.WriteFile(jsonOut, []byte(rep.JSON()), 0o600); err != nil {
+			return usage(err)
+		}
+	}
 	out := cmd.OutOrStdout()
 	switch format {
 	case "markdown":

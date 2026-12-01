@@ -248,3 +248,10 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   `misspell`, `misspell-correction`, `modernize`, `govulncheck`, `test-twice`; govulncheck runs in
   CI, and `go.mod` pins `toolchain go1.26.11` because 1.26.0 carried 36 standard library
   vulnerabilities into CI and releases.
+- 2026-12-01: **Third review round (Copilot on PR #1).** A timed connector (spanmetrics) now flushes
+  just before its own shutdown, after everything upstream has shut down: `tail_sampling`, which
+  decides pending traces on shutdown, used to deliver after the flush, and its spans never became
+  metrics. `capture` measures the input's time span before sampling and dedup, so the window (and
+  the monthly volume) no longer shrinks with `--samples`. `report --summary` reads the JSON of the
+  diff it already ran (hidden `diff --json-out`) instead of running the diff twice. The Kubernetes
+  demo uses documentation values, and the fixture refresh PR takes an optional token so it runs CI.

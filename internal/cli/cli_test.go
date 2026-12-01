@@ -259,6 +259,17 @@ func TestCapture(t *testing.T) {
 	if err != nil || v == nil || v.RecordsReceived != 60 || v.RecordsKept != 8 || v.WindowSeconds <= 0 {
 		t.Errorf("volume from timestamps: %+v %v", v, err)
 	}
+	// The window is the whole input's span, the same with and without sampling and dedup.
+	full := filepath.Join(dir, "full.json")
+	otelsight(t, "capture", "--input", in, "-o", full).want(t, 0)
+	if all, _ := fixture.ReadVolume(full); all == nil || all.WindowSeconds != v.WindowSeconds {
+		t.Errorf("window after sampling %v, of the whole input %+v", v.WindowSeconds, all)
+	}
+	sampled := filepath.Join(dir, "one-sample.json")
+	otelsight(t, "capture", "--input", in, "--samples", "1", "-o", sampled).want(t, 0)
+	if one, _ := fixture.ReadVolume(sampled); one == nil || one.WindowSeconds != v.WindowSeconds {
+		t.Errorf("one sample kept: window %+v, want %v", one, v.WindowSeconds)
+	}
 	gzOut := filepath.Join(dir, "fixture.otlp.json.gz")
 	otelsight(t, "capture", "--input", in, "--window", "10m", "-o", gzOut).want(t, 0, "volume         ", "over 10m0s (from --window)")
 	if ps, err := fixture.ReadFile(gzOut); err != nil || len(ps) == 0 {

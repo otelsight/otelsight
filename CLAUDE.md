@@ -84,7 +84,7 @@ test/repo/             CLAUDE.md budget and links, dashes, schema vs Go types
 - **`redaction` `blocked_values` masks log bodies too**, not only attributes.
 - **`logdedup` stamps `time.Now`** and flushes on Shutdown: the engine collects sinks after
   shutting down, and its timestamps are masked. **`spanmetrics` flushes on a ticker**: it runs on
-  a fake clock from the create context, flushed after the fixture (`timed`, decisions 9).
+  a fake clock from the create context, flushed at shutdown once upstream has stopped (`timed`, decisions 9).
 - **Build order is downstream first**, so `Start` runs downstream first and `Shutdown` in
   reverse (upstream first), like the Collector.
 - **`routing` needs a router consumer:** connectors always get `connector.New*Router`.

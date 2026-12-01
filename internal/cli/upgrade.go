@@ -100,7 +100,7 @@ func doUpgrade(cmd *cobra.Command, path string, f upgradeFlags) error {
 	if err != nil {
 		return usage(err)
 	}
-	return report(cmd, rep, f.format, rules)
+	return report(cmd, rep, f.format, rules, "")
 }
 
 func newOutputs() *cobra.Command {

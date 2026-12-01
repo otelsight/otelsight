@@ -280,3 +280,34 @@ func TestFlushDownstreamError(t *testing.T) {
 		t.Errorf("run: %v", err)
 	}
 }
+
+// TestFlushAfterUpstreamShutdown: tail_sampling holds traces until its
+// shutdown decides them; spanmetrics after it must flush only then, or the
+// sampled spans never become metrics.
+func TestFlushAfterUpstreamShutdown(t *testing.T) {
+	yaml := `
+processors:
+  tail_sampling:
+    decision_wait: 30s
+    policies: [{name: all, type: always_sample}]
+connectors:
+  spanmetrics: {aggregation_temporality: AGGREGATION_TEMPORALITY_DELTA}
+service:
+  pipelines:
+    traces:
+      processors: [tail_sampling]
+      exporters: [spanmetrics]
+    metrics/red:
+      receivers: [spanmetrics]
+`
+	out := run(t, yaml, "traces", fixture.Traces, spansJSON, Default())
+	var calls []point
+	for _, p := range points(out["metrics/red"]) {
+		if p.name == "traces.span.metrics.calls" {
+			calls = append(calls, p)
+		}
+	}
+	if len(calls) != 1 || calls[0].value != "1" {
+		t.Errorf("calls from the sampled span: %+v (all: %+v)", calls, points(out["metrics/red"]))
+	}
+}

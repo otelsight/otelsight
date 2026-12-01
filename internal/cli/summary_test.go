@@ -1,9 +1,11 @@
 package cli
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -73,10 +75,38 @@ func TestReportSummary(t *testing.T) {
 func TestWithSummaryErrors(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "k")
 	doc := "x\n| Pipeline | y"
-	if got, err := withSummary(t.Context(), doc, []string{"diff", "--bogus"}, ""); got != doc || err == nil || !strings.HasPrefix(err.Error(), "diff --format json: error: unknown flag: --bogus") {
+	dir := t.TempDir()
+	if got, err := withSummary(t.Context(), doc, filepath.Join(dir, "missing.json"), ""); got != doc || !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("%q %v", got, err)
 	}
-	if got, err := withSummary(t.Context(), doc, []string{"version"}, ""); got != doc || err == nil || !strings.HasPrefix(err.Error(), "diff --format json: invalid character") {
+	bad := write(t, filepath.Join(dir, "bad.json"), "not json")
+	if got, err := withSummary(t.Context(), doc, bad, ""); got != doc || err == nil || !strings.HasPrefix(err.Error(), "diff JSON: invalid character") {
 		t.Errorf("%q %v", got, err)
+	}
+}
+
+// TestReportSummaryOneDiff: --summary reads the JSON of the diff the report
+// already ran; a temp dir it cannot make leaves the report without a summary.
+func TestReportSummaryOneDiff(t *testing.T) {
+	t.Setenv(SettingsEnv, "")
+	dir := gitExample(t)
+	chdir(t, dir)
+	var body string
+	fakeClaude(t, `{"stop_reason":"end_turn","content":[{"type":"text","text":"ok"}]}`, &body)
+	defer func() { mkdirTemp = os.MkdirTemp }() //nolint:usetesting // resets the seam to the real function
+	mkdirTemp = func(string, string) (string, error) { return "", errors.New("no temp dir") }
+	r := otelsight(t, "report", "--base", "HEAD", "--config", "collector.yaml", "--fixtures", "fixtures/*.otlp.json", "--pii-check=false", "--summary")
+	r.want(t, 0, "no summary: no temp dir")
+	if body != "" {
+		t.Errorf("called the API without a report: %s", body)
+	}
+	// The hidden flag writes the JSON next to the chosen format; a bad path is a usage error.
+	otelsight(t, "diff", "--base", "HEAD", "--config", "collector.yaml", "--fixtures", "fixtures/*.otlp.json", "--json-out", filepath.Join(dir, "no", "x.json")).
+		want(t, 2, "no/x.json")
+	out := filepath.Join(dir, "d.json")
+	otelsight(t, "diff", "--base", "HEAD", "--config", "collector.yaml", "--fixtures", "fixtures/*.otlp.json", "--format", "markdown", "--json-out", out).
+		want(t, 0, "<!-- otelsight-diff -->")
+	if b, _ := os.ReadFile(out); !strings.Contains(string(b), `"pipelines"`) {
+		t.Errorf("json-out: %s", b)
 	}
 }

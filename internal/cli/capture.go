@@ -63,13 +63,15 @@ func doCapture(cmd *cobra.Command, f captureFlags) error {
 		return usage(err)
 	}
 	received, _ := in.Data() // read from a fixture file, so it converts
-	doc, s := capture.Run(in, opts)
-	if err := os.WriteFile(f.output, fixture.Compress(f.output, doc.Lines()), 0o644); err != nil {
-		return usage(err)
-	}
+	// Measure the input before capture: sampling and dedup keep fewer records
+	// (in place), and the window is how long all of them took to produce.
 	window, basis := f.window, "--window"
 	if window <= 0 {
 		window, basis = in.TimeSpan(), "the first and last record timestamps"
+	}
+	doc, s := capture.Run(in, opts)
+	if err := os.WriteFile(f.output, fixture.Compress(f.output, doc.Lines()), 0o644); err != nil {
+		return usage(err)
 	}
 	out := cmd.OutOrStdout()
 	fmt.Fprintf(out, "records in     %d\n", s.In)

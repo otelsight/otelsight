@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -79,6 +80,19 @@ func doReport(cmd *cobra.Command, f reportFlags) error {
 
 	args := append([]string{"diff", "--format", "markdown"}, common...)
 	args = append(args, forwarded(cmd, reportForward...)...)
+	// --summary reads the JSON of this same diff run, not a second one.
+	var reportJSON string
+	var summaryErr error
+	if f.summary {
+		dir, err := mkdirTemp("", "otelsight-report-")
+		if err != nil {
+			summaryErr = err
+		} else {
+			defer func() { _ = os.RemoveAll(dir) }()
+			reportJSON = filepath.Join(dir, "diff.json")
+			args = append(args, "--json-out", reportJSON)
+		}
+	}
 	var out, errb bytes.Buffer
 	code := Execute(cmd.Context(), args, &out, &errb)
 	_, _ = stderr.Write(errb.Bytes())
@@ -95,7 +109,10 @@ func doReport(cmd *cobra.Command, f reportFlags) error {
 	}
 
 	if f.summary {
-		doc, err := withSummary(cmd.Context(), b.String(), append(append([]string{"diff", "--format", "json"}, common...), forwarded(cmd, reportForward...)...), f.summaryModel)
+		doc, err := b.String(), summaryErr
+		if err == nil {
+			doc, err = withSummary(cmd.Context(), doc, reportJSON, f.summaryModel)
+		}
 		if err != nil {
 			fmt.Fprintf(stderr, "otelsight: report: no summary: %v\n", err)
 		}
