@@ -237,7 +237,7 @@ func TestFlushErrors(t *testing.T) {
 
 func TestNotifier(t *testing.T) {
 	ctx := context.Background()
-	done := make(chan struct{}, 1)
+	done := make(chan error, 1)
 	bad := &fake{cfg: &fakeConfig{ConsumeErr: true}}
 	n := &notifier{next: bad, done: done}
 	if n.Capabilities().MutatesData {
@@ -254,5 +254,29 @@ func TestNotifier(t *testing.T) {
 	}
 	if len(done) != 1 {
 		t.Errorf("signals queued %d, want 1 (extra ones are dropped)", len(done))
+	}
+	if err := <-done; !errContains(err, "consume failed") {
+		t.Errorf("signal carries %v, want the consume error", err)
+	}
+}
+
+// TestFlushDownstreamError: the ticker drops its consumer's error, like
+// spanmetrics; the run still fails.
+func TestFlushDownstreamError(t *testing.T) {
+	withTicker(t)
+	var order []string
+	var mu sync.Mutex
+	r := tickerRegistry(&order, &mu)
+	for typ, f := range fakeRegistry().Processors {
+		r.Processors[typ] = f
+	}
+	yaml := "processors:\n  fake: {consume_err: true}\nconnectors:\n  ticker: {}\nservice:\n  pipelines:\n    traces:\n      exporters: [ticker]\n" +
+		"    traces/out:\n      receivers: [ticker]\n      processors: [fake]\n"
+	g, err := Build(context.Background(), load(t, yaml), "traces", r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.Run(context.Background(), data(t, fixture.Traces, tracesJSON), fixture.Options{}); !errContains(err, "connector ticker: its flush failed downstream: consume failed") {
+		t.Errorf("run: %v", err)
 	}
 }

@@ -256,7 +256,7 @@ func (b *builder) connector(id component.ID, pid pipeline.ID, in fixture.Signal)
 	ctx := b.ctx
 	var fl *flusher
 	if sched, ok := timed[id.Type().String()]; ok {
-		fl = &flusher{id: id, clock: clockwork.NewFakeClockAt(FlushEpoch), schedule: sched(cfg), done: make(chan struct{}, len(downstream))}
+		fl = &flusher{id: id, clock: clockwork.NewFakeClockAt(FlushEpoch), schedule: sched(cfg), done: make(chan error, len(downstream))}
 		ctx = clockwork.AddToContext(ctx, fl.clock)
 		b.g.flushers = append(b.g.flushers, fl)
 	}

@@ -237,13 +237,19 @@ func TestScan(t *testing.T) {
 	for _, c := range Scan(d, rules) {
 		got[c.Rule] = c.N
 	}
-	want := map[string]int{"default:sensitive-key": 1, "default:email": 1, "default:ipv4": 1}
+	// user.id is plaintext under a hash rule: capture would hash it, so it counts.
+	want := map[string]int{"hash:user.id": 1, "default:sensitive-key": 1, "default:email": 1, "default:ipv4": 1}
 	if len(got) != len(want) {
 		t.Errorf("scan %v, want %v", got, want)
 	}
 	for k, v := range want {
 		if got[k] != v {
 			t.Errorf("%s: %d, want %d (all %v)", k, got[k], v, got)
+		}
+	}
+	for _, v := range []string{"3f2a9c1b7d4e", "[REDACTED]", "ana@example.com"} {
+		if got := Scan(doc(t, `{"key":"user.id","value":{"stringValue":"`+v+`"}}`, `"ok"`), []Rule{hash}); len(got) != 0 {
+			t.Errorf("hashed, redacted or documentation value %q counted: %v", v, got)
 		}
 	}
 	if d.Records()[0].Attrs(fixture.RecordLevel)["db.password"] != "hunter2" {

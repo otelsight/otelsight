@@ -68,11 +68,18 @@ func ReadVolume(path string) (*Volume, error) {
 var timeKeys = []string{"timeUnixNano", "observedTimeUnixNano", "startTimeUnixNano", "endTimeUnixNano"}
 
 // TimeSpan is the time between the earliest and the latest record
-// timestamp: an estimate of how long the telemetry took to produce.
+// timestamp: an estimate of how long the telemetry took to produce. A metric
+// point's start time is when its aggregation began (often process start for a
+// cumulative sum), not when it was recorded, so metrics use their observation
+// times only.
 func (d Doc) TimeSpan() time.Duration {
+	keys := timeKeys
+	if d.Signal == Metrics {
+		keys = timeKeys[:2]
+	}
 	var lo, hi uint64
 	for _, r := range d.Records() {
-		for _, k := range timeKeys {
+		for _, k := range keys {
 			var ts uint64
 			if _, err := fmt.Sscan(fmt.Sprint(r.Item[k]), &ts); err != nil || ts == 0 {
 				continue

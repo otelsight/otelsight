@@ -51,7 +51,9 @@ func ParseManifest(b []byte) (Manifest, error) {
 		Exporters  []manifestComponent `yaml:"exporters"`
 		Extensions []manifestComponent `yaml:"extensions"`
 	}
-	_ = yaml.NewDecoder(bytes.NewReader(b)).Decode(&raw) // FromManifest decoded it already
+	if err := yaml.NewDecoder(bytes.NewReader(b)).Decode(&raw); err != nil {
+		return Manifest{}, fmt.Errorf("builder manifest: %w", err)
+	}
 	m := Manifest{Release: release, Name: raw.Dist.Name, Ignored: len(raw.Receivers) + len(raw.Exporters) + len(raw.Extensions)}
 	for kind, list := range map[string][]manifestComponent{"processor": raw.Processors, "connector": raw.Connectors} {
 		for _, c := range list {

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const logsLine = `{"resourceLogs":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"checkout"}},{"key":"k8s.pod.name","value":{"stringValue":"p1"}}]},"scopeLogs":[{"scope":{"name":"s"},"logRecords":[{"timeUnixNano":"2","observedTimeUnixNano":"3","severityNumber":9,"body":{"stringValue":"b"},"attributes":[{"key":"z","value":{"stringValue":"1"}},{"key":"a","value":{"intValue":"5"}}]},{"timeUnixNano":"1","body":{"stringValue":"a"}}]}]}]}`
@@ -370,6 +371,14 @@ func TestTimeSpan(t *testing.T) {
 	}
 	if got := mustDoc(t, Traces, tracesLine).TimeSpan(); got != 1 {
 		t.Errorf("traces TimeSpan = %d", got)
+	}
+	// Two exports a minute apart of a cumulative sum that began an hour
+	// earlier: the window is the minute, not the hour.
+	cum := `{"resourceMetrics":[{"scopeMetrics":[{"metrics":[{"name":"requests","sum":{"aggregationTemporality":2,"dataPoints":[` +
+		`{"startTimeUnixNano":"1000000000000","timeUnixNano":"4600000000000","asInt":"1"},` +
+		`{"startTimeUnixNano":"1000000000000","timeUnixNano":"4660000000000","asInt":"2"}]}}]}]}]}`
+	if got := mustDoc(t, Metrics, cum).TimeSpan(); got != time.Minute {
+		t.Errorf("cumulative metrics TimeSpan = %s, want 1m", got)
 	}
 	if got := Empty(Logs).TimeSpan(); got != 0 {
 		t.Errorf("empty TimeSpan = %d", got)

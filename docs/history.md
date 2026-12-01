@@ -213,3 +213,10 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   without it are unchanged, and on any error is left out with a log line. No model id in the code
   (rule 13): the default is the newest model the Models API lists for the key, `--summary-model`
   picks another.
+- 2026-12-01: **Review fixes (Copilot on PR #1).** A timed flush returns the downstream error the
+  connector drops (spanmetrics logs it), so a failing processor after it fails the run; metric
+  points' `startTimeUnixNano` no longer widens the inferred capture window (a cumulative sum's start
+  is process start); the PII scan counts a plaintext value under a `hash:` rule (hashed, redacted
+  and documentation values pass); `ParseBytes` refuses a size that overflows once scaled; a
+  malformed builder manifest is an error, not an empty import; each Action install gets its own
+  directory; the release passes `HOMEBREW_TAP_TOKEN` to goreleaser.

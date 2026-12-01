@@ -18,8 +18,8 @@ case "$(uname -m)" in
 esac
 
 repo="${OTELSIGHT_REPO:-otelsight/otelsight}"
-dir="$RUNNER_TEMP/otelsight-bin"
-mkdir -p "$dir"
+# One directory per install: two steps of a job may ask for different versions.
+dir=$(mktemp -d "$RUNNER_TEMP/otelsight-bin.XXXXXX")
 tag=()
 if [[ "${INPUT_VERSION:-latest}" != "latest" ]]; then
   tag=("$INPUT_VERSION")

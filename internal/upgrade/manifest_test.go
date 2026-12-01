@@ -36,7 +36,8 @@ func TestParseManifest(t *testing.T) {
 	}
 	for in, want := range map[string]string{
 		"connectors: []\n": "no dist::otelcol_version",
-		"dist: {otelcol_version: 0.1.0}\nprocessors: [{gomod: example.com/x}]\n": `processor "example.com/x": gomod needs a module and a version`,
+		"dist: {otelcol_version: 0.1.0}\nprocessors: [{gomod: example.com/x}]\n":                                                      `processor "example.com/x": gomod needs a module and a version`,
+		"dist: {otelcol_version: 0.1.0, name: [a]}\nprocessors: [{gomod: example.com/x v1.0.0, import: [example.com/x/processor]}]\n": "builder manifest: yaml: unmarshal errors",
 	} {
 		if _, err := ParseManifest([]byte(in)); !errContains(err, want) {
 			t.Errorf("ParseManifest(%q) = %v", in, err)

@@ -29,7 +29,7 @@ func TestParseBytes(t *testing.T) {
 			t.Errorf("ParseBytes(%q) = %v, %v; want %v", in, got, err, want)
 		}
 	}
-	for _, in := range []string{"", "TB", "50XB", "-1TB", "0", "1e999", "five GB"} {
+	for _, in := range []string{"", "TB", "50XB", "-1TB", "0", "1e999", "1e308TB", "five GB"} {
 		if _, err := ParseBytes(in); err == nil || !strings.Contains(err.Error(), "want a positive number") {
 			t.Errorf("ParseBytes(%q) = %v", in, err)
 		}

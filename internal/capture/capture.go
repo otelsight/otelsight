@@ -306,12 +306,13 @@ func (rd *redactor) kept(key string) bool {
 
 // replacement is a key rule's value: [REDACTED], or the first 12 hex
 // characters of an HMAC-SHA256 (keyed) or SHA-256 of the value, stable
-// across runs. In a scan, hash rules leave values as they are.
+// across runs. In a scan, a value already in that form (or redacted, or a
+// documentation value) passes, and anything else counts: capture would hash it.
 func (rd *redactor) replacement(r Rule, val map[string]any) map[string]any {
 	if !r.Hash {
 		return map[string]any{"stringValue": Redacted}
 	}
-	if rd.scan {
+	if s := fixture.ValueString(val); rd.scan && (hashed.MatchString(s) || s == Redacted || Synthetic(s)) {
 		return val
 	}
 	var sum []byte
@@ -386,6 +387,9 @@ func (rd *redactor) regex(i int, r Rule, s string) string {
 var synthetic = regexp.MustCompile(`(?i)(@(?:[a-z0-9-]+\.)*(?:example\.(?:com|org|net)|[a-z0-9-]+\.(?:example|test|invalid))$)` +
 	`|^(?:192\.0\.2|198\.51\.100|203\.0\.113)\.\d{1,3}$` +
 	`|^2001:0?db8:`)
+
+// hashed is the form of a hash rule's output.
+var hashed = regexp.MustCompile(`^[0-9a-f]{12}$`)
 
 // Synthetic reports whether a value is reserved for documentation.
 func Synthetic(v string) bool { return synthetic.MatchString(v) }

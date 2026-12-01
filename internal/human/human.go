@@ -54,7 +54,7 @@ func ParseBytes(s string) (float64, error) {
 	}
 	v, err := strconv.ParseFloat(num, 64)
 	mult, ok := sizeUnits[strings.ToLower(unit)]
-	if err != nil || !ok || v <= 0 || math.IsInf(v, 0) {
+	if err != nil || !ok || v <= 0 || math.IsInf(v*mult, 0) {
 		return 0, fmt.Errorf("size %q: want a positive number with an optional unit, like 50TB or 800GiB", s)
 	}
 	return v * mult, nil
