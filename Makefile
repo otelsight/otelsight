@@ -111,8 +111,9 @@ cover: ## coverage, unit and e2e merged; fails below 100%
 	rm -rf $(COVER_DIR) && mkdir -p $(COVER_DIR)/unit $(COVER_DIR)/e2e
 	OTELSIGHT_E2E_COVERDIR=$(COVER_DIR)/e2e go test -cover -coverpkg=$(PKG) ./... -args -test.gocoverdir=$(COVER_DIR)/unit
 	go tool covdata textfmt -i=$(COVER_DIR)/unit,$(COVER_DIR)/e2e -o $(COVER_DIR)/merged.out
-	@go tool cover -func=$(COVER_DIR)/merged.out | awk '/100.0%/ {next} {print} END {}' | grep -v '^total' || true
-	@go tool cover -func=$(COVER_DIR)/merged.out | tail -1 | tee /dev/stderr | grep -q '100.0%' || (echo "coverage is below 100%" >&2; exit 1)
+	@go tool cover -func=$(COVER_DIR)/merged.out | tail -1
+	@# The total rounds (99.97% prints 100.0%), so every block must be covered: list any that is not.
+	@awk 'NR > 1 && $$NF == 0 {print "not covered: " $$1; n++} END {if (n) {print "coverage is below 100%"; exit 1}}' $(COVER_DIR)/merged.out >&2
 
 build: ## the otelsight binary (BIN=path to put it elsewhere)
 	go build -o $(BIN) ./cmd/otelsight

@@ -12,7 +12,7 @@ Flags you would pass on every run (prices, volume, rules, paths) can live in
 # Top level: a flag for every command that has it.
 cost-per-gb: 0.30
 monthly-input: 50TB
-exporter-cost: [awss3/archive=0.02, debug=0]
+exporter-cost: [awss3/archive=0.02, debug=0, 'awss3=storage:0.023,retention:90d,requests:0.005']
 redact-config: otel/otelsight-redact.yaml
 
 # A section: flags for one command only; they win over the top level.

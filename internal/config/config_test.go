@@ -107,6 +107,7 @@ func TestLoadErrors(t *testing.T) {
 		{"no pipelines", "receivers: {}\n", "service::pipelines is missing", nil},
 		{"bad processor id", "processors:\n  'bad type': {}\nservice: {pipelines: {}}\n", `processors "bad type"`, nil},
 		{"bad connector id", "connectors:\n  'bad type': {}\nservice: {pipelines: {}}\n", `connectors "bad type"`, nil},
+		{"bad exporter id", "exporters:\n  'bad type': {}\nservice: {pipelines: {}}\n", `exporters "bad type"`, nil},
 		{"bad pipeline id", "service:\n  pipelines:\n    nosignal: {}\n", `pipeline "nosignal"`, nil},
 		{"bad processor ref", "service:\n  pipelines:\n    logs:\n      processors: ['bad type']\n", "pipeline logs processors", nil},
 	} {

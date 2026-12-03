@@ -176,6 +176,12 @@ func (r *Report) details(sb *strings.Builder, p Pipeline) {
 	}
 	if r.Cost.Enabled() {
 		fmt.Fprintf(sb, "- **Monthly cost:** %s\n", cost)
+		if parts := p.parts(); len(parts) > 0 {
+			sb.WriteString("- **Cost by part:**\n")
+			for _, x := range parts {
+				fmt.Fprintf(sb, "  - %s: %s\n", x.label("`"), partChange(x, "→"))
+			}
+		}
 	}
 	if line := exportersLine(p, "`"); line != "" {
 		fmt.Fprintf(sb, "- **Exported by:** %s\n", line)

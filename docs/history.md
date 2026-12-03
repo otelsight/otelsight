@@ -264,3 +264,14 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   example workflow also runs when `otelsight.settings.yaml` changes; `docs/fanout.md` says what a
   full recorder queue does to the shared receivers; `docs/helm.md` shows two ways to diff rendered
   charts that compare against a real base.
+- 2026-12-03: **Cost model by part** (owner: look at how open source cost tools price, to be more
+  accurate). Three conventions taken from them, no code: a month is 730 hours (8760 / 12; it was 30
+  days, so measured volumes were 1.4% low); a price is a list of components, each a monthly quantity
+  times a rate; rates can be tiered, and tiers apply to the total before each user pays its share.
+  `--exporter-cost` keeps `id=price` (ingest per GB) and takes parts: `ingest`, `storage` with
+  `retention`, `egress` on bytes compressed with the exporter's own `compression` (measured with the
+  codecs the binary links; lz4 is noted and priced uncompressed), `requests` from the exporter's
+  `sending_queue::batch` (8192 records by default), `series` per 1,000, tiers (`0.50/10TB:0.25`, a
+  first price of 0 is a free allowance) and `unit:GiB`. The cost model turns on with exporter prices
+  alone. Reports break a multi-part cost down (`Cost by part`, `cost_components`); `--fail-on`
+  stays on the total. `config` now keeps exporter configs for this.

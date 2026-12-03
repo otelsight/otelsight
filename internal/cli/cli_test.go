@@ -176,7 +176,7 @@ func TestDiff(t *testing.T) {
 	// Each exporter's copy is priced; otlp_grpc at $0.60 doubles the $0.30 default.
 	cheap := otelsight(t, "diff", "--base-config", base, "--config", base, "--fixtures", all, "--format", "json", "--cost-per-gb", "0.30", "--monthly-input", "50TB")
 	dear := otelsight(t, "diff", "--base-config", base, "--config", base, "--fixtures", all, "--format", "json", "--cost-per-gb", "0.30", "--monthly-input", "50TB", "--exporter-cost", "otlp_grpc=$0.60, debug=0")
-	if !strings.Contains(cheap.stdout, `"cost_per_month": 6061.2`) || !strings.Contains(dear.stdout, `"cost_per_month": 12122.4`) || !strings.Contains(dear.stdout, `"otlp_grpc": 0.6`) {
+	if !strings.Contains(cheap.stdout, `"cost_per_month": 6061.2`) || !strings.Contains(dear.stdout, `"cost_per_month": 12122.4`) || !strings.Contains(dear.stdout, `"price": 0.6`) {
 		t.Errorf("exporter prices:\n%s", dear.stdout)
 	}
 	otelsight(t, "diff", "--base-config", base, "--config", filepath.Join(dir, "collector.no-health-filter.yaml"), "--fixtures", all, "--format", "markdown",
@@ -202,10 +202,10 @@ func TestDiff(t *testing.T) {
 		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--monthly-input", "logs=1TB,spans=2TB"}, `--monthly-input: signal "spans": want logs, traces or metrics`},
 		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--monthly-input", "logs=1TB,logs=2TB"}, "--monthly-input: signal logs is given twice"},
 		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--monthly-input", "logs=lots"}, `--monthly-input: logs: size "lots"`},
-		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--exporter-cost", "otlp_grpc"}, `--exporter-cost "otlp_grpc": want <exporter>=<price per GB>`},
-		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--exporter-cost", "a=cheap"}, `--exporter-cost "a=cheap"`},
+		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--exporter-cost", "otlp_grpc"}, `--exporter-cost "otlp_grpc": want <exporter>=<price per GB>, or`},
+		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--exporter-cost", "a=cheap"}, `--exporter-cost a: "cheap": want`},
 		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--exporter-cost", "=1"}, `--exporter-cost "=1"`},
-		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--exporter-cost", "a=-1"}, `--exporter-cost "a=-1"`},
+		{[]string{"--config", head, "--fixtures", fx, "--base-config", base, "--exporter-cost", "a=-1"}, `--exporter-cost a: "-1": want`},
 	} {
 		otelsight(t, append([]string{"diff"}, tc.args...)...).want(t, 2, tc.err)
 	}

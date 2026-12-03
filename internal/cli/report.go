@@ -50,7 +50,7 @@ func newReport() *cobra.Command {
 	fl.Float64("cost-per-gb", 0, "price of one GB of OTLP output, enables the cost model")
 	fl.Float64("volume-factor", 0, "how many times a month of production traffic is larger than the fixtures")
 	fl.String("monthly-input", "", "OTLP the pipelines receive a month, like 50TB, or per signal")
-	fl.StringArray("exporter-cost", nil, "price per GB for one exporter, by ID or type, repeatable")
+	fl.StringArray("exporter-cost", nil, "price of one exporter, by ID or type: per GB, or by part (see diff --exporter-cost), repeatable")
 	fl.String("collector-version", "", "the Collector release the config runs on: a note when otelsight's differs")
 	fl.StringArrayVar(&f.testFiles, "test-file", nil, "test file to run and report, repeatable")
 	fl.BoolVar(&f.pii, "pii-check", true, "scan the fixtures for personal or secret data")

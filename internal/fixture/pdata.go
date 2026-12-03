@@ -76,6 +76,21 @@ func (d Data) ProtoSize() int {
 	}
 }
 
+// Proto encodes the batch as one OTLP protobuf request. Marshaling valid
+// pdata does not fail, so the marshaler's error is not surfaced.
+func (d Data) Proto() []byte {
+	var b []byte
+	switch d.Signal {
+	case Logs:
+		b, _ = (&plog.ProtoMarshaler{}).MarshalLogs(d.Logs)
+	case Traces:
+		b, _ = (&ptrace.ProtoMarshaler{}).MarshalTraces(d.Traces)
+	default:
+		b, _ = (&pmetric.ProtoMarshaler{}).MarshalMetrics(d.Metrics)
+	}
+	return b
+}
+
 // Count is the number of records: log records, spans or metric data points.
 func (d Data) Count() int {
 	switch d.Signal {

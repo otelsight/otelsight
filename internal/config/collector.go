@@ -25,6 +25,7 @@ import (
 type Collector struct {
 	Processors map[component.ID]map[string]any
 	Connectors map[component.ID]map[string]any
+	Exporters  map[component.ID]map[string]any // what prices an export: compression, batch size
 	Pipelines  map[pipeline.ID]Pipeline
 	Source     string // where the config came from when the file is not a Collector config itself
 	Origin     Origin
@@ -122,6 +123,9 @@ func parse(raw map[string]any) (*Collector, error) {
 	if c.Connectors, err = components(raw, "connectors"); err != nil {
 		return nil, err
 	}
+	if c.Exporters, err = components(raw, "exporters"); err != nil {
+		return nil, err
+	}
 	service, _ := raw["service"].(map[string]any)
 	pipes, ok := service["pipelines"].(map[string]any)
 	if !ok {
@@ -198,5 +202,5 @@ func (c *Collector) PipelineNames() []string {
 // Empty is a config without components or pipelines: the base of a config
 // that is new.
 func Empty() *Collector {
-	return &Collector{Processors: map[component.ID]map[string]any{}, Connectors: map[component.ID]map[string]any{}, Pipelines: map[pipeline.ID]Pipeline{}}
+	return &Collector{Processors: map[component.ID]map[string]any{}, Connectors: map[component.ID]map[string]any{}, Exporters: map[component.ID]map[string]any{}, Pipelines: map[pipeline.ID]Pipeline{}}
 }

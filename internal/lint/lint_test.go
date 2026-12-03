@@ -174,6 +174,12 @@ service:
 	if _, err := Run(ctx, failing, []fixture.Named{named(t, logs(1))}, reg); err == nil || !strings.Contains(err.Error(), "fixture f.json") {
 		t.Errorf("run error: %v", err)
 	}
+	// A fixture whose objects are not all of its signal fails the first run, before any processor.
+	mixed := named(t, logs(1))
+	mixed.Payloads = append(mixed.Payloads, fixture.Payload{Signal: fixture.Traces, JSON: []byte(`{"resourceSpans":[]}`)})
+	if _, err := Run(ctx, load(t, "service: {pipelines: {logs: {}}}"), []fixture.Named{mixed}, reg); err == nil || !strings.Contains(err.Error(), "is traces but pipeline logs takes logs") {
+		t.Errorf("mixed fixture: %v", err)
+	}
 }
 
 func TestHelpers(t *testing.T) {

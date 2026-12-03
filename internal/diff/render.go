@@ -106,6 +106,9 @@ func (r *Report) Text() string {
 		if r.Cost.Enabled() && p.Base.Cost != p.Head.Cost {
 			fmt.Fprintf(&sb, "  cost change    %s%s a month\n", sign(p.Head.Cost-p.Base.Cost), money(math.Abs(p.Head.Cost-p.Base.Cost)))
 		}
+		for _, x := range p.parts() {
+			fmt.Fprintf(&sb, "  cost part      %s: %s\n", x.label(""), partChange(x, "->"))
+		}
 		if len(p.AttrsRemoved) > 0 {
 			fmt.Fprintf(&sb, "  attrs removed  %s\n", attrList(p.AttrsRemoved))
 		}
@@ -133,7 +136,11 @@ func (r *Report) Text() string {
 // costBasis says what the monthly cost stands on: the price, the volume, and
 // how the fixtures' few kB scale to a month of head output.
 func (r *Report) costBasis() string {
-	line := fmt.Sprintf("Monthly cost at %s per GB of OTLP output and %s", money(r.Cost.PerGB), r.Cost.basis())
+	price := money(r.Cost.PerGB) + " per GB of OTLP output"
+	if r.Cost.PerGB == 0 {
+		price = "the exporters' own prices"
+	}
+	line := fmt.Sprintf("Monthly cost at %s and %s", price, r.Cost.basis())
 	if r.Cost.InputBytes == 0 {
 		return line + "."
 	}
@@ -160,4 +167,81 @@ func deltaF(base, head float64) string {
 		return ""
 	}
 	return " (" + pctText(Pct(base, head)) + ")"
+}
+
+// part is one cost component of a pipeline, in base and head (nil where the
+// side does not bill it).
+type part struct {
+	name, exporter string
+	base, head     *Component
+}
+
+// parts pairs a pipeline's cost components across base and head, in order.
+// It is empty when the cost is one ingest price: the cost line says it all.
+func (p Pipeline) parts() []part {
+	var out []part
+	idx := map[string]int{}
+	plain := true
+	for side, cs := range [][]Component{p.Base.Components, p.Head.Components} {
+		for i := range cs {
+			c := &cs[i]
+			plain = plain && c.Name == "ingest"
+			k := c.Exporter + "\x00" + c.Name
+			j, ok := idx[k]
+			if !ok {
+				j = len(out)
+				idx[k] = j
+				out = append(out, part{name: c.Name, exporter: c.Exporter})
+			}
+			if side == 0 {
+				out[j].base = c
+			} else {
+				out[j].head = c
+			}
+		}
+	}
+	if plain && len(out) <= 1 {
+		return nil
+	}
+	return out
+}
+
+// label names a part: `storage (awss3/archive)`, with quote around the exporter.
+func (x part) label(quote string) string {
+	if x.exporter == "" {
+		return x.name
+	}
+	return x.name + " (" + quote + x.exporter + quote + ")"
+}
+
+// amount is a component's monthly quantity and cost: `27,900 GB, $8,370`.
+func amount(c *Component) string {
+	if c == nil {
+		return "none"
+	}
+	q, unit := c.Quantity, c.Unit
+	if n, ok := strings.CutPrefix(unit, "1k "); ok {
+		q, unit = q*1000, n
+	}
+	var s string
+	switch {
+	case q >= 100:
+		s = human.Count(int64(math.Round(q)))
+	case q == 0:
+		s = "0"
+	case q >= 0.01:
+		s = fmt.Sprintf("%.2f", q)
+	default:
+		s = "<0.01"
+	}
+	return s + " " + unit + ", " + money(c.Monthly)
+}
+
+// partChange is a part from base to head, or its one value when unchanged.
+func partChange(x part, arrow string) string {
+	b, h := amount(x.base), amount(x.head)
+	if b == h {
+		return h
+	}
+	return b + " " + arrow + " " + h
 }

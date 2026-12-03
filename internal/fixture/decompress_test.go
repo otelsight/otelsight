@@ -5,6 +5,9 @@ import (
 	"encoding/binary"
 	"strings"
 	"testing"
+
+	"go.opentelemetry.io/collector/pdata/pmetric"
+	"go.opentelemetry.io/collector/pdata/ptrace"
 )
 
 func frame(msgs ...[]byte) []byte {
@@ -75,6 +78,36 @@ func TestDecompressionLimit(t *testing.T) {
 	} {
 		if _, err := Parse(tc.in); err == nil || !strings.Contains(err.Error(), tc.err) {
 			t.Errorf("%s: %v, want %q", tc.name, err, tc.err)
+		}
+	}
+}
+
+func TestWireSize(t *testing.T) {
+	d, err := Decode(Logs, []byte(`{"resourceLogs":[{"resource":{},"scopeLogs":[{"scope":{},"logRecords":[`+
+		strings.Repeat(`{"body":{"stringValue":"GET /api/orders 200 in 12 ms"}},`, 50)+`{"body":{"stringValue":"end"}}]}]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := d.Proto()
+	if len(b) != d.ProtoSize() {
+		t.Fatalf("Proto is %d bytes, ProtoSize %d", len(b), d.ProtoSize())
+	}
+	for _, codec := range []string{"gzip", "zstd", "snappy", "deflate", "zlib"} {
+		if n, ok := WireSize(b, codec); !ok || n <= 0 || n >= len(b) {
+			t.Errorf("%s: %d of %d, %v", codec, n, len(b), ok)
+		}
+	}
+	for _, codec := range []string{"", "none"} {
+		if n, ok := WireSize(b, codec); !ok || n != len(b) {
+			t.Errorf("%q: %d", codec, n)
+		}
+	}
+	if n, ok := WireSize(b, "lz4"); ok || n != len(b) {
+		t.Errorf("lz4: %d %v", n, ok)
+	}
+	for _, d := range []Data{{Signal: Traces, Traces: ptrace.NewTraces()}, {Signal: Metrics, Metrics: pmetric.NewMetrics()}} {
+		if len(d.Proto()) != 0 {
+			t.Errorf("empty %s", d.Signal)
 		}
 	}
 }

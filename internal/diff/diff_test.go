@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.opentelemetry.io/collector/component"
+
 	"github.com/otelsight/otelsight/internal/config"
 	"github.com/otelsight/otelsight/internal/engine"
 	"github.com/otelsight/otelsight/internal/fixture"
@@ -199,8 +201,8 @@ func TestCost(t *testing.T) {
 		{auto, &fixture.Volume{}, 0.2},                   // unknown volume: 1x
 		{Cost{PerGB: 2, VolumeFactor: 3}, measured, 0.6}, // explicit wins
 	} {
-		if got := tc.c.MonthlyFor(1e8, fixture.Logs, tc.v); math.Abs(got-tc.want) > 1e-9 {
-			t.Errorf("MonthlyFor(%+v, %+v) = %v, want %v", tc.c, tc.v, got, tc.want)
+		if got := tc.c.monthlyBytes(1e8, fixture.Logs, tc.v) / 1e9 * tc.c.PerGB; math.Abs(got-tc.want) > 1e-9 {
+			t.Errorf("monthly cost(%+v, %+v) = %v, want %v", tc.c, tc.v, got, tc.want)
 		}
 	}
 	none, one := fixture.Named{}, fixture.Named{Volume: measured}
@@ -691,7 +693,7 @@ service:
     logs: {exporters: [otlp_grpc, awss3/archive]}
 `)
 	fx := []fixture.Named{named(t, "a.json", logRecords(4, 4, ""))}
-	opts := Options{Registry: engine.Default(), Cost: Cost{PerGB: 1, VolumeFactor: 1e6, Exporters: map[string]float64{"awss3": 0.25}}}
+	opts := Options{Registry: engine.Default(), Cost: Cost{PerGB: 1, VolumeFactor: 1e6, Exporters: map[string]Price{"awss3": {Ingest: Flat(0.25)}}}}
 	rep, err := Compare(ctx, base, head, fx, opts)
 	if err != nil {
 		t.Fatal(err)
@@ -711,18 +713,18 @@ service:
 	if !strings.Contains(md, "- **Exported by:** `otlp_grpc` → `awss3/archive`, `otlp_grpc`\n") || !strings.Contains(txt, "  exporters      otlp_grpc -> awss3/archive, otlp_grpc\n") {
 		t.Errorf("exporters line:\n%s\n%s", md, txt)
 	}
-	// An exporter's ID wins over its type; the cost model off still names the exporters.
-	c := Cost{PerGB: 1, Exporters: map[string]float64{"awss3": 0.25, "awss3/archive": 0.5}}
+	// An exporter's ID wins over its type, then PerGB; connectors ship nothing.
+	c := Cost{PerGB: 1, Exporters: map[string]Price{"awss3": {Ingest: Flat(0.25)}, "awss3/archive": {Ingest: Flat(0.5)}}}
 	p, _ := head.Pipeline("logs")
-	if price, names := c.pricing(head, p); price != 1.5 || len(names) != 2 {
-		t.Errorf("pricing = %v %v", price, names)
+	ids := shippers(head, p)
+	if len(ids) != 2 || c.price(ids[0]).Ingest[0].Price != 0.5 || c.price(ids[1]).Ingest[0].Price != 1 {
+		t.Errorf("shippers %v, prices %+v %+v", ids, c.price(ids[0]), c.price(ids[1]))
 	}
-	if price, names := (Cost{}).pricing(head, p); price != 0 || len(names) != 2 {
-		t.Errorf("cost off: %v %v", price, names)
+	if typ := (Cost{Exporters: c.Exporters}).price(component.MustNewID("awss3")); typ.Ingest[0].Price != 0.25 {
+		t.Errorf("by type: %+v", typ)
 	}
-	none, _ := load(t, "service: {pipelines: {logs: {}}}").Pipeline("logs")
-	if price, names := c.pricing(head, none); price != 1 || names != nil {
-		t.Errorf("no exporters: %v %v", price, names)
+	if fan, _ := base.Pipeline("logs/fanout"); shippers(base, fan) != nil {
+		t.Error("a connector is not a shipper")
 	}
 }
 
@@ -809,10 +811,10 @@ func TestMonthlyInputBySignal(t *testing.T) {
 	if c.basis() != "40.0 TB of OTLP logs received a month (traces: the measured volume, else 1x the fixtures)" {
 		t.Errorf("basis = %q", c.basis())
 	}
-	if got := c.MonthlyFor(int(size(logs)), fixture.Logs, nil); math.Abs(got-40000) > 1e-6 {
+	if got := c.monthlyBytes(int(size(logs)), fixture.Logs, nil) / 1e9; math.Abs(got-40000) > 1e-6 {
 		t.Errorf("logs: %v, want $40,000 (all input out at $1/GB)", got)
 	}
-	if got := c.MonthlyFor(1e9, fixture.Traces, nil); got != 1 {
+	if got := c.monthlyBytes(1e9, fixture.Traces, nil) / 1e9; got != 1 {
 		t.Errorf("traces fall back to 1x: %v", got)
 	}
 	both := Cost{PerGB: 1, MonthlyInputBy: map[string]float64{"logs": 4e13, "traces": 5e12}}.withBasis([]fixture.Named{logs, traces})

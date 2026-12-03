@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -47,7 +46,7 @@ func newDiff() *cobra.Command {
 	fl.StringArrayVar(&f.sets, "set", nil, "override a config value in both configs, like otelcol --set, repeatable")
 	fl.Float64Var(&f.costPerGB, "cost-per-gb", 0, "price of one GB of OTLP output, enables the cost model")
 	fl.Float64Var(&f.volumeFactor, "volume-factor", 0, "how many times a month of production traffic is larger than the fixtures (0: the volume otelsight record measured for each fixture, else 1)")
-	fl.StringArrayVar(&f.exporterCosts, "exporter-cost", nil, "price per GB for one exporter, by ID or type, like awss3/archive=0.02 (repeatable; others cost --cost-per-gb)")
+	fl.StringArrayVar(&f.exporterCosts, "exporter-cost", nil, "price of one exporter, by ID or type: per GB, like awss3/archive=0.02, or by part, like awss3=storage:0.023,retention:90d,requests:0.005 (repeatable; others cost --cost-per-gb; see docs/diff.md)")
 	fl.StringVar(&f.monthlyInput, "monthly-input", "", "OTLP the pipelines receive a month, like 50TB, or per signal, like logs=40TB,traces=8TB,metrics=2TB: the fixtures stand for that traffic (instead of --volume-factor)")
 	fl.StringVar(&f.jsonOut, "json-out", "", "also write the report as JSON to this file")
 	_ = fl.MarkHidden("json-out") // internal: otelsight report --summary
@@ -159,25 +158,6 @@ func report(cmd *cobra.Command, rep *diff.Report, format string, rules []diff.Ru
 		return failed()
 	}
 	return nil
-}
-
-// exporterPrices parses --exporter-cost values: <exporter id or type>=<price per GB>.
-func exporterPrices(vals []string) (map[string]float64, error) {
-	if len(vals) == 0 {
-		return nil, nil
-	}
-	out := map[string]float64{}
-	for _, v := range vals {
-		for item := range strings.SplitSeq(v, ",") {
-			name, price, ok := strings.Cut(strings.TrimSpace(item), "=")
-			p, err := strconv.ParseFloat(strings.TrimPrefix(strings.TrimSpace(price), "$"), 64)
-			if !ok || strings.TrimSpace(name) == "" || err != nil || p < 0 {
-				return nil, fmt.Errorf("--exporter-cost %q: want <exporter>=<price per GB>, like awss3/archive=0.02", item)
-			}
-			out[strings.TrimSpace(name)] = p
-		}
-	}
-	return out, nil
 }
 
 // monthlyInput parses --monthly-input: a size, or sizes per signal

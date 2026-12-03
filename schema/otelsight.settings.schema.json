@@ -329,7 +329,7 @@
           "type": "number"
         },
         "exporter-cost": {
-          "description": "price per GB for one exporter, by ID or type, like awss3/archive=0.02 (repeatable; others cost --cost-per-gb)",
+          "description": "price of one exporter, by ID or type: per GB, like awss3/archive=0.02, or by part, like awss3=storage:0.023,retention:90d,requests:0.005 (repeatable; others cost --cost-per-gb; see docs/diff.md)",
           "oneOf": [
             {
               "type": "string"
@@ -424,7 +424,7 @@
       ]
     },
     "exporter-cost": {
-      "description": "price per GB for one exporter, by ID or type, like awss3/archive=0.02 (repeatable; others cost --cost-per-gb)",
+      "description": "price of one exporter, by ID or type: per GB, like awss3/archive=0.02, or by part, like awss3=storage:0.023,retention:90d,requests:0.005 (repeatable; others cost --cost-per-gb; see docs/diff.md)",
       "oneOf": [
         {
           "type": "string"
@@ -978,7 +978,7 @@
           "type": "number"
         },
         "exporter-cost": {
-          "description": "price per GB for one exporter, by ID or type, repeatable",
+          "description": "price of one exporter, by ID or type: per GB, or by part (see diff --exporter-cost), repeatable",
           "oneOf": [
             {
               "type": "string"

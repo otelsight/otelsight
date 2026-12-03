@@ -2,12 +2,15 @@ package fixture
 
 import (
 	"bytes"
+	"compress/flate"
 	"compress/gzip"
+	"compress/zlib"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
 
+	"github.com/klauspost/compress/s2"
 	"github.com/klauspost/compress/zstd"
 )
 
@@ -112,4 +115,35 @@ func Compress(path string, b []byte) []byte {
 
 func hasSuffix(s, suffix string) bool {
 	return len(s) >= len(suffix) && s[len(s)-len(suffix):] == suffix
+}
+
+// WireSize is how many bytes b takes on the wire with a Collector exporter's
+// compression (configcompression names): gzip, zstd, snappy, deflate, zlib,
+// or none. ok is false for a codec it cannot measure (lz4, or unknown).
+func WireSize(b []byte, codec string) (n int, ok bool) {
+	switch codec {
+	case "", "none":
+		return len(b), true
+	case "gzip", "deflate", "zlib":
+		var buf bytes.Buffer
+		var w io.WriteCloser
+		switch codec {
+		case "gzip":
+			w = gzip.NewWriter(&buf)
+		case "deflate":
+			w, _ = flate.NewWriter(&buf, flate.DefaultCompression) // the default level is valid
+		default:
+			w = zlib.NewWriter(&buf)
+		}
+		_, _ = w.Write(b) // writes to a bytes.Buffer do not fail
+		_ = w.Close()
+		return buf.Len(), true
+	case "zstd":
+		e, _ := zstd.NewWriter(nil) // no options that can fail
+		defer e.Close()
+		return len(e.EncodeAll(b, nil)), true
+	case "snappy":
+		return len(s2.EncodeSnappy(nil, b)), true
+	}
+	return len(b), false
 }

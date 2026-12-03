@@ -203,3 +203,13 @@ Choices made where the spec left room, simplest option first.
     goldens and fixtures into the user's repository (0644 is intended) and runs git, go and the
     user's own build by design. The Makefile follows contrib's targets too: `misspell` (docs
     included, part of `lint`), `modernize`, `govulncheck` (part of `check`), `test-twice`.
+49. **Cost is priced by part, on quantities otelsight measures** (owner asked to compare with open
+    source cost tools). A month is 730 hours, the cloud billing convention. An exporter's price is a
+    list of parts (ingest, storage x retention, egress, requests, series), each a quantity a month
+    times a flat or tiered rate; GB means 10^9 bytes unless `unit:GiB`. Egress uses the output
+    compressed with the exporter's own codec, requests its configured batch: both come from the
+    config and the fixtures, not from a guess. Tiers apply to an exporter's total over all
+    pipelines, each paying its share at the blended rate. No live price lookups and no vendor price
+    tables in code: prices drift and output must stay byte-stable; the docs show examples only.
+    Series are priced as the fixtures have them, not scaled: series do not grow with traffic the
+    way bytes do.

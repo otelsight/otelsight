@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 
@@ -54,6 +55,11 @@ type Side struct {
 	// Exporters are the exporters that ship the output; each copy is priced.
 	// Connectors are left out: what they pass on is priced downstream.
 	Exporters []string `json:"exporters,omitempty"`
+	// Components break Cost down by exporter and what it bills.
+	Components []Component `json:"cost_components,omitempty"`
+
+	usage []usage  // what each exporter ships a month, priced by settle
+	notes []string // for Report.Notes
 }
 
 // KeyCount is the distinct value count of one attribute key in base and head.
@@ -115,6 +121,7 @@ func Compare(ctx context.Context, base, head *config.Collector, fixtures []fixtu
 	}
 	opts.Cost = opts.Cost.withBasis(fixtures)
 	rep := &Report{Title: "otelsight diff", Cost: opts.Cost}
+	var notes []string
 	for _, name := range names {
 		var sig fixture.Signal
 		var in []fixture.Named
@@ -144,14 +151,26 @@ func Compare(ctx context.Context, base, head *config.Collector, fixtures []fixtu
 		}
 		p := Docs(name, recordsIn, bd, hd, opts.Cost)
 		// Per fixture, with each fixture's volume and the exporters' prices.
-		p.Base.Cost, p.Head.Cost = bs.Cost, hs.Cost
 		p.Base.MonthlyBytes, p.Head.MonthlyBytes = bs.MonthlyBytes, hs.MonthlyBytes
 		p.Base.Exporters, p.Head.Exporters = bs.Exporters, hs.Exporters
+		p.Base.usage, p.Head.usage = bs.usage, hs.usage
+		notes = append(append(notes, bs.notes...), hs.notes...)
 		if p.Status == StatusUnchanged && strings.Join(bs.Exporters, ",") != strings.Join(hs.Exporters, ",") {
 			p.Status = StatusChanged
 		}
 		rep.Pipelines = append(rep.Pipelines, p)
 	}
+	if opts.Cost.Enabled() {
+		var base, head []*Side
+		for i := range rep.Pipelines {
+			base = append(base, &rep.Pipelines[i].Base)
+			head = append(head, &rep.Pipelines[i].Head)
+		}
+		settle(base)
+		settle(head)
+	}
+	sort.Strings(notes)
+	rep.Notes = slices.Compact(notes)
 	return rep, nil
 }
 
@@ -192,19 +211,20 @@ func pipelines(base, head *config.Collector, sel []string) ([]string, error) {
 }
 
 // side runs the fixtures through one config, merges the outputs and sums
-// the monthly output and cost: the merged output, at the fixtures' volume
-// (weighted by each one's output), the cost once per exporter that ships it. The Side holds Cost,
-// MonthlyBytes and Exporters. A pipeline missing from the config yields nil.
+// what each exporter ships a month: the merged output at the fixtures'
+// volume (weighted by each one's output), as OTLP bytes, compressed bytes,
+// export requests and series. The Side holds MonthlyBytes, Exporters and the
+// usage settle prices. A pipeline missing from the config yields nil.
 func side(ctx context.Context, c *config.Collector, name string, sig fixture.Signal, in []fixture.Named, opts Options) (*fixture.Doc, Side, error) {
 	var s Side
 	p, err := c.Pipeline(name)
 	if err != nil {
 		return nil, s, nil
 	}
-	price, exporters := opts.Cost.pricing(c, p)
-	s.Exporters = exporters
-	priced := opts.Cost
-	priced.PerGB = price
+	ids := shippers(c, p)
+	for _, id := range ids {
+		s.Exporters = append(s.Exporters, id.String())
+	}
 	var docs []fixture.Doc
 	raw, scaled := 0, 0.0 // each fixture's output bytes, and at its volume
 	for _, f := range in {
@@ -220,16 +240,42 @@ func side(ctx context.Context, c *config.Collector, name string, sig fixture.Sig
 		docs = append(docs, out[name])
 		bytes := measure(out[name], Cost{}).Bytes
 		raw += bytes
-		scaled += priced.monthlyBytes(bytes, f.Signal, f.Volume)
+		scaled += opts.Cost.monthlyBytes(bytes, f.Signal, f.Volume)
 	}
 	d := fixture.Concat(sig, docs...).Normalize(opts.Fixture)
 	// The merged output is what the report shows (and what a batch ships):
 	// scale it by the fixtures' volume factor, weighted by their output.
+	scale := 0.0
 	if raw > 0 {
-		s.MonthlyBytes = float64(measure(d, Cost{}).Bytes) * scaled / float64(raw)
-		if priced.Enabled() {
-			s.Cost = s.MonthlyBytes / 1e9 * price
+		scale = scaled / float64(raw)
+	}
+	m := measure(d, Cost{})
+	s.MonthlyBytes = float64(m.Bytes) * scale
+	if !opts.Cost.Enabled() {
+		return &d, s, nil
+	}
+	data, _ := d.Data() // a normalized doc always converts
+	proto := data.Proto()
+	if len(p.Exporters) == 0 { // a partial config: the output counts once, at PerGB
+		s.usage = []usage{{price: Price{Ingest: Flat(opts.Cost.PerGB)}, bytes: s.MonthlyBytes}}
+		return &d, s, nil
+	}
+	for _, id := range ids {
+		cfg := c.Exporters[id]
+		codec := compression(id, cfg)
+		wire, ok := fixture.WireSize(proto, codec)
+		if !ok {
+			s.notes = append(s.notes, unmeasured(id, codec))
 		}
+		size, byBytes := batch(cfg)
+		requests := float64(m.Records) * scale / size
+		if byBytes {
+			requests = s.MonthlyBytes / size
+		}
+		s.usage = append(s.usage, usage{
+			exporter: id.String(), price: opts.Cost.price(id),
+			bytes: s.MonthlyBytes, wire: float64(wire) * scale, requests: requests, series: m.Series,
+		})
 	}
 	return &d, s, nil
 }

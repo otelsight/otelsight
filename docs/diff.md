@@ -52,12 +52,12 @@ The volume factor is how many times a month of production traffic is larger than
   `--monthly-input logs=40TB,traces=8TB,metrics=2TB`. Each signal's fixtures then stand for that
   signal's traffic; a signal you leave out uses its measured volume, else 1x;
 - `--volume-factor N` sets the factor itself for every fixture (fixtures of one minute of one replica:
-  60 x 24 x 30 = 43200);
+  60 x 730 = 43800, a month being 730 hours as cloud price lists count it);
 - without it, each fixture recorded by [`otelsight record`](record.md) uses its measured volume (its
   `.volume.json` file), and other fixtures count once.
 
-Amounts from $1,000 up are whole dollars with thousands separators. Without `--cost-per-gb` the cost
-columns and rules are off.
+Amounts from $1,000 up are whole dollars with thousands separators. Without `--cost-per-gb` or
+`--exporter-cost` the cost columns and rules are off.
 
 ### How a few kB become thousands of dollars
 
@@ -82,6 +82,41 @@ repeatable or comma-separated), and the rest cost `--cost-per-gb`:
 ```sh
 otelsight diff ... --cost-per-gb 0.30 --exporter-cost awss3/archive=0.02 --exporter-cost debug=0
 ```
+
+### Price by part: storage, egress, requests, series and tiers
+
+A destination rarely bills one price per GB. Give an exporter its price list instead, part by part;
+the parts it leaves out cost nothing:
+
+```sh
+otelsight diff ... --cost-per-gb 0.30 \
+  --exporter-cost 'otlp_grpc/vendor=ingest:0.50/10TB:0.30/50TB:0.25,egress:0.09' \
+  --exporter-cost 'awss3=storage:0.023,retention:90d,requests:0.005,unit:GiB' \
+  --exporter-cost 'prometheusremotewrite=series:0/10k:0.10'
+```
+
+| part | per | quantity a month |
+|---|---|---|
+| `ingest` | GB | the OTLP output (protobuf, uncompressed), what `--cost-per-gb` prices |
+| `storage` | GB-month | the output kept `retention` (like `30d` or `720h`): a month of output x retention / 730 hours |
+| `egress` | GB | the output on the wire, compressed with the exporter's `compression` (gzip by default for `otlp_grpc` and `otlp_http`, none for the others) |
+| `requests` | 1,000 requests | records out / the exporter's batch (`sending_queue::batch::min_size`, in records or, with the `bytes` sizer, bytes; 8192 records by default) |
+| `series` | 1,000 series | distinct series out (metrics), as the fixtures have them: not scaled by the volume |
+
+- **Tiers:** `0.50/10TB:0.30/50TB:0.25` is $0.50 per GB up to 10 TB a month, $0.30 up to 50 TB, $0.25
+  above. A first price of 0 is a free allowance (`series:0/10k:0.10`: the first 10,000 series free).
+  Byte parts take sizes, `requests` and `series` take counts (`10k`, `1M`). An exporter's tiers apply
+  to what it ships over every pipeline, and each pipeline pays its share at the blended rate.
+- **`unit:GiB`** reads the GB above as 2^30 bytes, as AWS bills; the default is 10^9.
+- **Egress is measured, not guessed:** otelsight compresses the output with the exporter's codec
+  (gzip, zstd, snappy, deflate, zlib). The fixtures' output is one batch, and a production batch of
+  thousands of records compresses at least as well. For a codec it cannot reproduce (`lz4`), the
+  report says so in a note and prices egress on uncompressed bytes.
+- A plain number, `awss3/archive=0.02`, is still the `ingest` price per GB.
+
+With more than one part, the report breaks each pipeline's cost down (`Cost by part`, and `cost part`
+lines in text): quantity and amount per part and exporter, base to head. The JSON carries the same
+as `cost_components`.
 
 Connectors are not exporters here: what a pipeline passes to `routing`, `forward` or `count` is
 priced in the pipelines they feed, so nothing is counted twice. When a change adds or removes an

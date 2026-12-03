@@ -9,8 +9,9 @@ import (
 	"time"
 )
 
-// Month is the length of the month that monthly estimates use: 30 days.
-const Month = 30 * 24 * time.Hour
+// Month is the length of the month that monthly estimates use: the average
+// month, 8760 hours a year over 12, as cloud price lists bill it.
+const Month = 730 * time.Hour
 
 // VolumeSuffix is appended to a fixture's path for its volume file.
 const VolumeSuffix = ".volume.json"

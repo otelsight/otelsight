@@ -40,7 +40,7 @@ logs     received 48,210 records (31.2 MB) in 5m0s, kept 200: fixtures/recorded.
 ## Measured cost in diff
 
 `diff` and the Action read a fixture's volume file: monthly volume = output bytes x (records received
-/ records kept) x (30 days / window). An explicit `--volume-factor` wins; fixtures without a volume
+/ records kept) x (730 hours / window: the average month). An explicit `--volume-factor` wins; fixtures without a volume
 file count once (1x). The report says which basis it used.
 
 ## Not flaky by design
