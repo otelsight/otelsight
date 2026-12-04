@@ -49,7 +49,7 @@ built with (v0.166.0 today). This page says, for each one, how much a passing di
 
 Receivers and exporters are read from the config (exporters decide what is priced) but never run:
 a passing diff shows what the pipelines output, not that it is delivered. Queues, retries, memory
-and network behaviour are out of scope.
+and network behavior are out of scope.
 
 A processor or connector missing from these tables is unsupported. [Adding a
 processor](adding-a-processor.md) describes how to add one; [`otelsight build`](build.md) builds an
