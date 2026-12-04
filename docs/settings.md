@@ -19,7 +19,7 @@ redact-config: otel/otelsight-redact.yaml
 diff:
   config: otel/collector.yaml
   fixtures: otel/fixtures/*.otlp.json
-  fail-on: [cost-up>$1000, drop>30%, series-up>50%]
+  fail-on: [errors-down>0%, cost-up>$1000, drop>30%, series-up>50%]
 lint:
   fixtures: otel/fixtures/*
   strict: true

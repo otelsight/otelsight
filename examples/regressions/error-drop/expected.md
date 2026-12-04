@@ -5,13 +5,13 @@
 
 > [!WARNING]
 > **2 fail-on rules triggered**
-> - metrics/red: records out fell 66.7% (more than 10%)
-> - traces: records out fell 13.0% (more than 10%)
+> - metrics/red: error records out fell 100.0% (more than 0%)
+> - traces: error records out fell 100.0% (more than 0%)
 
 > [!IMPORTANT]
 > **Review before merging**
-> - **Telemetry loss** in `metrics/red`: records out 12 → 4 (-67%)
-> - **Telemetry loss** in `traces`: records out 69 → 60 (-13%), error spans 3 → 0
+> - **Errors lost** in `metrics/red`: error data points 4 → 0
+> - **Errors lost** in `traces`: error spans 3 → 0
 > - **Attributes removed** in `traces`: record `db.operation.name`, `db.system.name`, `error.type`, `server.address`
 
 | Pipeline | Records out | Output size | Series out |
@@ -20,6 +20,8 @@
 | traces | 69 → 60 (-13%) | 17.1 kB → 15.3 kB (-10%) |  |
 
 <sub>Simulated: `spanmetrics` on a fake clock. Receivers and exporters are not run: this shows what the pipelines output, not that it is delivered.</sub>
+
+<sub>Fixtures: curated `checkout.otlp.json`.</sub>
 
 <details><summary><b>metrics/red</b>: 8 records dropped, 1 record changed</summary>
 

@@ -10,7 +10,7 @@ monthly-input: 50TB                     # or per signal: [logs=40TB, traces=8TB,
 exporter-cost: [awss3/archive=0.02]    # optional: exporters priced differently
 
 diff:
-  # drop, grow, bytes-up, bytes-down, series-up, series-down (>N%), cost-up,
-  # cost-down (>N% or >$N a month), cardinality, attrs-added, attrs-removed,
-  # changed, added, removed.
-  fail-on: [drop>30%, cost-up>$1000, cardinality, attrs-removed]
+  # drop, grow, errors-up, errors-down, bytes-up, bytes-down, series-up,
+  # series-down (>N%), cost-up, cost-down (>N% or >$N a month), cardinality,
+  # attrs-added, attrs-removed, changed, added, removed.
+  fail-on: [errors-down>0%, series-up>50%, cardinality, removed, cost-up>$1000]

@@ -27,7 +27,8 @@ Exit 1. The comment ([`cardinality/expected.md`](cardinality/expected.md)):
 > [!IMPORTANT]
 > **Review before merging**
 > - **High cardinality** in `metrics/red`: `user.id` (record) went from 0 to 60 distinct values
-> - **More series** in `metrics/red`: 6 → 124 (+1967%)
+
+and the `series-up>50%` rule fails it: series out 6 → 124 (+1967%).
 
 ## 2. Error spans dropped silently
 
@@ -39,15 +40,15 @@ RED metrics built from them.
 ```sh
 otelsight diff --base-config base.yaml --config error-drop/collector.yaml \
   --fixtures fixtures/checkout.otlp.json \
-  --fail-on 'drop>10%' --format markdown
+  --fail-on 'errors-down>0%' --format markdown
 ```
 
 Exit 1. The comment ([`error-drop/expected.md`](error-drop/expected.md)):
 
 > [!IMPORTANT]
 > **Review before merging**
-> - **Telemetry loss** in `metrics/red`: records out 12 → 4 (-67%)
-> - **Telemetry loss** in `traces`: records out 69 → 60 (-13%), error spans 3 → 0
+> - **Errors lost** in `metrics/red`: error data points 4 → 0
+> - **Errors lost** in `traces`: error spans 3 → 0
 > - **Attributes removed** in `traces`: record `db.operation.name`, `db.system.name`, `error.type`, `server.address`
 
 ## In a pull request

@@ -114,13 +114,17 @@ func doInit(cmd *cobra.Command, f initFlags) error {
 		}
 		fmt.Fprintf(out, "wrote %s\n", filepath.Join(filepath.Dir(f.out), r.Snapshot.Path))
 	}
-	fmt.Fprintln(out, "next: replace the sample data with your own, add expect: checks, and review the golden files")
+	fmt.Fprintln(out, "next: the fixtures are synthetic samples. Replace them with real traffic:\n"+
+		"  otelsight record --out-dir <dir>   # an OTLP receiver: point a Collector or an SDK at it\n"+
+		"  otelsight capture --input <file exporter output> -o <fixture>\n"+
+		"then add expect: checks and review the golden files")
 	return nil
 }
 
-// starterFailOn are the --fail-on rules init writes: telemetry lost, series
-// multiplied, a high-cardinality attribute.
-const starterFailOn = "[drop>10%, series-up>50%, cardinality]"
+// starterFailOn are the --fail-on rules init writes: error records lost,
+// series multiplied, a high-cardinality attribute, a pipeline removed. A
+// record drop alone is left out: filtering on purpose is not a regression.
+const starterFailOn = "[errors-down>0%, series-up>50%, cardinality, removed]"
 
 // checkoutStep is the pinned checkout of the workflow init writes, the same
 // as examples/workflows/otelsight.yml (a test keeps them in step).
@@ -146,7 +150,8 @@ func starter(out io.Writer, f initFlags, fixtures map[string][]byte) error {
 	}
 	dir := filepath.Join(filepath.Dir(f.out), "fixtures")
 	for _, name := range slices.Sorted(maps.Keys(fixtures)) {
-		if err := write(filepath.Join(dir, name), fixtures[name]); err != nil {
+		b := append([]byte(fixture.SyntheticMarker+" written by otelsight init: made-up data, replace it with real traffic\n"), fixtures[name]...)
+		if err := write(filepath.Join(dir, name), b); err != nil {
 			return err
 		}
 	}
@@ -163,8 +168,9 @@ func starter(out io.Writer, f initFlags, fixtures map[string][]byte) error {
 		"fixtures: " + strconv.Quote(fx+"/*.yaml") + " # recordings (otelsight record) are *.otlp.json: widen the glob\n" +
 		"report:\n  test-file: [" + strconv.Quote(test) + "]\n" +
 		"diff:\n" +
-		"  # Fail a pull request that loses telemetry, multiplies metric series or adds a\n" +
-		"  # high-cardinality attribute. The cost model is opt-in: see cost-per-gb.\n" +
+		"  # Fail a pull request that loses error spans or logs, multiplies metric series,\n" +
+		"  # adds a high-cardinality attribute or removes a pipeline. Add drop>N% to fail\n" +
+		"  # on any record loss. The cost model is opt-in: see cost-per-gb.\n" +
 		"  fail-on: " + starterFailOn + "\n"
 	if err := write(SettingsFile, []byte(settings)); err != nil {
 		return err

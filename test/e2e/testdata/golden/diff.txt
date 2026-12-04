@@ -1,7 +1,7 @@
 otelsight diff
 
 review before merging:
-  - Telemetry loss in logs/app: records out 14 -> 2 (-86%), error logs 2 -> 0
+  - Errors lost in logs/app: error logs 2 -> 0
   - Attributes removed in logs/app: record http.request.method, http.response.status_code, order.id, url.path, user.email
 
 logs/app: changed (28 records in)
@@ -13,3 +13,4 @@ logs/app: changed (28 records in)
 traces: skipped, no fixture of its signal
 
 Simulated: memory_limiter passed through. Receivers and exporters are not run: this shows what the pipelines output, not that it is delivered.
+Fixtures: curated mixed.otlp.json.

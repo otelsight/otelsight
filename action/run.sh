@@ -13,8 +13,60 @@ if [[ -n "${INPUT_SETTINGS:-}" ]]; then
   export OTELSIGHT_SETTINGS="$INPUT_SETTINGS"
 fi
 
-if [[ -z "$INPUT_BASE" ]]; then
-  echo "::error::no base ref: set the base input or run on pull_request" >&2
+# Check the inputs before anything runs: every problem is reported at once,
+# with the input that causes it and the fix, in the log and the job summary.
+problems=()
+problem() { problems+=("$1"); }
+exists() { [[ -e "${1%%#*}" ]]; } # a Helm values path may carry #<selector>
+
+if [[ -z "${INPUT_BASE:-}" ]]; then
+  problem "no base ref: set the base input or run on pull_request"
+fi
+if [[ -n "${INPUT_SETTINGS:-}" ]] && ! exists "$INPUT_SETTINGS"; then
+  problem "settings: $INPUT_SETTINGS does not exist (paths are relative to the repository root)"
+fi
+if [[ -n "${INPUT_CONFIG:-}" ]] && ! exists "$INPUT_CONFIG"; then
+  problem "config: $INPUT_CONFIG does not exist (paths are relative to the repository root)"
+fi
+if [[ -z "${INPUT_CONFIG:-}" && -z "${INPUT_SETTINGS:-}" && ! -e otelsight.settings.yaml ]]; then
+  problem "no config: set the config input, or commit an otelsight.settings.yaml (otelsight init --config <collector.yaml> --ci github writes one)"
+fi
+if [[ -n "${INPUT_FIXTURES:-}" ]] && ! compgen -G "$INPUT_FIXTURES" >/dev/null; then
+  problem "fixtures: no file matches $INPUT_FIXTURES"
+fi
+for input in PII_CHECK SUMMARY; do
+  value="INPUT_$input"
+  if [[ -n "${!value:-}" && "${!value}" != "true" && "${!value}" != "false" ]]; then
+    name="${input,,}"
+    problem "${name//_/-}: want true or false, got ${!value}"
+  fi
+done
+for input in COST_PER_GB VOLUME_FACTOR; do
+  value="INPUT_$input"
+  if [[ -n "${!value:-}" && ! "${!value}" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+    name="${input,,}"
+    problem "${name//_/-}: want a non-negative number, got ${!value}"
+  fi
+done
+if [[ -n "${INPUT_REDACT_CONFIG:-}" ]] && ! exists "$INPUT_REDACT_CONFIG"; then
+  problem "redact-config: $INPUT_REDACT_CONFIG does not exist"
+fi
+while IFS= read -r file; do
+  file="${file#"${file%%[![:space:]]*}"}"
+  if [[ -n "$file" ]] && ! exists "$file"; then
+    problem "test-files: $file does not exist"
+  fi
+done <<<"${INPUT_TEST_FILES:-}"
+if [[ "${INPUT_SUMMARY:-false}" == "true" && -z "${ANTHROPIC_API_KEY:-}" ]]; then
+  echo "::warning::summary is true but anthropic-api-key is empty: the comment has no summary" >&2
+fi
+if ((${#problems[@]} > 0)); then
+  {
+    echo "### otelsight: the Action inputs need fixing"
+    echo
+    for p in "${problems[@]}"; do echo "- $p"; done
+  } >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
+  for p in "${problems[@]}"; do echo "::error::otelsight: $p" >&2; done
   exit 2
 fi
 

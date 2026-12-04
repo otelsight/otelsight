@@ -256,7 +256,7 @@ func TestCapture(t *testing.T) {
 		}
 	}
 	v, err := fixture.ReadVolume(out)
-	if err != nil || v == nil || v.RecordsReceived != 60 || v.RecordsKept != 8 || v.WindowSeconds <= 0 {
+	if err != nil || v == nil || v.RecordsReceived != 60 || v.RecordsKept != 8 || v.WindowSeconds <= 0 || v.Source != "capture" || len(v.RecordedAt) != len("2006-01-02") {
 		t.Errorf("volume from timestamps: %+v %v", v, err)
 	}
 	// The window is the whole input's span, the same with and without sampling and dedup.

@@ -1,10 +1,10 @@
 ---
-title: "otelsight diff: what a Collector config change costs"
-description: "otelsight diff compares two OpenTelemetry Collector configs on the same telemetry: records, bytes, attributes, cardinality and monthly cost, with fail-on rules."
+title: "otelsight diff: what a Collector config change does"
+description: "otelsight diff compares two OpenTelemetry Collector configs on the same telemetry: errors lost, series, cardinality, attributes and exposed data, with rules."
 ---
 # otelsight diff
 
-`otelsight diff` runs the same fixtures through two versions of a Collector config and reports what changed: records, bytes, attributes, series and the monthly cost.
+`otelsight diff` runs the same fixtures through two versions of a Collector config and reports what changed: records, error records, bytes, attributes, series, personal data in the output and, when priced, the monthly cost.
 
 ```
 otelsight diff --config <head> --fixtures <glob> (--base <git-ref> | --base-config <path>)
@@ -19,12 +19,17 @@ the pipelines that feed it, so a change to `spanmetrics` dimensions shows in its
 any other pipeline without fixtures is reported as skipped. Per pipeline the report has:
 
 - records in, records out (base vs head) and the change in percent;
+- error records out: spans with an error status, logs of severity ERROR or worse, and data points of
+  failed spans (the `status.code` of span metrics, or `otel.status_code`);
 - estimated output bytes: the OTLP protobuf size of the normalized output;
 - estimated monthly cost, with the cost model on;
 - attribute keys added and removed, per level (resource, scope, record);
 - per key, distinct values in base vs head, with a **cardinality warning** when the count grew more
   than 2x and is above 50;
-- records whose content changed, with up to 3 examples, and records dropped or new.
+- records whose content changed, with up to 3 examples, and records dropped or new;
+- values the default redaction rules catch in the output (the same rules as the
+  [PII scan](lint.md)): a rule that catches more in head than in base means the change exposes data,
+  for example by removing a redaction or attributes processor.
 
 Records are matched across versions by trace ID, span ID, timestamps and (for metrics) metric name,
 then by order among equal keys.
@@ -39,6 +44,23 @@ outside the repository are read as they are. `--base` needs `git` on the PATH; w
 base as a file with `--base-config`.
 
 `--pipeline` is repeatable; the default is every logs, traces and metrics pipeline in either config.
+
+## What the pull request comment shows
+
+1. A verdict line: how many pipelines changed and the records out (the cost change first when
+   priced).
+2. The `--fail-on` rules that triggered, if any.
+3. **Review before merging**, only when there is a regression, most harmful first: error records
+   lost, a pipeline removed, personal data newly exposed, high cardinality, attributes removed. A
+   change within bounds, like a filter that drops more records on purpose or a few more series, is
+   in the table and in the rules you set, not here, so the callout does not cry wolf.
+4. Notes, for example that the fixtures are synthetic samples from `otelsight init`.
+5. The table: records out, output size, and series out or monthly cost when they apply.
+6. Two footnotes: what was simulated (see the [compatibility matrix](compatibility.md)), and where
+   each fixture came from: `recorded` or `captured` with the day (from the `.volume.json` file
+   [`record`](record.md) and [`capture`](capture.md) write), `synthetic` (an `init` sample), or
+   `curated` (anything else). The day, not an age, keeps the comment byte-stable.
+7. One collapsed block per changed pipeline, then the footer.
 
 ## Cost model
 
@@ -161,6 +183,8 @@ A comma-separated list. `diff` exits 1 when any rule triggers and lists each vio
 
 | rule | triggers when |
 |---|---|
+| `errors-down>N%` | error records out fell more than N% (`errors-down>0%`: any error span, log or data point lost) |
+| `errors-up>N%` | error records out grew more than N% |
 | `drop>N%` | records out fell more than N% |
 | `grow>N%` | records out grew more than N% |
 | `bytes-up>N%` (or `bytes>N%`) | output bytes grew more than N% |
@@ -180,11 +204,14 @@ A comma-separated list. `diff` exits 1 when any rule triggers and lists each vio
 
 The measure rules skip pipelines that exist on one side only; use `added` and `removed` for those.
 The down rules catch the quiet failure (a filter that suddenly drops most data); the up rules catch
-the expensive one.
+the expensive one. `errors-down` is the sharpest of them: dropping health checks is a choice,
+dropping the failed requests is almost never one. `otelsight init` starts with
+`errors-down>0%, series-up>50%, cardinality, removed`; add `drop>N%` when every record matters.
 
 Examples:
 
 ```sh
+--fail-on 'errors-down>0%,cardinality,removed'      # never lose an error (init's default, with series-up>50%)
 --fail-on 'drop>30%,cardinality,attrs-removed'      # protect signal
 --fail-on 'cost-up>$100,bytes-up>20%'                # protect the budget
 --fail-on 'drop>10%,grow>10%,changed'                # this change must be a no-op

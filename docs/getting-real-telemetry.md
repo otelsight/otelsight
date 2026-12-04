@@ -29,6 +29,10 @@ where telemetry flows                    the repository               CI, on eve
 | No new ports allowed | a temporary `file` exporter, then `otelsight capture` | see [capture](capture.md) |
 | Fixtures that should stay current | the [refresh workflow](https://github.com/otelsight/otelsight/blob/main/examples/workflows/refresh-fixtures.yml): record in staging, open a PR | a self-hosted runner with `kubectl` |
 
+Every pull request comment says where its fixtures came from: `recorded` or `captured` with the day
+(the `source` and `recorded_at` fields of the `.volume.json` file), `synthetic` for the samples
+`otelsight init` writes, `curated` for anything else. A date months old is the cue to refresh.
+
 ### Kubernetes, step by step
 
 ```sh

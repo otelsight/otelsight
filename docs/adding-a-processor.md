@@ -13,6 +13,9 @@ processor "spanmetrics" (type spanmetrics) is not supported by otelsight; to add
 ```
 
 otelsight never skips a component silently: the output would not be what the Collector produces.
+The [compatibility matrix](compatibility.md) lists what is supported today. A new type needs a row
+there (a test checks it), marked **verified** only once an example pipeline runs it in the
+differential test.
 
 ## Steps
 

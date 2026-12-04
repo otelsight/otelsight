@@ -11,7 +11,6 @@
 > [!IMPORTANT]
 > **Review before merging**
 > - **High cardinality** in `metrics/red`: `user.id` (record) went from 0 to 60 distinct values
-> - **More series** in `metrics/red`: 6 → 124 (+1967%)
 
 | Pipeline | Records out | Output size | Series out |
 |---|--:|--:|--:|
@@ -19,6 +18,8 @@
 | traces | 69 | 17.1 kB |  |
 
 <sub>Simulated: `spanmetrics` on a fake clock. Receivers and exporters are not run: this shows what the pipelines output, not that it is delivered.</sub>
+
+<sub>Fixtures: curated `checkout.otlp.json`.</sub>
 
 <details><summary><b>metrics/red</b>: 236 new records, 12 records changed, 1 attribute added</summary>
 

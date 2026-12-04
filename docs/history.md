@@ -302,3 +302,24 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
     `getting-started` is the five minute path; `overview` says what runs, what is simulated, what is
     checked against the Collector and what is estimated. The landing page's search title and
     description drop cost; its hero lives in `otelsight/otelsight.io`, outside this repository.
+- 2026-12-04: **Pre-launch trust pass** (owner, after a second round of outside reviews; decision
+  51). Owner calls: `errors-down>0%` replaces `drop>10%` in init's rules; no `passthrough:` setting;
+  everything stays in this repository.
+  - **Errors.** `errors-down` and `errors-up` rules (two-sided, rule 11). Error records now include
+    data points of failed spans (`status.code` `STATUS_CODE_ERROR`, `otel.status_code` `ERROR`), so
+    the regressions demo flags the RED metrics' error series (4 to 0), not only the error spans.
+  - **Callout.** "Review before merging" lists regressions only: errors lost, a pipeline removed,
+    personal data newly exposed (the default redaction rules scanned on both outputs: more values
+    caught in head), high cardinality, attributes removed. Record drops and series growth stay in
+    the table and the rules.
+  - **Provenance.** `record` and `capture` write `source` and `recorded_at` into `.volume.json`;
+    `init` samples start with `# otelsight: synthetic sample`. The comment's footnote names each
+    fixture as recorded or captured (with the day), curated or synthetic, and synthetic samples add
+    a note; `init` prints the commands that replace them.
+  - **Compatibility matrix.** `docs/compatibility.md`, one row per registered type: verified, runs
+    or simulated. `test/differential` checks every type has a row and that verified means the
+    differential cases run it.
+  - **Action.** `run.sh` checks every input before running (paths, globs, booleans, numbers, base,
+    a config or settings file) and lists all problems at once, in annotations and the job summary.
+  - **Docs.** The hosted service left the roadmap. Still open: the landing page hero in
+    `otelsight/otelsight.io` shows the cost comment.

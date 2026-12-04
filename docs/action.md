@@ -6,21 +6,29 @@ description: "The otelsight GitHub Action tests OpenTelemetry Collector config c
 
 `action.yml` is a composite action. On a pull request it:
 
-1. downloads the otelsight release binary (or uses `binary:`);
-2. writes the report with `otelsight report`: the diff of `config` between the PR base and head on
+1. checks the inputs before anything runs: a missing config, settings, redaction policy or test
+   file, a fixtures glob that matches nothing, a boolean that is not `true`/`false`, a price that is
+   not a number, no base ref, or no config at all (it points at `otelsight init`). Every problem is
+   listed at once as an `::error::` annotation and in the job summary, and the step stops with exit 2;
+2. downloads the otelsight release binary (or uses `binary:`);
+3. writes the report with `otelsight report`: the diff of `config` between the PR base and head on
    `fixtures`, a collapsed result block per file of `test-files`, and the PII scan;
-3. posts it with `otelsight comment github`. With the default `behavior: update` it edits the comment
+4. posts it with `otelsight comment github`. With the default `behavior: update` it edits the comment
    that starts with `<!-- otelsight-diff -->`, so a PR never gets a second one;
-4. fails the step if a `fail-on` rule triggered or a test failed (after commenting).
+5. fails the step if a `fail-on` rule triggered or a test failed (after commenting).
 
 The same two commands run in any CI; on GitLab, see [GitLab](gitlab.md).
 
 The comment is written to read on a phone; its title carries the otelsight logo:
 
-- the verdict first: the monthly estimate change (📈 or 📉), how many pipelines changed and the records out;
+- the verdict first: how many pipelines changed and the records out (the monthly estimate change,
+  📈 or 📉, first when priced);
 - a warning callout listing triggered `fail-on` rules;
-- a narrow table (pipeline, records out, output size in kB or MB, monthly cost), with 🆕 and 🗑️ for added and removed pipelines;
-- high cardinality warnings as a short list;
+- "Review before merging", only for regressions: error records lost, a pipeline removed, personal
+  data newly exposed, high cardinality, attributes removed;
+- a narrow table (pipeline, records out, output size in kB or MB, series out or monthly cost), with
+  🆕 and 🗑️ for added and removed pipelines;
+- what was simulated and where each fixture came from (recorded, captured, curated or synthetic);
 - one collapsed block per changed pipeline whose summary says what happened ("24 records dropped,
   5 attributes removed"), with attributes grouped by level;
 - the test runs under a "Tests" heading, the PII scan under "PII", then a footer.
@@ -50,7 +58,7 @@ fixtures: otel/fixtures/*.otlp.json
 cost-per-gb: 0.30
 monthly-input: 50TB
 diff:
-  fail-on: [drop>30%, cost-up>$1000, cardinality, attrs-removed]
+  fail-on: [errors-down>0%, drop>30%, cost-up>$1000, cardinality, attrs-removed]
 ```
 
 Every setting can also be an input (below); an input wins over the file.
@@ -62,7 +70,7 @@ Every setting can also be an input (below); an input wins over the file.
 | `settings` | `otelsight.settings.yaml` at the root | the [settings file](settings.md) with the defaults for every input below |
 | `pipeline` | every logs, traces and metrics pipeline | comma-separated pipelines to compare |
 | `base` | the PR base SHA | git ref of the base config |
-| `fail-on` | none | [diff rules](diff.md#fail-on-rules), both directions: `drop`, `grow`, `bytes-up`, `bytes-down`, `cost-up`, `cost-down`, `series-up`, `series-down`, `cardinality`, `attrs-added`, `attrs-removed`, `changed`, `added`, `removed` |
+| `fail-on` | none | [diff rules](diff.md#fail-on-rules), both directions: `errors-down`, `errors-up`, `drop`, `grow`, `bytes-up`, `bytes-down`, `cost-up`, `cost-down`, `series-up`, `series-down`, `cardinality`, `attrs-added`, `attrs-removed`, `changed`, `added`, `removed` |
 | `cost-per-gb` | off | price per GB of output; turns on the cost columns and rules |
 | `exporter-costs` | none | prices for some exporters, by ID or type, comma-separated: per GB (`awss3/archive=0.02,debug=0`) or by part (`awss3=storage:0.023,retention:90d,requests:0.005`, see [diff](diff.md#price-by-part-storage-egress-requests-series-and-tiers)); each exporter of a pipeline ships and is priced, the rest at `cost-per-gb` |
 | `monthly-input` | none | OTLP the pipelines receive a month, like `50TB` or `800GiB`, or per signal (`logs=40TB,traces=8TB,metrics=2TB`): the fixtures stand for that traffic, so costs come out at production scale |

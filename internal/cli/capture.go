@@ -94,7 +94,10 @@ func doCapture(cmd *cobra.Command, f captureFlags) error {
 	if window <= 0 {
 		fmt.Fprintf(out, "volume         unknown: the records span no time (no or equal timestamps); pass --window to estimate cost\n")
 	} else {
-		v := fixture.Volume{Signal: doc.Signal, WindowSeconds: window.Seconds(), RecordsReceived: s.In, BytesReceived: received.ProtoSize(), RecordsKept: s.Kept}
+		v := fixture.Volume{
+			Signal: doc.Signal, WindowSeconds: window.Seconds(), RecordsReceived: s.In, BytesReceived: received.ProtoSize(), RecordsKept: s.Kept,
+			Source: "capture", RecordedAt: now().UTC().Format(time.DateOnly),
+		}
 		if err := fixture.WriteVolume(f.output, v); err != nil {
 			return usage(err)
 		}

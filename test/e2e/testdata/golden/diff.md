@@ -5,7 +5,7 @@
 
 > [!IMPORTANT]
 > **Review before merging**
-> - **Telemetry loss** in `logs/app`: records out 14 → 2 (-86%), error logs 2 → 0
+> - **Errors lost** in `logs/app`: error logs 2 → 0
 > - **Attributes removed** in `logs/app`: record `http.request.method`, `http.response.status_code`, `order.id`, `url.path`, `user.email`
 
 | Pipeline | Records out | Output size |
@@ -14,6 +14,8 @@
 | traces | no fixtures |  |
 
 <sub>Simulated: `memory_limiter` passed through. Receivers and exporters are not run: this shows what the pipelines output, not that it is delivered.</sub>
+
+<sub>Fixtures: curated `mixed.otlp.json`.</sub>
 
 <details><summary><b>logs/app</b>: 12 records dropped, 5 attributes removed</summary>
 

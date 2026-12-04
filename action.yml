@@ -32,9 +32,10 @@ inputs:
     default: ""
   fail-on:
     description: >-
-      Comma-separated diff rules that fail the step. Measures, both ways: drop>N%, grow>N%,
-      bytes-up>N%, bytes-down>N%, cost-up>N% or cost-up>$N, cost-down>N% or cost-down>$N.
-      Flags: cardinality, attrs-added, attrs-removed, changed, added, removed.
+      Comma-separated diff rules that fail the step. Measures, both ways: errors-down>N%,
+      errors-up>N%, drop>N%, grow>N%, series-up>N%, series-down>N%, bytes-up>N%, bytes-down>N%,
+      cost-up>N% or cost-up>$N, cost-down>N% or cost-down>$N. Flags: cardinality, attrs-added,
+      attrs-removed, changed, added, removed.
     required: false
     default: ""
   cost-per-gb:

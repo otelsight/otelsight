@@ -128,6 +128,7 @@ func doRecord(cmd *cobra.Command, f recordFlags) error {
 		v := fixture.Volume{
 			Signal: sig, WindowSeconds: rec.Window.Seconds(),
 			RecordsReceived: rec.Records[sig], BytesReceived: rec.Bytes[sig], RecordsKept: len(kept.Records()),
+			Source: "record", RecordedAt: now().UTC().Format(time.DateOnly),
 		}
 		if err := fixture.WriteVolume(path, v); err != nil {
 			return usage(err)

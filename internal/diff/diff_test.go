@@ -13,6 +13,7 @@ import (
 
 	"go.opentelemetry.io/collector/component"
 
+	"github.com/otelsight/otelsight/internal/capture"
 	"github.com/otelsight/otelsight/internal/config"
 	"github.com/otelsight/otelsight/internal/engine"
 	"github.com/otelsight/otelsight/internal/fixture"
@@ -392,7 +393,6 @@ func TestMarkdown(t *testing.T) {
 		"| metrics | no fixtures |  |  |",
 		"| :wastebasket: logs/old | removed (was 2) | removed (was 2.5 MB) | -$0.50 |",
 		"> [!IMPORTANT]\n> **Review before merging**\n" +
-			"> - **Telemetry loss** in `logs/app`: records out 14 → 2 (-86%)\n" +
 			"> - **Pipeline removed**: `logs/old` no longer exports its 2 records\n" +
 			"> - **High cardinality** in `logs/app`: `user.id` (record) went from 10 to 90 distinct values\n" +
 			"> - **Attributes removed** in `logs/app`: record `user.email`, `order.id`\n",
@@ -842,17 +842,21 @@ func TestReview(t *testing.T) {
 		Simulated: []string{"memory_limiter passed through", "spanmetrics on a fake clock"},
 		Pipelines: []Pipeline{
 			{Name: "traces", Status: StatusChanged, Base: Side{Records: 5, Errors: 3}, Head: Side{Records: 5}},
-			{Name: "logs", Status: StatusChanged, Base: Side{Records: 5, Errors: 1}, Head: Side{Records: 5}},
-			{Name: "metrics", Status: StatusChanged, Base: Side{Records: 4, Series: 4}, Head: Side{Records: 40, Series: 40}},
+			{
+				Name: "logs", Status: StatusChanged, Base: Side{Records: 5, Errors: 1}, Head: Side{Records: 5},
+				PII: []Exposure{{Rule: "default:email", Base: 0, Head: 5}},
+			},
+			{Name: "metrics", Status: StatusChanged, Base: Side{Records: 4, Series: 4, Errors: 2}, Head: Side{Records: 40, Series: 40}},
 			{Name: "metrics/gone", Status: StatusRemoved, Base: Side{Records: 1, Series: 1}},
 			{Name: "logs/none", Status: StatusSkipped},
 		},
 	}
 	got := r.Markdown()
 	for _, want := range []string{
-		"> - **Telemetry loss** in `traces`: error spans 3 → 0\n",
-		"> - **Telemetry loss** in `logs`: error logs 1 → 0\n",
-		"> - **More series** in `metrics`: 4 → 40 (+900%)\n",
+		"> - **Errors lost** in `traces`: error spans 3 → 0\n",
+		"> - **Errors lost** in `logs`: error logs 1 → 0\n",
+		"> - **Errors lost** in `metrics`: error data points 2 → 0\n",
+		"> - **Personal data exposed** in `logs`: `email` values out 0 → 5\n",
 		"| Pipeline | Records out | Output size | Series out |",
 		"| traces | 5 | 0 B |  |",
 		"| metrics | 4 → 40 (+900%) | 0 B | 4 → 40 (+900%) |",
@@ -863,9 +867,17 @@ func TestReview(t *testing.T) {
 			t.Errorf("missing %q in\n%s", want, got)
 		}
 	}
+	if strings.Contains(got, "More series") {
+		t.Errorf("series growth within bounds is not a regression:\n%s", got)
+	}
 	if (&Report{Pipelines: []Pipeline{{Status: StatusSkipped}}}).compared() {
 		t.Error("compared with every pipeline skipped")
 	}
+}
+
+// dp is a data point with one string attribute.
+func dp(k, v string) map[string]any {
+	return map[string]any{"attributes": []any{map[string]any{"key": k, "value": map[string]any{"stringValue": v}}}}
 }
 
 func TestIsError(t *testing.T) {
@@ -881,6 +893,10 @@ func TestIsError(t *testing.T) {
 		{fixture.Logs, map[string]any{"severityNumber": float64(17)}, true},
 		{fixture.Logs, map[string]any{"severityNumber": json.Number("x")}, false},
 		{fixture.Metrics, map[string]any{}, false},
+		{fixture.Metrics, dp("status.code", "STATUS_CODE_ERROR"), true},
+		{fixture.Metrics, dp("status.code", "STATUS_CODE_OK"), false},
+		{fixture.Metrics, dp("otel.status_code", "ERROR"), true},
+		{fixture.Metrics, dp("http.route", "/"), false},
 	} {
 		if got := isError(c.sig, c.item); got != c.want {
 			t.Errorf("isError(%s, %v) = %v", c.sig, c.item, got)
@@ -910,6 +926,54 @@ service:
 	p := rep.Pipelines[0]
 	if p.Base.Errors != 1 || p.Head.Errors != 0 {
 		t.Fatalf("errors = %d, %d", p.Base.Errors, p.Head.Errors)
+	}
+	rules, err := ParseRules("errors-down>0%,errors-up>0%")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := rep.Violations(rules); len(got) != 1 || got[0] != "traces: error records out fell 100.0% (more than 0%)" {
+		t.Errorf("violations = %v", got)
+	}
+	grew := &Report{Pipelines: []Pipeline{{Name: "logs", Status: StatusChanged, Base: Side{Errors: 2}, Head: Side{Errors: 3}}}}
+	if got := grew.Violations(rules); len(got) != 1 || got[0] != "logs: error records out grew 50.0% (more than 0%)" {
+		t.Errorf("violations = %v", got)
+	}
+}
+
+// A change that stops redacting a value exposes it: the rule's count of
+// output values grows from base to head.
+func TestComparePII(t *testing.T) {
+	cfg := `
+processors:
+  attributes:
+    actions: [{key: %s, action: delete}]
+service:
+  pipelines:
+    logs: {processors: [attributes]}
+`
+	logs := `{"resourceLogs":[{"resource":{},"scopeLogs":[{"scope":{},"logRecords":[` +
+		`{"body":{"stringValue":"a"},"attributes":[{"key":"db.password","value":{"stringValue":"hunter2"}}]}]}]}]}`
+	fx := []fixture.Named{named(t, "l.json", logs)}
+	base, head := load(t, fmt.Sprintf(cfg, "db.password")), load(t, fmt.Sprintf(cfg, "unused"))
+	rep, err := Compare(t.Context(), base, head, fx, Options{Registry: engine.Default(), PII: capture.DefaultRules()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := rep.Pipelines[0].PII; len(got) != 1 || got[0] != (Exposure{Rule: "default:sensitive-key", Base: 0, Head: 1}) {
+		t.Errorf("pii = %+v", got)
+	}
+	if !strings.Contains(rep.Markdown(), "> - **Personal data exposed** in `logs`: `sensitive-key` values out 0 → 1\n") {
+		t.Errorf("markdown:\n%s", rep.Markdown())
+	}
+	// The reverse adds redaction: nothing is exposed. Without rules, no scan.
+	rep, _ = Compare(t.Context(), head, base, fx, Options{Registry: engine.Default(), PII: capture.DefaultRules()})
+	if got := rep.Pipelines[0].PII; got != nil {
+		t.Errorf("pii = %+v", got)
+	}
+	// Same config on both sides with a value exposed in both: unchanged, no item.
+	rep, _ = Compare(t.Context(), head, head, fx, Options{Registry: engine.Default(), PII: capture.DefaultRules()})
+	if p := rep.Pipelines[0]; p.PII != nil || p.Status != StatusUnchanged {
+		t.Errorf("same config: %+v", p)
 	}
 }
 
@@ -952,5 +1016,33 @@ service:
 	}
 	if got["metrics/none"].Status != StatusSkipped {
 		t.Errorf("metrics/none = %+v", got["metrics/none"])
+	}
+}
+
+// The footer says where the fixtures came from, grouped, with at most four
+// names a group.
+func TestProvenanceLine(t *testing.T) {
+	r := &Report{Pipelines: []Pipeline{{Name: "logs", Status: StatusUnchanged}}}
+	for _, n := range []string{"a", "b", "c", "d", "e", "f"} {
+		r.Fixtures = append(r.Fixtures, Source{Name: "fx/" + n + ".json", Provenance: "curated"})
+	}
+	r.Fixtures = append(r.Fixtures, Source{Name: "fx/app.otlp.json", Provenance: "recorded 2026-12-01"})
+	want := "Fixtures: curated a.json, b.json, c.json, d.json, 2 more; recorded 2026-12-01 app.otlp.json."
+	if !strings.Contains(r.Text(), want+"\n") {
+		t.Errorf("text:\n%s", r.Text())
+	}
+	if !strings.Contains(r.Markdown(), "<sub>Fixtures: curated `a.json`, `b.json`, `c.json`, `d.json`, 2 more; recorded 2026-12-01 `app.otlp.json`.</sub>") {
+		t.Errorf("markdown:\n%s", r.Markdown())
+	}
+	if (&Report{}).provenance("") != "" {
+		t.Error("a report without fixtures has no provenance line")
+	}
+	fx := []fixture.Named{{Name: "s.yaml", Signal: fixture.Logs, Synthetic: true}}
+	rep, err := Compare(t.Context(), load(t, "service: {pipelines: {logs: {}}}"), load(t, "service: {pipelines: {logs: {}}}"), fx, Options{Registry: engine.Default()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Notes) != 1 || rep.Notes[0] != syntheticNote || rep.Fixtures[0].Provenance != "synthetic" {
+		t.Errorf("notes = %v, fixtures = %v", rep.Notes, rep.Fixtures)
 	}
 }

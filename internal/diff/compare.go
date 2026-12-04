@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/otelsight/otelsight/internal/capture"
 	"github.com/otelsight/otelsight/internal/config"
 	"github.com/otelsight/otelsight/internal/engine"
 	"github.com/otelsight/otelsight/internal/fixture"
@@ -41,6 +42,9 @@ type Options struct {
 	Fixture   fixture.Options
 	Registry  engine.Registry
 	Cost      Cost
+	// PII are the redaction rules each side's output is scanned with: a value
+	// that leaves a pipeline in head and not in base is exposed. Nil: no scan.
+	PII []capture.Rule
 }
 
 // Side is one config's output for a pipeline.
@@ -51,7 +55,9 @@ type Side struct {
 	// MonthlyBytes is the output a month: Bytes scaled by the volume.
 	MonthlyBytes float64 `json:"monthly_bytes,omitempty"`
 	// Errors are the error records out: spans with an error status, logs of
-	// severity ERROR or worse. Losing them is the drop a review must not miss.
+	// severity ERROR or worse, data points of failed spans (span metrics'
+	// status.code or otel.status_code). Losing them is the drop a review must
+	// not miss.
 	Errors int `json:"errors,omitempty"`
 	// Series is the number of distinct metric series out (metrics only): what a
 	// metrics backend stores and stateful components hold in memory.
@@ -96,6 +102,16 @@ type Pipeline struct {
 	Dropped      int                 `json:"dropped"` // records only in base
 	New          int                 `json:"new"`     // records only in head
 	Examples     []Change            `json:"examples,omitempty"`
+	// PII lists the redaction rules that catch more output values in head
+	// than in base: personal or secret data the change exposes.
+	PII []Exposure `json:"pii,omitempty"`
+}
+
+// Exposure is how many output values one redaction rule catches per side.
+type Exposure struct {
+	Rule string `json:"rule"`
+	Base int    `json:"base"`
+	Head int    `json:"head"`
 }
 
 // Report is the result of a comparison.
@@ -108,7 +124,20 @@ type Report struct {
 	// Simulated lists where the replay differs from a running Collector
 	// (passthrough processors, fake clocks); receivers and exporters never run.
 	Simulated []string `json:"simulated,omitempty"`
+	// Fixtures say where each fixture's data came from: what the report's
+	// numbers rest on.
+	Fixtures []Source `json:"fixtures,omitempty"`
 }
+
+// Source is one fixture and its provenance (fixture.Named.Provenance).
+type Source struct {
+	Name       string `json:"name"`
+	Provenance string `json:"provenance"`
+}
+
+// syntheticNote is the note a report carries when a fixture is a sample.
+const syntheticNote = "Some fixtures are synthetic samples from otelsight init, not real traffic: " +
+	"replace them with `otelsight record` or `otelsight capture` before you trust this diff."
 
 // Warnings lists the cardinality warnings of a pipeline, as keys.
 func (p Pipeline) Warnings() []string {
@@ -129,6 +158,12 @@ func Compare(ctx context.Context, base, head *config.Collector, fixtures []fixtu
 	}
 	opts.Cost = opts.Cost.withBasis(fixtures)
 	rep := &Report{Title: "otelsight diff", Cost: opts.Cost}
+	for _, f := range fixtures {
+		rep.Fixtures = append(rep.Fixtures, Source{Name: f.Name, Provenance: f.Provenance()})
+		if f.Synthetic && !slices.Contains(rep.Notes, syntheticNote) {
+			rep.Notes = append(rep.Notes, syntheticNote)
+		}
+	}
 	var notes, simulated []string
 	for _, name := range names {
 		var sig fixture.Signal
@@ -164,6 +199,9 @@ func Compare(ctx context.Context, base, head *config.Collector, fixtures []fixtu
 			return nil, fmt.Errorf("head: %w", err)
 		}
 		p := Docs(name, recordsIn, bd, hd, opts.Cost)
+		if opts.PII != nil { // more values caught means the output differs: already changed
+			p.PII = exposed(bd, hd, opts.PII)
+		}
 		// Per fixture, with each fixture's volume and the exporters' prices.
 		p.Base.MonthlyBytes, p.Head.MonthlyBytes = bs.MonthlyBytes, hs.MonthlyBytes
 		p.Base.Exporters, p.Head.Exporters = bs.Exporters, hs.Exporters
@@ -185,10 +223,32 @@ func Compare(ctx context.Context, base, head *config.Collector, fixtures []fixtu
 		settle(head)
 	}
 	sort.Strings(notes)
-	rep.Notes = slices.Compact(notes)
+	rep.Notes = append(rep.Notes, slices.Compact(notes)...)
 	sort.Strings(simulated)
 	rep.Simulated = slices.Compact(simulated)
 	return rep, nil
+}
+
+// exposed lists the rules that catch more values in head's output than in
+// base's. A missing side counts as none.
+func exposed(base, head *fixture.Doc, rules []capture.Rule) []Exposure {
+	scan := func(d *fixture.Doc) map[string]int {
+		n := map[string]int{}
+		if d != nil {
+			for _, c := range capture.Scan(*d, rules) {
+				n[c.Rule] = c.N
+			}
+		}
+		return n
+	}
+	b, h := scan(base), scan(head)
+	var out []Exposure
+	for _, r := range rules {
+		if h[r.Name] > b[r.Name] {
+			out = append(out, Exposure{Rule: r.Name, Base: b[r.Name], Head: h[r.Name]})
+		}
+	}
+	return out
 }
 
 func count(f fixture.Named) int {
@@ -518,7 +578,18 @@ func isError(sig fixture.Signal, item map[string]any) bool {
 	case fixture.Logs:
 		n, ok := number(item["severityNumber"])
 		return ok && n >= 17
-	case fixture.Metrics:
+	case fixture.Metrics: // span metrics of failed spans: status.code (spanmetrics) or otel.status_code
+		attrs, _ := item["attributes"].([]any)
+		for _, a := range attrs {
+			kv, _ := a.(map[string]any)
+			v, _ := kv["value"].(map[string]any)
+			switch kv["key"] {
+			case "status.code":
+				return v["stringValue"] == "STATUS_CODE_ERROR"
+			case "otel.status_code":
+				return v["stringValue"] == "ERROR"
+			}
+		}
 	}
 	return false
 }

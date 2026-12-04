@@ -44,6 +44,9 @@ func (r *Report) Markdown() string {
 	}
 	if r.compared() {
 		fmt.Fprintf(&sb, "\n<sub>%s</sub>\n", r.simulation("`"))
+		if line := r.provenance("`"); line != "" {
+			fmt.Fprintf(&sb, "\n<sub>%s</sub>\n", line)
+		}
 	}
 	for k := range r.Pipelines {
 		p := &r.Pipelines[k]

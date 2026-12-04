@@ -403,3 +403,36 @@ func TestSeries(t *testing.T) {
 		t.Errorf("series: %q %q %q", r[0].Series(), r[1].Series(), r[2].Series())
 	}
 }
+
+func TestProvenance(t *testing.T) {
+	for _, c := range []struct {
+		n    Named
+		want string
+	}{
+		{Named{}, "curated"},
+		{Named{Synthetic: true, Volume: &Volume{Source: "record"}}, "synthetic"},
+		{Named{Volume: &Volume{}}, "recorded"}, // a volume file from before provenance
+		{Named{Volume: &Volume{Source: "record", RecordedAt: "2026-12-01"}}, "recorded 2026-12-01"},
+		{Named{Volume: &Volume{Source: "capture", RecordedAt: "2026-11-30"}}, "captured 2026-11-30"},
+	} {
+		if got := c.n.Provenance(); got != c.want {
+			t.Errorf("%+v: %q, want %q", c.n, got, c.want)
+		}
+	}
+	dir := t.TempDir()
+	sample := filepath.Join(dir, "sample.yaml")
+	body := "logs:\n  - body: hello\n"
+	if err := os.WriteFile(sample, []byte(SyntheticMarker+"\n"+body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "real.yaml"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Glob(filepath.Join(dir, "*.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].Synthetic || !got[1].Synthetic {
+		t.Errorf("synthetic = %v, %v", got[0].Synthetic, got[1].Synthetic)
+	}
+}

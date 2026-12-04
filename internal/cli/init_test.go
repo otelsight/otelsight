@@ -39,7 +39,8 @@ func TestInit(t *testing.T) {
 	}
 	otelsight(t, "init", "--config", cfg, "-o", out, "--ci", "github").want(t, 0,
 		"skipped traces: ", "wrote "+out+": 2 tests", "wrote "+filepath.Join("tests", "golden", "logs.json"), "golden", "metrics.json",
-		"wrote tests/fixtures/logs.yaml", "wrote tests/fixtures/metrics.yaml", "wrote otelsight.settings.yaml", "wrote .github/workflows/otelsight.yml")
+		"wrote tests/fixtures/logs.yaml", "wrote tests/fixtures/metrics.yaml", "wrote otelsight.settings.yaml", "wrote .github/workflows/otelsight.yml",
+		"next: the fixtures are synthetic samples", "otelsight record --out-dir <dir>")
 	b, _ := os.ReadFile(out)
 	if !strings.Contains(string(b), `config: "../otel/collector.yaml"`) || strings.Contains(string(b), "logs/after") {
 		t.Errorf("test file:\n%s", b)
@@ -61,7 +62,9 @@ func TestInit(t *testing.T) {
 		}
 	}
 	// The settings file is all diff needs.
-	otelsight(t, "diff", "--base-config", cfg).want(t, 0, "logs: unchanged (3 records in)")
+	// It says the samples are synthetic, and where the fixtures came from.
+	otelsight(t, "diff", "--base-config", cfg).want(t, 0, "logs: unchanged (3 records in)",
+		"note: Some fixtures are synthetic samples from otelsight init", "Fixtures: synthetic logs.yaml, metrics.yaml.")
 	otelsight(t, "run", out).want(t, 0, "2 passed")
 	otelsight(t, "init", "--config", cfg, "-o", out).want(t, 2, "exists: pass --force")
 	otelsight(t, "init", "--config", cfg, "-o", out, "--force", "--no-run", "--ci", "gitlab").want(t, 0,

@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/otelsight/otelsight/internal/capture"
 	"github.com/otelsight/otelsight/internal/config"
 	"github.com/otelsight/otelsight/internal/diff"
 	"github.com/otelsight/otelsight/internal/fixture"
@@ -125,6 +126,7 @@ func doDiff(cmd *cobra.Command, f diffFlags) error {
 		Pipelines: f.pipelines,
 		Fixture:   fixture.Options{IgnoreObservedTime: f.ignoreObservedTime},
 		Registry:  registry(),
+		PII:       capture.DefaultRules(),
 		Cost:      diff.Cost{PerGB: f.costPerGB, VolumeFactor: f.volumeFactor, MonthlyInput: monthly, MonthlyInputBy: bySignal, Exporters: exporters},
 	})
 	if err != nil {

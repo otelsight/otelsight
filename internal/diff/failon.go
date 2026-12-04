@@ -32,6 +32,8 @@ var Rules = map[string]ruleInfo{
 	"bytes-down":    {true, "output bytes fell more than N%"},
 	"cost-up":       {true, "monthly cost grew more than N% (or by more than $N with >$N)"},
 	"cost-down":     {true, "monthly cost fell more than N% (or by more than $N with >$N)"},
+	"errors-up":     {true, "error spans and logs out grew more than N%"},
+	"errors-down":   {true, "error spans and logs out fell more than N% (errors-down>0% fails on any loss)"},
 	"series-up":     {true, "metric series out grew more than N%"},
 	"series-down":   {true, "metric series out fell more than N%"},
 	"cardinality":   {false, "a key's distinct values grew more than 2x and above 50"},
@@ -167,6 +169,10 @@ func check(rule Rule, p Pipeline) string {
 		return moved(rule, p, p.Base.Cost, p.Head.Cost, "monthly cost", true)
 	case "cost-down":
 		return moved(rule, p, p.Base.Cost, p.Head.Cost, "monthly cost", false)
+	case "errors-up":
+		return moved(rule, p, float64(p.Base.Errors), float64(p.Head.Errors), "error records out", true)
+	case "errors-down":
+		return moved(rule, p, float64(p.Base.Errors), float64(p.Head.Errors), "error records out", false)
 	case "series-up":
 		return moved(rule, p, float64(p.Base.Series), float64(p.Head.Series), "metric series out", true)
 	case "series-down":

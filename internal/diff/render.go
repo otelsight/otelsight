@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -139,6 +140,9 @@ func (r *Report) Text() string {
 	}
 	if r.compared() {
 		sb.WriteString("\n" + r.simulation("") + "\n")
+		if line := r.provenance(""); line != "" {
+			sb.WriteString(line + "\n")
+		}
 	}
 	return sb.String()
 }
@@ -256,12 +260,14 @@ func partChange(x part, arrow string) string {
 	return b + " " + arrow + " " + h
 }
 
-// review lists what a reviewer must look at, most harmful first: telemetry
-// lost (fewer records or error records out, a pipeline removed), cardinality
-// warnings, more series, attributes removed. quote and bold mark up names
-// and headings, arrow joins base to head.
+// review lists the regressions a reviewer must look at, most harmful first:
+// error records lost or a pipeline removed, personal data newly exposed,
+// cardinality warnings, attributes removed. Changes within bounds (fewer
+// records, more series) are left to the table and the --fail-on rules, so
+// intentional filtering does not read as a regression. quote and bold mark
+// up names and headings, arrow joins base to head.
 func (r *Report) review(quote, bold, arrow string) []string {
-	var loss, card, series, attrs []string
+	var loss, pii, card, attrs []string
 	b := func(s string) string { return bold + s + bold }
 	for i := range r.Pipelines {
 		p := &r.Pipelines[i]
@@ -274,24 +280,23 @@ func (r *Report) review(quote, bold, arrow string) []string {
 		default:
 			continue
 		}
-		var what []string
-		if p.Head.Records < p.Base.Records {
-			what = append(what, fmt.Sprintf("records out %s %s %s (%s)", num(float64(p.Base.Records)), arrow, num(float64(p.Head.Records)), pctShort(Pct(float64(p.Base.Records), float64(p.Head.Records)))))
-		}
 		if p.Head.Errors < p.Base.Errors {
-			kind := map[bool]string{true: "error spans", false: "error logs"}[strings.HasPrefix(p.Name, "traces")]
-			what = append(what, fmt.Sprintf("%s %d %s %d", kind, p.Base.Errors, arrow, p.Head.Errors))
+			kind := "error logs"
+			switch {
+			case strings.HasPrefix(p.Name, "traces"):
+				kind = "error spans"
+			case strings.HasPrefix(p.Name, "metrics"):
+				kind = "error data points"
+			}
+			loss = append(loss, fmt.Sprintf("%s in %s: %s %d %s %d", b("Errors lost"), name, kind, p.Base.Errors, arrow, p.Head.Errors))
 		}
-		if len(what) > 0 {
-			loss = append(loss, fmt.Sprintf("%s in %s: %s", b("Telemetry loss"), name, strings.Join(what, ", ")))
+		for _, e := range p.PII {
+			pii = append(pii, fmt.Sprintf("%s in %s: %s%s%s values out %d %s %d", b("Personal data exposed"), name, quote, strings.TrimPrefix(e.Rule, "default:"), quote, e.Base, arrow, e.Head))
 		}
 		for _, k := range p.Cardinality {
 			if k.Warn {
 				card = append(card, fmt.Sprintf("%s in %s: %s%s%s (%s) went from %d to %d distinct values", b("High cardinality"), name, quote, k.Key, quote, k.Level, k.Base, k.Head))
 			}
-		}
-		if p.Base.Series > 0 && p.Head.Series > p.Base.Series {
-			series = append(series, fmt.Sprintf("%s in %s: %s %s %s (%s)", b("More series"), name, num(float64(p.Base.Series)), arrow, num(float64(p.Head.Series)), pctShort(Pct(float64(p.Base.Series), float64(p.Head.Series)))))
 		}
 		if len(p.AttrsRemoved) > 0 {
 			var parts []string
@@ -303,7 +308,7 @@ func (r *Report) review(quote, bold, arrow string) []string {
 			attrs = append(attrs, fmt.Sprintf("%s in %s: %s", b("Attributes removed"), name, strings.Join(parts, "; ")))
 		}
 	}
-	return slices.Concat(loss, card, series, attrs)
+	return slices.Concat(loss, pii, card, attrs)
 }
 
 // simulation is the line that says what the report does not prove.
@@ -318,6 +323,32 @@ func (r *Report) simulation(quote string) string {
 		parts[i] = quote + id + quote + " " + rest
 	}
 	return "Simulated: " + strings.Join(parts, ", ") + ". " + line
+}
+
+// provenance is the line that says where the fixtures came from, grouped
+// by provenance in first-seen order, at most maxNames names a group.
+func (r *Report) provenance(quote string) string {
+	const maxNames = 4
+	var order []string
+	names := map[string][]string{}
+	for _, f := range r.Fixtures {
+		if _, ok := names[f.Provenance]; !ok {
+			order = append(order, f.Provenance)
+		}
+		names[f.Provenance] = append(names[f.Provenance], quote+filepath.Base(f.Name)+quote)
+	}
+	if len(order) == 0 {
+		return ""
+	}
+	parts := make([]string, len(order))
+	for i, p := range order {
+		n := names[p]
+		if len(n) > maxNames {
+			n = append(n[:maxNames], fmt.Sprintf("%d more", len(n)-maxNames))
+		}
+		parts[i] = p + " " + strings.Join(n, ", ")
+	}
+	return "Fixtures: " + strings.Join(parts, "; ") + "."
 }
 
 // compared reports whether any pipeline ran (not every one skipped).

@@ -14,7 +14,7 @@ demo in [`examples/regressions`](https://github.com/otelsight/otelsight/tree/mai
 ```sh
 git clone https://github.com/otelsight/otelsight && cd otelsight/examples/regressions
 otelsight diff --base-config base.yaml --config error-drop/collector.yaml \
-  --fixtures fixtures/checkout.otlp.json --fail-on 'drop>10%'
+  --fixtures fixtures/checkout.otlp.json --fail-on 'errors-down>0%'
 ```
 
 The head config adds a filter condition that also matches database spans, so every failed query is
@@ -22,8 +22,8 @@ dropped. Exit 1, and the report says so first:
 
 ```
 review before merging:
-  - Telemetry loss in metrics/red: records out 12 -> 4 (-67%)
-  - Telemetry loss in traces: records out 69 -> 60 (-13%), error spans 3 -> 0
+  - Errors lost in metrics/red: error data points 4 -> 0
+  - Errors lost in traces: error spans 3 -> 0
 ```
 
 Add `--format markdown` for the pull request comment. The second case, `cardinality/`, adds `user.id`
@@ -42,8 +42,8 @@ It writes:
 | File | What it is |
 |---|---|
 | `otelsight.yaml` | one snapshot test per pipeline, with its golden files under `golden/` |
-| `fixtures/<signal>.yaml` | sample telemetry the diff runs on: a few typical records, to replace with yours |
-| `otelsight.settings.yaml` | the config, the fixtures, the test file and starter rules: `drop>10%`, `series-up>50%`, `cardinality` |
+| `fixtures/<signal>.yaml` | synthetic sample telemetry the diff runs on, marked as such: a few typical records, to replace with yours |
+| `otelsight.settings.yaml` | the config, the fixtures, the test file and starter rules: `errors-down>0%`, `series-up>50%`, `cardinality`, `removed` |
 | `.github/workflows/otelsight.yml` | the workflow: diff against the PR's base, run the tests, keep one comment |
 
 With `--ci gitlab` it prints the include for `.gitlab-ci.yml` instead (see [GitLab](gitlab.md)).
@@ -54,12 +54,15 @@ Existing files are kept unless `--force`.
 ## 3. Open a pull request (2 minutes)
 
 Commit the files, change something in the config on a branch and open a pull request. The comment
-leads with what to review: telemetry lost, series added, cardinality, attributes removed. A
-triggered rule fails the check.
+leads with the regressions to review: error spans, logs or data points lost, a pipeline removed,
+personal data newly exposed, high cardinality, attributes removed. A change within bounds, like a
+filter that drops more on purpose, shows in the table without a warning. A triggered rule fails the
+check.
 
 ## Make the fixtures yours
 
-The samples are generic. The closer the fixtures are to what your services send, the more the diff
+The samples are generic, and until they are replaced every comment carries a note saying the diff
+ran on synthetic data. The closer the fixtures are to what your services send, the more the diff
 catches:
 
 - [`otelsight record`](record.md) receives OTLP from your services or a gateway's fan-out for a few
@@ -75,7 +78,8 @@ catches:
 otelsight builds each pipeline's processors and connectors in memory from the Collector's own
 factories, at the release it was built with, and replays the fixtures through them. Receivers and
 exporters are not run, `memory_limiter` and `batch` are passthroughs, and connectors that flush on a
-timer run on a fake clock. Every comment names these. See [Overview](overview.md#what-otelsight-runs-and-what-it-simulates).
+timer run on a fake clock. Every comment names these. See [Overview](overview.md#what-otelsight-runs-and-what-it-simulates)
+and the [compatibility matrix](compatibility.md).
 
 Exit codes: `0` ok, `1` a test failed or a `--fail-on` rule triggered, `2` a usage, config or setup
 error (for example an unsupported processor).

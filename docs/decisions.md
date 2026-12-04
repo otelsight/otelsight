@@ -10,7 +10,8 @@ Choices made where the spec left room, simplest option first.
    and contrib are pinned at v0.166.0; the stable modules follow from it (`pdata`, `confmap` v1.72.0,
    `pkg/ottl` v1.5.0). `internal/version` holds the pin and a test checks it against `go.mod`.
 2. **Scope grew on request:** metrics, connectors (`count`, `routing`, `forward`), `upgrade`, `lint`
-   and the cost model are in; a hosted service and OpAMP stay on the roadmap.
+   and the cost model are in; OpAMP stays on the roadmap. A hosted service was dropped from it
+   (2026-12-04): otelsight is a CLI and an Action.
 3. **One tree for every signal.** Normalization, diffs, capture and lint work on the OTLP JSON tree
    that pdata marshals, so one implementation serves logs, traces and metrics. pdata is used to feed
    components, to evaluate OTTL and to measure protobuf size.
@@ -219,3 +220,14 @@ Choices made where the spec left room, simplest option first.
     delivery. Trust is measured, not claimed: `make differential` compares the engine with the
     released `otelcol-contrib` on the examples, as a CI job and on every Collector bump. Onboarding
     is `init --ci`, writing the settings file so CI needs no inputs; no new command was added.
+51. **The callout is for regressions; intent is not one** (owner, 2026-12-04, after a second round of
+    outside reviews). "Review before merging" lists only what is almost never wanted: error records
+    lost (spans, logs, data points of failed spans), a pipeline removed, personal data newly in the
+    output, high cardinality, attributes removed. Fewer records or more series are often the point
+    of a change, so they stay in the table and in the rules a team sets. For the same reason
+    `init`'s starter rules swap `drop>10%` for `errors-down>0%`. The comment also says where each
+    fixture came from (recorded or captured with the day, curated, synthetic), and
+    `docs/compatibility.md` gives each component's status, with **verified** claimed only for what
+    the differential test runs (a test enforces it). A `passthrough:` setting for custom processors
+    was declined: it would make a change to that processor look green, and a false green costs
+    more than an exit 2.

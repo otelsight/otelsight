@@ -88,15 +88,50 @@ func TestActionScripts(t *testing.T) {
 	}
 
 	// A diff that cannot run still yields a report.
-	bad := append(append([]string(nil), env...), "INPUT_CONFIG=missing.yaml", "INPUT_TEST_FILES=")
+	broken := filepath.Join(tmp, "broken.yaml")
+	if err := os.WriteFile(broken, []byte("service: [not, a, map]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bad := append(append([]string(nil), env...), "INPUT_CONFIG="+broken, "INPUT_TEST_FILES=")
 	if o, err := runScript(t, repo, "run.sh", bad...); err != nil {
 		t.Fatalf("run.sh: %v\n%s", err, o)
 	}
 	if r := read(t, filepath.Join(tmp, "otelsight-report.md")); !strings.Contains(r, "otelsight diff failed (exit 2)") || !strings.HasPrefix(r, "<!-- otelsight-diff -->") {
 		t.Errorf("error report:\n%s", r)
 	}
-	if o, err := runScript(t, repo, "run.sh", append(bad, "INPUT_BASE=")...); err == nil || !strings.Contains(o, "no base ref") {
-		t.Errorf("no base: %v %s", err, o)
+
+	// Wrong inputs are refused before otelsight runs, every one at once.
+	wrong := append(append([]string(nil), env...), "INPUT_BASE=", "INPUT_CONFIG=missing.yaml", "INPUT_SETTINGS=nope.yaml",
+		"INPUT_FIXTURES=fixtures/*.nothing", "INPUT_PII_CHECK=yes", "INPUT_SUMMARY=1", "INPUT_COST_PER_GB=$0.30",
+		"INPUT_VOLUME_FACTOR=-2", "INPUT_REDACT_CONFIG=policy.yaml", "INPUT_TEST_FILES=otelsight.yaml\n  gone.yaml\n")
+	o, err := runScript(t, repo, "run.sh", wrong...)
+	if err == nil {
+		t.Fatalf("run.sh accepted wrong inputs:\n%s", o)
+	}
+	for _, w := range []string{
+		"::error::otelsight: no base ref: set the base input or run on pull_request",
+		"::error::otelsight: config: missing.yaml does not exist",
+		"::error::otelsight: settings: nope.yaml does not exist",
+		"::error::otelsight: fixtures: no file matches fixtures/*.nothing",
+		"::error::otelsight: pii-check: want true or false, got yes",
+		"::error::otelsight: summary: want true or false, got 1",
+		"::error::otelsight: cost-per-gb: want a non-negative number, got $0.30",
+		"::error::otelsight: volume-factor: want a non-negative number, got -2",
+		"::error::otelsight: redact-config: policy.yaml does not exist",
+		"::error::otelsight: test-files: gone.yaml does not exist",
+	} {
+		if !strings.Contains(o, w) {
+			t.Errorf("run.sh output lacks %q:\n%s", w, o)
+		}
+	}
+	if strings.Contains(o, "test-files: otelsight.yaml") || !strings.Contains(read(t, filepath.Join(tmp, "summary")), "### otelsight: the Action inputs need fixing") {
+		t.Errorf("an existing test file was refused, or the summary lacks the problems:\n%s", o)
+	}
+	// No config input and no settings file: point at init. A summary without a key only warns.
+	none := append(append([]string(nil), env...), "INPUT_CONFIG=", "INPUT_SUMMARY=true", "ANTHROPIC_API_KEY=")
+	if o, err := runScript(t, repo, "run.sh", none...); err == nil || !strings.Contains(o, "no config: set the config input, or commit an otelsight.settings.yaml (otelsight init") ||
+		!strings.Contains(o, "::warning::summary is true but anthropic-api-key is empty") {
+		t.Errorf("no config: %v\n%s", err, o)
 	}
 
 	// A config that targets another Collector release gets a note.

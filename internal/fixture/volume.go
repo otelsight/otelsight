@@ -24,6 +24,11 @@ type Volume struct {
 	RecordsReceived int     `json:"records_received"` // every record that arrived
 	BytesReceived   int     `json:"bytes_received"`   // OTLP protobuf bytes that arrived
 	RecordsKept     int     `json:"records_kept"`     // records in the fixture after sampling
+	// Source is the command that wrote the fixture (record or capture), and
+	// RecordedAt the UTC day it did: where the data came from and how fresh
+	// it is. Empty in volume files written before they existed.
+	Source     string `json:"source,omitempty"`
+	RecordedAt string `json:"recorded_at,omitempty"`
 }
 
 // Factor is how many times a month of traffic is larger than the fixture:

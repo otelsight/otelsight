@@ -23,13 +23,13 @@ The pull request comment ([`examples/regressions`](examples/regressions)):
 
 > [!WARNING]
 > **2 fail-on rules triggered**
-> - metrics/red: records out fell 66.7% (more than 10%)
-> - traces: records out fell 13.0% (more than 10%)
+> - metrics/red: error records out fell 100.0% (more than 0%)
+> - traces: error records out fell 100.0% (more than 0%)
 
 > [!IMPORTANT]
 > **Review before merging**
-> - **Telemetry loss** in `metrics/red`: records out 12 → 4 (-67%)
-> - **Telemetry loss** in `traces`: records out 69 → 60 (-13%), error spans 3 → 0
+> - **Errors lost** in `metrics/red`: error data points 4 → 0
+> - **Errors lost** in `traces`: error spans 3 → 0
 > - **Attributes removed** in `traces`: record `db.operation.name`, `db.system.name`, `error.type`, `server.address`
 
 | Pipeline | Records out | Output size | Series out |
@@ -38,6 +38,8 @@ The pull request comment ([`examples/regressions`](examples/regressions)):
 | traces | 69 → 60 (-13%) | 17.1 kB → 15.3 kB (-10%) |  |
 
 <sub>Simulated: `spanmetrics` on a fake clock. Receivers and exporters are not run: this shows what the pipelines output, not that it is delivered.</sub>
+
+<sub>Fixtures: curated `checkout.otlp.json`.</sub>
 
 The same demo has a second case: `user.id` added to the `spanmetrics` dimensions takes the series
 out from 6 to 124, and the `cardinality` rule fails it. One collapsed block per changed pipeline
@@ -48,16 +50,17 @@ follows the table, with example records; the comment is updated on every push.
 ```sh
 cd examples/regressions          # 1. see it catch both bugs
 otelsight diff --base-config base.yaml --config error-drop/collector.yaml \
-  --fixtures fixtures/checkout.otlp.json --fail-on 'drop>10%'
+  --fixtures fixtures/checkout.otlp.json --fail-on 'errors-down>0%'
 
 cd your-repo                     # 2. set up your config
 otelsight init --config otel/collector.yaml --ci github   # or --ci gitlab
 ```
 
 `init` writes a snapshot test per pipeline, sample fixtures, an `otelsight.settings.yaml` with
-starter rules (`drop>10%`, `series-up>50%`, `cardinality`) and the workflow. Commit, open a pull
-request (3), and the comment appears. Then replace the samples with real traffic: `otelsight record`
-saves a few minutes of OTLP, redacted. [Getting started](docs/getting-started.md) walks through it.
+starter rules (`errors-down>0%`, `series-up>50%`, `cardinality`, `removed`) and the workflow. Commit,
+open a pull request (3), and the comment appears. The samples are marked synthetic, and the comment
+says so until you replace them with real traffic: `otelsight record` saves a few minutes of OTLP,
+redacted. [Getting started](docs/getting-started.md) walks through it.
 
 ## In CI
 
@@ -97,8 +100,10 @@ The processors and connectors are the Collector's own, built from its factories 
 otelsight is built with, and a CI job checks that the example pipelines give identical output in
 the released `otelcol-contrib` binary. Receivers and exporters are not run, so a passing diff shows
 what the pipelines output, not that it is delivered; `memory_limiter` and `batch` are passthroughs;
-`spanmetrics` runs on a fake clock. Every comment names what was simulated. Details in the
-[overview](docs/overview.md#what-otelsight-runs-and-what-it-simulates).
+`spanmetrics` runs on a fake clock. Every comment names what was simulated, and where each fixture
+came from (recorded or captured, with the day, curated by hand, or a synthetic sample). The
+[compatibility matrix](docs/compatibility.md) gives the status of every processor and connector;
+details in the [overview](docs/overview.md#what-otelsight-runs-and-what-it-simulates).
 
 ## Install
 
@@ -163,7 +168,6 @@ output is stable). Need another one? See [adding a processor](docs/adding-a-proc
 
 ## Roadmap
 
-- A hosted service that keeps diff history per repository.
 - `comment` for Bitbucket and Azure Repos.
 - A GitLab CI/CD Catalog component (needs a GitLab-hosted mirror of the template).
 - OpAMP: pull the live config of a running Collector to test it.

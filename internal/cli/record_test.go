@@ -91,7 +91,8 @@ func TestRecord(t *testing.T) {
 		t.Fatalf("fixture: %v (email must be redacted)\n%s", err, b)
 	}
 	v, err := fixture.ReadVolume(filepath.Join(dir, "prod.logs.otlp.json"))
-	if err != nil || v == nil || v.RecordsReceived != 3 || v.RecordsKept != 1 || v.WindowSeconds != 300 || v.BytesReceived == 0 {
+	if err != nil || v == nil || v.RecordsReceived != 3 || v.RecordsKept != 1 || v.WindowSeconds != 300 || v.BytesReceived == 0 ||
+		v.Source != "record" || v.RecordedAt != "2025-11-24" {
 		t.Fatalf("volume: %+v %v", v, err)
 	}
 	if v.Factor() != 3*fixture.Month.Seconds()/300 {

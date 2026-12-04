@@ -2,6 +2,8 @@ package fixture
 
 import (
 	"fmt"
+	"io"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -13,6 +15,31 @@ type Named struct {
 	Signal   Signal
 	Payloads []Payload
 	Volume   *Volume // measured by otelsight record, when the fixture has a volume file
+	// Synthetic marks a sample otelsight init wrote: made-up data, to be
+	// replaced with real traffic.
+	Synthetic bool
+}
+
+// SyntheticMarker starts every sample fixture otelsight init writes.
+const SyntheticMarker = "# otelsight: synthetic sample"
+
+// Provenance says where a fixture's data came from: a synthetic sample,
+// recorded or captured (with the day, when known), or curated by hand.
+func (n Named) Provenance() string {
+	switch {
+	case n.Synthetic:
+		return "synthetic"
+	case n.Volume == nil:
+		return "curated"
+	}
+	s := "recorded"
+	if n.Volume.Source == "capture" {
+		s = "captured"
+	}
+	if n.Volume.RecordedAt != "" {
+		s += " " + n.Volume.RecordedAt
+	}
+	return s
 }
 
 // Glob reads every fixture file matching pattern, sorted by path.
@@ -42,9 +69,19 @@ func Glob(pattern string) ([]Named, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, Named{Name: p, Signal: ps[0].Signal, Payloads: ps, Volume: v})
+		out = append(out, Named{Name: p, Signal: ps[0].Signal, Payloads: ps, Volume: v, Synthetic: synthetic(p)})
 	}
 	return out, nil
+}
+
+// synthetic reports whether the file at p starts with SyntheticMarker. Only
+// the first bytes are read; a file that just read fine is readable.
+func synthetic(p string) bool {
+	f, _ := os.Open(p)
+	defer f.Close()
+	b := make([]byte, len(SyntheticMarker))
+	n, _ := io.ReadFull(f, b)
+	return string(b[:n]) == SyntheticMarker
 }
 
 // Filter keeps the records for which keep returns true, given each record's
