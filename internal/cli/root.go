@@ -64,8 +64,8 @@ func Execute(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 func newRoot() *cobra.Command {
 	root := &cobra.Command{
 		Use:           "otelsight",
-		Short:         "Unit test OpenTelemetry Collector pipeline configs",
-		Long:          "otelsight replays OTLP JSON fixtures through the processors of a Collector pipeline and checks the output\nwith assertions, snapshots and diffs between two config versions.",
+		Short:         "Test OpenTelemetry Collector pipelines before they reach production",
+		Long:          "otelsight replays OTLP fixtures through the processors and connectors of your Collector pipelines and shows\nwhat a config change does to the output (otelsight diff), with assertions and snapshots (otelsight run).\nStart with: otelsight init --config <collector.yaml> --ci github",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {

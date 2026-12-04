@@ -16,6 +16,7 @@ otelsight run
 
 | Example | Config | Shows |
 |---|---|---|
+| [regressions](#regressions) | two versions of a config | the PR comment on two bugs: a cardinality bomb, error spans dropped |
 | [basic](#basic) | a Collector config | logs and traces, fixtures, snapshots, a cost diff |
 | [connectors](#connectors) | a Collector config | `routing`, `count`, `spanmetrics` |
 | [Helm: collector chart](#helm-the-opentelemetry-collector-chart) | Helm values | the chart's `config` block, the `fanout` values file |
@@ -24,11 +25,23 @@ otelsight run
 | [Kubernetes recording](#recording-in-kubernetes) | manifests | `otelsight record` in a cluster |
 | [Workflows](#workflows) | GitHub Actions, GitLab CI | the PR check, the MR check and a fixture refresh |
 
+## regressions
+
+Two changes a review misses, each diffed against `base.yaml` on one fixture of checkout traces:
+`cardinality/` adds `user.id` to the `spanmetrics` dimensions, `error-drop/` adds a filter
+condition that also drops every failed database span. Each case's `expected.md` is the comment
+otelsight renders, checked in CI. The commands are in its
+[README](https://github.com/otelsight/otelsight/tree/main/examples/regressions).
+
+```yaml title="examples/regressions/error-drop/collector.yaml"
+--8<-- "examples/regressions/error-drop/collector.yaml"
+```
+
 ## basic
 
 Logs and traces through `filter`, `transform`, `redaction` and `attributes`, with OTLP JSON
 fixtures, compact `data:` fixtures and snapshots. `collector.no-health-filter.yaml` is the change
-the [README](https://github.com/otelsight/otelsight#readme) diffs.
+the [cost example](diff.md#example-a-filter-removed) diffs.
 
 ```yaml title="examples/basic/otelsight.yaml"
 --8<-- "examples/basic/otelsight.yaml"

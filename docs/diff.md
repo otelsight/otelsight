@@ -59,6 +59,29 @@ The volume factor is how many times a month of production traffic is larger than
 - without it, each fixture recorded by [`otelsight record`](record.md) uses its measured volume (its
   `.volume.json` file), and other fixtures count once.
 
+### Example: a filter removed
+
+Someone removes the health check filter to debug a probe and forgets to put it back. The tests still
+pass, but every kubelet health check now ships. Priced at 50 TB of input a month, the diff blocks the
+merge (`examples/basic`):
+
+```console
+$ otelsight diff --base-config collector.yaml --config collector.no-health-filter.yaml \
+    --fixtures 'fixtures/*.otlp.json' --format markdown \
+    --cost-per-gb 0.30 --monthly-input 50TB --fail-on 'cost-up>$1000'
+```
+
+> :chart_with_upwards_trend: **Monthly estimate up $4,412** ($8,370 → $12,782)<br>
+> 1 of 2 pipelines changed. Records out: 39 → 67 (+72%).
+>
+> | Pipeline | Records out | Output size | Monthly cost |
+> |---|--:|--:|--:|
+> | logs/app | 28 → 56 (+100%) | 6.1 kB → 10.5 kB (+73%) | $6,061 → $10,473 (+$4,412) |
+> | traces | 11 | 2.3 kB | $2,309 |
+
+With prices, the verdict leads with the monthly change and the table gains a cost column; without
+them, neither appears.
+
 Amounts from $1,000 up are whole dollars with thousands separators. Without `--cost-per-gb` or
 `--exporter-cost` the cost columns and rules are off.
 

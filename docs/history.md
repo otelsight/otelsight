@@ -275,3 +275,29 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   first price of 0 is a free allowance) and `unit:GiB`. The cost model turns on with exporter prices
   alone. Reports break a multi-part cost down (`Cost by part`, `cost_components`); `--fail-on`
   stays on the total. `config` now keeps exporter configs for this.
+- 2026-12-04: **Diff first: the product is the pull request comment** (owner, after two outside
+  product reviews: center on diff, trust, a five minute start; no new commands, nothing removed).
+  - **Comment.** A `Review before merging` callout leads: telemetry loss (records or error spans and
+    logs out, a pipeline removed), high cardinality, more series, attributes removed, most harmful
+    first. A `Series out` column appears when a metrics pipeline is compared. A footer names what
+    was simulated (passthroughs, fake clocks) and that receivers and exporters are not run. Cost
+    shows only with prices, as before. JSON gains `errors` and `simulated`.
+  - **Connector-fed pipelines are compared.** A pipeline without fixtures of its signal that
+    receives from connectors gets the fixtures of the pipelines that feed it; before, it was
+    skipped, so a `spanmetrics` dimension change never showed. Found while building the demo.
+  - **`examples/regressions`**: `user.id` added to `spanmetrics` dimensions (series 6 to 124) and a
+    filter whose `== nil` also drops every failed database span. Each case's `expected.md` is the
+    rendered comment, checked by `test/e2e`.
+  - **`init` sets a repository up**: fixtures/<signal>.yaml, `otelsight.settings.yaml` (config,
+    fixtures, test file, `fail-on: [drop>10%, series-up>50%, cardinality]`) and, with `--ci github`,
+    the workflow (`--ci gitlab` prints the include). `test-file` became a path flag in settings.
+    `diff` without a config names `init`; `record` and `capture` print the next `diff` command.
+  - **Differential testing** (`make differential`, a CI job, and the collector-bump workflow): the
+    example pipelines in `otelcol-contrib` (checked against its published SHA-256) and in otelsight's
+    engine give identical output; 13 pipelines matched on v0.166.0. Time or chance driven components
+    are removed from both sides and named. `otlpjsonfile` needs `include_file_name: false`, or it adds
+    `log.file.name`.
+  - **Docs.** README leads with the regression comment, a five minute path, CI, and what is real vs
+    simulated; secondary commands under Advanced; the cost demo moved to `docs/diff.md`.
+    `getting-started` is the five minute path; `overview` says what runs, what is simulated, what is
+    checked against the Collector and what is estimated.

@@ -4,96 +4,68 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/otelsight/otelsight/badge)](https://scorecard.dev/viewer/?uri=github.com/otelsight/otelsight)
 [![Docs](https://img.shields.io/badge/docs-otelsight.io-blue)](https://otelsight.io/)
 
-Unit tests for OpenTelemetry Collector pipeline configs.
+**Test your OpenTelemetry pipelines before they reach production.**
 
-otelsight runs real telemetry through the processors and connectors of your Collector pipelines,
-in CI, and shows what a config change does before it merges: which records are kept, dropped or
-changed, which attributes appear or disappear, and what the change costs a month. Tests use
-assertions and snapshots; `diff` compares two versions of a config and posts the result as one
-comment on the pull request.
+otelsight runs telemetry through the processors and connectors of your Collector pipelines, in CI,
+and comments on every pull request with what the config change does to the output: telemetry lost,
+metric series and cardinality added, attributes removed. Rules you choose fail the check.
 
-## 30 second demo
+## What it catches
 
-```console
-$ cd examples/basic
-$ otelsight run
-info: processor memory_limiter replaced by a passthrough in test mode: it changes timing, not content
-PASS  drops k8s health checks (2ms)
-PASS  keeps application logs (3ms)
-PASS  drops debug logs (3ms)
-PASS  maps severity text (3ms)
-PASS  redacts email (3ms)
-PASS  application logs are stable (3ms)
-PASS  span status mapping is stable (1ms)
-PASS  maps severity text (inline data) (2ms)
-PASS  5xx spans are errors (compact fixture) (1ms)
-
-9 passed, 0 failed, 0 errors
-```
-
-Someone "simplifies" the health check filter to a regex, `IsMatch(attributes["url.path"], "^/")`,
-which matches every path: the tests fail before it ships (`collector.filter-broad.yaml`).
-
-Someone else removes the filter to debug a probe and forgets to put it back. The tests still pass,
-but every kubelet health check now ships. `diff` prices the change at your real volume
-(`--monthly-input`: what your Collectors receive a month) and blocks the merge:
-
-```console
-$ otelsight diff --base-config collector.yaml --config collector.no-health-filter.yaml \
-    --fixtures 'fixtures/*.otlp.json' --format markdown \
-    --cost-per-gb 0.30 --monthly-input 50TB --fail-on 'cost-up>$1000'
-```
+A filter meant to drop spans from a misconfigured SDK (`attributes["http.route"] == nil`) also
+matches every database span, so the failed queries vanish, and so do the error series of the RED
+metrics built from them. Nothing errors, and the config diff looks harmless.
+The pull request comment ([`examples/regressions`](examples/regressions)):
 
 ### <img src="docs/assets/brand/otelsight-tile-64.png" alt="" width="20" height="20" align="top"> otelsight diff
 
-📈 **Monthly estimate up $4,412** ($8,370 → $12,782)<br>
-1 of 2 pipelines changed. Records out: 39 → 67 (+72%).
+**2 of 2 pipelines changed**. Records out: 81 → 64 (-21%).
 
 > [!WARNING]
-> **1 fail-on rule triggered**
-> - logs/app: monthly cost grew by $4,412 a month (more than $1,000)
+> **2 fail-on rules triggered**
+> - metrics/red: records out fell 66.7% (more than 10%)
+> - traces: records out fell 13.0% (more than 10%)
 
-| Pipeline | Records out | Output size | Monthly cost |
+> [!IMPORTANT]
+> **Review before merging**
+> - **Telemetry loss** in `metrics/red`: records out 12 → 4 (-67%)
+> - **Telemetry loss** in `traces`: records out 69 → 60 (-13%), error spans 3 → 0
+> - **Attributes removed** in `traces`: record `db.operation.name`, `db.system.name`, `error.type`, `server.address`
+
+| Pipeline | Records out | Output size | Series out |
 |---|--:|--:|--:|
-| logs/app | 28 → 56 (+100%) | 6.1 kB → 10.5 kB (+73%) | $6,061 → $10,473 (+$4,412) |
-| traces | 11 | 2.3 kB | $2,309 |
+| metrics/red | 12 → 4 (-67%) | 3.1 kB → 1.2 kB (-60%) | 6 → 2 (-67%) |
+| traces | 69 → 60 (-13%) | 17.1 kB → 15.3 kB (-10%) |  |
 
-<sub>Monthly cost at $0.30 per GB of OTLP output and 50.0 TB of OTLP input a month: the fixtures' 15.1 kB in and 12.9 kB out (85% of the input) scale to 42.6 TB out a month.</sub>
+<sub>Simulated: `spanmetrics` on a fake clock. Receivers and exporters are not run: this shows what the pipelines output, not that it is delivered.</sub>
 
-<details><summary><b>logs/app</b>: 28 new records, 2 attributes added</summary>
+The same demo has a second case: `user.id` added to the `spanmetrics` dimensions takes the series
+out from 6 to 124, and the `cardinality` rule fails it. One collapsed block per changed pipeline
+follows the table, with example records; the comment is updated on every push.
 
-- **Records out:** 28 → 56 (+100%), from 56 in
-- **Output size:** 6.1 kB → 10.5 kB (+73%)
-- **Monthly cost:** $6,061 → $10,473 (+73%)
-- **Attributes added:**
-  - record: `cache.name`, `user_agent.original`
+## Five minutes to your own pull requests
 
-</details>
+```sh
+cd examples/regressions          # 1. see it catch both bugs
+otelsight diff --base-config base.yaml --config error-drop/collector.yaml \
+  --fixtures fixtures/checkout.otlp.json --fail-on 'drop>10%'
 
-<sub>otelsight v0.1.0 on Collector v0.166.0. This comment is updated on every push.</sub>
+cd your-repo                     # 2. set up your config
+otelsight init --config otel/collector.yaml --ci github   # or --ci gitlab
+```
 
-In CI this is one comment on the pull request, updated on every push: the verdict first, then triggered
-rules, a narrow summary table that reads on a phone, and one collapsed block per change.
+`init` writes a snapshot test per pipeline, sample fixtures, an `otelsight.settings.yaml` with
+starter rules (`drop>10%`, `series-up>50%`, `cardinality`) and the workflow. Commit, open a pull
+request (3), and the comment appears. Then replace the samples with real traffic: `otelsight record`
+saves a few minutes of OTLP, redacted. [Getting started](docs/getting-started.md) walks through it.
 
 ## In CI
 
-Put the config, fixtures, prices and rules in a [settings file](docs/settings.md) at the repository
-root, the one `otelsight` reads on your laptop too:
+With the settings file `init` writes, CI needs no inputs.
+
+**GitHub:** the [Action](docs/action.md) (`init --ci github` writes this workflow):
 
 ```yaml
-# otelsight.settings.yaml
-config: otel/collector.yaml            # or Helm values: deploy/otel/values.yaml
-fixtures: otel/fixtures/*.otlp.json
-cost-per-gb: 0.30
-monthly-input: 50TB
-diff:
-  fail-on: [drop>30%, cost-up>$1000, cardinality, attrs-removed]
-```
-
-**GitHub:** one step with the [GitHub Action](docs/action.md):
-
-```yaml
-# .github/workflows/otelsight.yml
 on: pull_request
 permissions:
   contents: read
@@ -106,23 +78,27 @@ jobs:
         with:
           fetch-depth: 0
       - uses: otelsight/otelsight@v0.1.0
-        with:
-          test-files: otel/otelsight.yaml
 ```
 
 **GitLab:** one [include](docs/gitlab.md), plus a masked `GITLAB_TOKEN` CI/CD variable (a project
 access token with the `api` scope) for the merge request note:
 
 ```yaml
-# .gitlab-ci.yml
 include:
   - remote: https://raw.githubusercontent.com/otelsight/otelsight/v0.1.0/ci/gitlab/otelsight.yml
-    inputs:
-      test-files: otel/otelsight.yaml
 ```
 
 **Any other CI:** `otelsight report --base <target commit> -o report.md`, then
 `otelsight comment github|gitlab --path report.md`.
+
+## What is real and what is simulated
+
+The processors and connectors are the Collector's own, built from its factories at the release
+otelsight is built with, and a CI job checks that the example pipelines give identical output in
+the released `otelcol-contrib` binary. Receivers and exporters are not run, so a passing diff shows
+what the pipelines output, not that it is delivered; `memory_limiter` and `batch` are passthroughs;
+`spanmetrics` runs on a fake clock. Every comment names what was simulated. Details in the
+[overview](docs/overview.md#what-otelsight-runs-and-what-it-simulates).
 
 ## Install
 
@@ -144,27 +120,35 @@ against another release.
 
 | command | what it does | docs |
 |---|---|---|
-| `init` | a starter test file for a config: one snapshot test per pipeline, with its golden files | [init](docs/init.md) |
+| `diff` | base vs head output: records, error spans, series, attributes, cardinality, `--fail-on`, optional cost | [diff](docs/diff.md) |
+| `init` | set up a repository: a snapshot test per pipeline, fixtures, settings and CI | [init](docs/init.md) |
 | `run` | run a test file: counts, OTTL `all` / `any` / `none`, snapshots | [test file](docs/test-file.md) |
-| `diff` | base vs head output: records, bytes, cost, attributes, cardinality, `--fail-on` | [diff](docs/diff.md) |
+| `record` | an OTLP receiver that saves real traffic as redacted fixtures, with its measured volume | [record](docs/record.md) |
 | `capture` | `file` exporter output to sampled, deduplicated, redacted fixtures | [capture](docs/capture.md) |
-| `fanout` | the config overlay that copies what enters your processors to `record`, without editing the config | [fanout](docs/fanout.md) |
-| `coverage` | what the fixtures exercise: records through each processor, matches per condition and route, gaps | [coverage](docs/coverage.md) |
-| `record` | an OTLP receiver that saves real traffic as fixtures with its measured volume, for real cost estimates | [record](docs/record.md) |
-| `lint` | conditions that never match, unknown attributes, high cardinality, fixtures recorded after the processors, and the PII scan of the fixtures (on by default) | [lint](docs/lint.md) |
 | `upgrade` | the same tests against another Collector release | [upgrade](docs/upgrade.md) |
-| `build` | a otelsight binary for your distribution, from its `ocb` builder manifest | [build](docs/build.md) |
+
+<details><summary><b>Advanced</b>: cost, coverage, lint, custom distributions, agents</summary>
+
+| command | what it does | docs |
+|---|---|---|
+| `diff --cost-per-gb` | price the output at your volume: per exporter, by part (ingest, storage, egress, requests, series), with tiers | [diff](docs/diff.md#cost-model) |
 | `report` | the pull request report: the diff, the test files and the PII scan in one Markdown | [Action](docs/action.md), [GitLab](docs/gitlab.md) |
 | `comment` | post the report as a GitHub PR comment or a GitLab MR note, and keep one up to date (GitHub Enterprise and self-managed GitLab too) | [Action](docs/action.md), [GitLab](docs/gitlab.md) |
+| `lint` | conditions that never match, unknown attributes, high cardinality, fixtures recorded after the processors, and the PII scan of the fixtures (on by default) | [lint](docs/lint.md) |
+| `coverage` | what the fixtures exercise: records through each processor, matches per condition and route, gaps | [coverage](docs/coverage.md) |
+| `fanout` | the config overlay that copies what enters your processors to `record`, without editing the config | [fanout](docs/fanout.md) |
+| `build` | a otelsight binary for your distribution, from its `ocb` builder manifest | [build](docs/build.md) |
+| `report --summary` | a plain words summary of the diff, written by Claude | [Action](docs/action.md) |
 | `mcp` | the commands above as Model Context Protocol tools, so a coding agent tests the config while it edits it | [mcp](docs/mcp.md), [agents](docs/agents.md) |
 
-Start with `otelsight init --config collector.yaml` or [getting started](docs/getting-started.md).
-Flags you use on every run can live in a [settings file](docs/settings.md) (`otelsight.settings.yaml`).
+</details>
+
+Flags you use on every run live in a [settings file](docs/settings.md) (`otelsight.settings.yaml`).
 The config can be a Collector config, [Helm values or a Kubernetes manifest](docs/helm.md).
-[Examples](docs/examples.md) cover each: a plain config, connectors, the collector chart, the
-kube-stack chart, the Operator, recording in Kubernetes, and the GitHub and GitLab workflows.
-Fixtures are OTLP JSON or [compact YAML](docs/test-file.md#compact-fixtures), in a file or inline;
-for fixtures from real traffic, PII and Kubernetes, read
+[Examples](docs/examples.md) cover each: a plain config, connectors, the regressions demo, the
+collector chart, the kube-stack chart, the Operator, recording in Kubernetes, and the GitHub and
+GitLab workflows. Fixtures are OTLP JSON or [compact YAML](docs/test-file.md#compact-fixtures), in a
+file or inline; for fixtures from real traffic, PII and Kubernetes, read
 [getting real telemetry](docs/getting-real-telemetry.md).
 
 **Signals:** logs, traces and metrics. **Processors:** `transform`, `filter`, `attributes`,
@@ -175,8 +159,7 @@ type names as aliases. Passthroughs: `memory_limiter` and the deprecated `batch`
 still load; batch in the exporter instead), and `k8s_attributes`, which needs the Kubernetes API (put
 the `k8s.*` attributes in the fixture).
 **Connectors:** `count`, `routing`, `forward`, `spanmetrics` (driven by a fake clock, so its
-output is stable). Receivers and exporters are replaced by fixtures and
-in-memory sinks. Need another one? See [adding a processor](docs/adding-a-processor.md).
+output is stable). Need another one? See [adding a processor](docs/adding-a-processor.md).
 
 ## Roadmap
 

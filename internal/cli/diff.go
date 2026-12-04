@@ -28,9 +28,10 @@ func newDiff() *cobra.Command {
 	var f diffFlags
 	cmd := &cobra.Command{
 		Use:   "diff --config <path> --fixtures <glob> (--base <git-ref> | --base-config <path>)",
-		Short: "Compare the output of a base and a head config on the same fixtures",
-		Long: "Diff runs every fixture through the base and the head config and reports, per pipeline, records and bytes out,\n" +
-			"attribute keys added and removed, distinct value counts and changed records.\n" +
+		Short: "Show what a config change does to the output: telemetry lost, series and cardinality added",
+		Long: "Diff runs every fixture through the base and the head config and reports, per pipeline (connector-fed ones\n" +
+			"included), what to review first: records and error spans or logs lost, pipelines removed, metric series and\n" +
+			"cardinality added, attribute keys removed; then bytes out, changed records and, with prices, the monthly cost.\n" +
 			"Exit codes: 0 ok, 1 a --fail-on rule triggered, 2 usage or config error.\n\n--fail-on rules (comma-separated):\n" + diff.RuleHelp(),
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return doDiff(cmd, f) },

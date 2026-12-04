@@ -67,11 +67,12 @@ internal/upgrade/      rebuild at another release (upgrade) or from an ocb manif
 internal/version/      otelsight and Collector versions
 action.yml, action/    composite Action: install.sh, run.sh (otelsight report); comment via otelsight comment
 ci/gitlab/             GitLab CI include (inputs; runs report and comment)
-examples/              basic, connectors (routing, count, spanmetrics), helm, kube-stack, operator, kubernetes, workflows
+examples/              basic, connectors, regressions (demo, e2e-checked), helm, kube-stack, operator, kubernetes, workflows
 Dockerfile             distroless image, built by goreleaser dockers_v2
-scripts/               bump-collector.sh (the weekly collector-bump workflow runs it)
+scripts/               bump-collector.sh (weekly collector-bump), differential.sh (otelcol-contrib vs engine)
 schema/                test file and settings schemas (editors; kept in step by test/repo)
 test/e2e/              builds the binary; CLI goldens; Action and GitLab scripts against fake APIs
+test/differential/     same output as otelcol-contrib (skipped unless scripts/differential.sh runs it)
 test/repo/             CLAUDE.md budget and links, dashes, schema vs Go types
 ```
 

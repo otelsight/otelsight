@@ -213,3 +213,9 @@ Choices made where the spec left room, simplest option first.
     tables in code: prices drift and output must stay byte-stable; the docs show examples only.
     Series are priced as the fixtures have them, not scaled: series do not grow with traffic the
     way bytes do.
+50. **Diff is the product; the comment says what it did not test** (owner, 2026-12-04). The comment
+    leads with what can hurt a reviewer (loss, cardinality, series, attributes), cost only when
+    priced. Every report names its simulations, because a green diff must never read as proof of
+    delivery. Trust is measured, not claimed: `make differential` compares the engine with the
+    released `otelcol-contrib` on the examples, as a CI job and on every Collector bump. Onboarding
+    is `init --ci`, writing the settings file so CI needs no inputs; no new command was added.
