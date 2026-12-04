@@ -8,6 +8,7 @@ import (
 
 	"github.com/otelsight/otelsight/internal/config"
 	"github.com/otelsight/otelsight/internal/engine"
+	"github.com/otelsight/otelsight/internal/fixture"
 )
 
 func TestGenerate(t *testing.T) {
@@ -48,6 +49,18 @@ service:
 	for _, tc := range f.Tests {
 		if _, err := tc.Data.Data(); err != nil {
 			t.Errorf("%s: sample data: %v", tc.Name, err)
+		}
+	}
+	if len(r.Fixtures) != 3 {
+		t.Errorf("fixtures: %v", r.Fixtures)
+	}
+	for name, b := range r.Fixtures {
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, name), b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := fixture.ReadFile(filepath.Join(dir, name)); err != nil {
+			t.Errorf("fixture %s: %v\n%s", name, err, b)
 		}
 	}
 }

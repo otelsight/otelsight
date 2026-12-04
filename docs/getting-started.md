@@ -1,84 +1,81 @@
 ---
-title: "Getting started: test a Collector config in CI"
-description: "Save OTLP fixtures, write your first otelsight test for an OpenTelemetry Collector pipeline, and get a diff with its monthly cost on every pull request."
+title: "Getting started in 5 minutes"
+description: "See otelsight catch two OpenTelemetry Collector config regressions, then wire it into your own repository's pull requests with one command."
 ---
 # Getting started
 
-[Install otelsight](install.md) first (Homebrew, a container image, Linux packages or Go).
+Five minutes, in three steps: see what otelsight reports, set it up on your config, open a pull request.
 
-## 1. Save some telemetry as fixtures
+## 1. See it catch a regression (1 minute)
 
-A fixture is OTLP JSON as the `file` exporter writes it with `format: json`: one
-`ExportLogsServiceRequest`, `ExportTracesServiceRequest` or `ExportMetricsServiceRequest` per line.
-A single pretty-printed object also works. otelsight detects the signal from the JSON
-(`resourceLogs`, `resourceSpans`, `resourceMetrics`).
-
-Collect real data with a temporary `file` exporter (see [capture](capture.md)), then clean it:
+[Install otelsight](install.md) (Homebrew, a container image, Linux packages or Go), then run the
+demo in [`examples/regressions`](https://github.com/otelsight/otelsight/tree/main/examples/regressions):
 
 ```sh
-otelsight capture --input otel-out.jsonl --samples 50 --dedup -o fixtures/app.otlp.json
+git clone https://github.com/otelsight/otelsight && cd otelsight/examples/regressions
+otelsight diff --base-config base.yaml --config error-drop/collector.yaml \
+  --fixtures fixtures/checkout.otlp.json --fail-on 'drop>10%'
 ```
 
-## 2. Write a test file
+The head config adds a filter condition that also matches database spans, so every failed query is
+dropped. Exit 1, and the report says so first:
 
-`otelsight.yaml`, next to your Collector config or anywhere else (paths are relative to it):
-
-```yaml
-# yaml-language-server: $schema=https://raw.githubusercontent.com/otelsight/otelsight/main/schema/otelsight.schema.json
-config: collector.yaml
-tests:
-  - name: drops k8s health checks
-    pipeline: logs/app
-    input: fixtures/health.otlp.json
-    expect:
-      count: 0
-
-  - name: redacts email
-    pipeline: logs/app
-    input: fixtures/app.otlp.json
-    expect:
-      count: { min: 1 }
-      none: 'IsMatch(attributes["user.email"], "@")'
-
-  - name: span status mapping is stable
-    pipeline: traces
-    input: fixtures/checkout.otlp.json
-    snapshot: golden/checkout.json
+```
+review before merging:
+  - Telemetry loss in metrics/red: records out 12 -> 4 (-67%)
+  - Telemetry loss in traces: records out 69 -> 60 (-13%), error spans 3 -> 0
 ```
 
-See [the test file reference](test-file.md).
+Add `--format markdown` for the pull request comment. The second case, `cardinality/`, adds `user.id`
+to the `spanmetrics` dimensions: series out go from 6 to 124.
 
-## 3. Run it
+## 2. Set it up on your config (2 minutes)
+
+At the root of the repository that holds your Collector config:
 
 ```sh
-otelsight run            # reads ./otelsight.yaml
-otelsight run --update   # writes the golden files
-otelsight run            # passes, byte for byte
+otelsight init --config otel/collector.yaml --ci github   # or --ci gitlab
 ```
 
-Exit codes: `0` all tests pass, `1` a test failed, `2` a usage, config or setup error (for example an
-unsupported processor or an OTTL parse error).
+It writes:
 
-`--format junit` writes JUnit XML to stdout for CI test reporters; `--format json` is for scripts.
+| File | What it is |
+|---|---|
+| `otelsight.yaml` | one snapshot test per pipeline, with its golden files under `golden/` |
+| `fixtures/<signal>.yaml` | sample telemetry the diff runs on: a few typical records, to replace with yours |
+| `otelsight.settings.yaml` | the config, the fixtures, the test file and starter rules: `drop>10%`, `series-up>50%`, `cardinality` |
+| `.github/workflows/otelsight.yml` | the workflow: diff against the PR's base, run the tests, keep one comment |
 
-## 4. Gate pull requests
+With `--ci gitlab` it prints the include for `.gitlab-ci.yml` instead (see [GitLab](gitlab.md)).
+Existing files are kept unless `--force`.
 
-Add [the GitHub Action](action.md): it diffs the PR's config against its base on your fixtures,
-runs your test files, and keeps one PR comment up to date.
+`otelsight diff --base main` now needs no other flag: the settings file has the rest.
 
-## How it works
+## 3. Open a pull request (2 minutes)
 
-otelsight loads the Collector config with the upstream `confmap` packages (`${env:VAR}` expansion and
-`--set` overrides work like `otelcol`), takes the named pipeline's processors in order, unmarshals
-each into its factory's default config, calls `Validate()`, and creates it with no-op telemetry.
-Connectors in the pipeline's exporters are built too, with the pipelines they feed. Each fixture line
-is one `Consume*` call, in order; then every component shuts down in reverse order and the output of
-each pipeline is normalized: resources, scopes, records and attributes sorted by stable keys, so
-snapshots and diffs never flap.
+Commit the files, change something in the config on a branch and open a pull request. The comment
+leads with what to review: telemetry lost, series added, cardinality, attributes removed. A
+triggered rule fails the check.
 
-`memory_limiter` and the deprecated `batch` processor change timing, not content: in test mode their
-config is validated and they are replaced by a passthrough, with one info line. Batch in the exporter
-instead (`sending_queue: {batch: {}}`); otelsight replaces exporters, so that never affects a test.
+## Make the fixtures yours
 
-The examples: [`examples/basic`](https://github.com/otelsight/otelsight/tree/main/examples/basic) (logs and traces) and
-[`examples/connectors`](https://github.com/otelsight/otelsight/tree/main/examples/connectors) (routing, count and metrics).
+The samples are generic. The closer the fixtures are to what your services send, the more the diff
+catches:
+
+- [`otelsight record`](record.md) receives OTLP from your services or a gateway's fan-out for a few
+  minutes, redacts it and writes fixtures with their measured volume;
+- [`otelsight capture`](capture.md) cleans a file the `file` exporter wrote;
+- [the test file reference](test-file.md) covers `expect:` checks (counts, OTTL conditions) beyond
+  snapshots.
+
+`record` and `capture` end by printing the `otelsight diff` command to run next.
+
+## What it runs, and what it simulates
+
+otelsight builds each pipeline's processors and connectors in memory from the Collector's own
+factories, at the release it was built with, and replays the fixtures through them. Receivers and
+exporters are not run, `memory_limiter` and `batch` are passthroughs, and connectors that flush on a
+timer run on a fake clock. Every comment names these. See [Overview](overview.md#what-otelsight-runs-and-what-it-simulates).
+
+Exit codes: `0` ok, `1` a test failed or a `--fail-on` rule triggered, `2` a usage, config or setup
+error (for example an unsupported processor).

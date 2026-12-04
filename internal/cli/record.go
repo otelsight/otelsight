@@ -140,6 +140,7 @@ func doRecord(cmd *cobra.Command, f recordFlags) error {
 		}
 		fmt.Fprintf(out, "%-8s %s\n", "", line)
 	}
+	fmt.Fprintf(out, "next: otelsight diff --base main --config <collector.yaml> --fixtures '%s'\n", filepath.Join(f.outDir, f.prefix+".*.otlp.json"))
 	return nil
 }
 

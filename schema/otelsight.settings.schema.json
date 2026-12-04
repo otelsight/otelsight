@@ -153,6 +153,14 @@
       },
       "type": "object"
     },
+    "ci": {
+      "description": "wire otelsight into CI: github (writes the workflow) or gitlab (prints the include)",
+      "enum": [
+        "github",
+        "gitlab"
+      ],
+      "type": "string"
+    },
     "collector-version": {
       "description": "the Collector release the config runs on, or its builder manifest: a note when otelsight's differs",
       "type": [
@@ -558,6 +566,14 @@
       "additionalProperties": false,
       "description": "Settings for otelsight init only; they win over the top level.",
       "properties": {
+        "ci": {
+          "description": "wire otelsight into CI: github (writes the workflow) or gitlab (prints the include)",
+          "enum": [
+            "github",
+            "gitlab"
+          ],
+          "type": "string"
+        },
         "config": {
           "description": "Collector config (required)",
           "type": [

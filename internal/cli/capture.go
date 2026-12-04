@@ -101,5 +101,6 @@ func doCapture(cmd *cobra.Command, f captureFlags) error {
 		fmt.Fprintf(out, "volume         %s over %s (from %s): %s\n", human.Bytes(float64(v.BytesReceived)), window.Round(time.Millisecond), basis, f.output+fixture.VolumeSuffix)
 	}
 	fmt.Fprintf(out, "wrote %s (%s)\n", f.output, doc.Signal)
+	fmt.Fprintf(out, "next: otelsight diff --base main --config <collector.yaml> --fixtures %s\n", f.output)
 	return nil
 }

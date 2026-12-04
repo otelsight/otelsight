@@ -26,6 +26,9 @@ type Result struct {
 	YAML    []byte
 	Tests   int
 	Skipped []Skipped
+	// Fixtures are the same samples as compact fixture files, one per
+	// signal tested, by file name (logs.yaml): what otelsight diff reads.
+	Fixtures map[string][]byte
 }
 
 // samples are the inline fixtures, per signal: a few typical records to
@@ -61,7 +64,7 @@ func Generate(ctx context.Context, cfg *config.Collector, configPath string, reg
 	fmt.Fprintf(&b, "# (or capture real ones: otelsight capture / record), add expect: checks, then\n")
 	fmt.Fprintf(&b, "# otelsight run --update and review the golden files.\n")
 	fmt.Fprintf(&b, "config: %s\ntests:\n", strconv.Quote(configPath))
-	var r Result
+	r := Result{Fixtures: map[string][]byte{}}
 	names := cfg.PipelineNames()
 	sort.Strings(names)
 	for _, name := range names {
@@ -77,6 +80,9 @@ func Generate(ctx context.Context, cfg *config.Collector, configPath string, reg
 		fmt.Fprintf(&b, "  - name: %s\n    pipeline: %s\n    data:\n%s    snapshot: %s\n",
 			strconv.Quote(name+" output is stable"), strconv.Quote(name), samples[p.ID.Signal()], strconv.Quote(golden))
 		r.Tests++
+		sig := p.ID.Signal()
+		r.Fixtures[sig.String()+".yaml"] = []byte("# Written by otelsight init: sample " + sig.String() + " to replace with your own.\n" +
+			strings.ReplaceAll(strings.TrimPrefix(samples[sig], "      "), "\n      ", "\n"))
 	}
 	r.YAML = []byte(b.String())
 	return r

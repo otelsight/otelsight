@@ -25,7 +25,7 @@ const SettingsEnv = "OTELSIGHT_SETTINGS"
 // the file's folder, wherever otelsight runs.
 var pathFlags = map[string]bool{
 	"base-config": true, "config": true, "fixtures": true, "input": true, "keep-keys-from": true, "manifest": true,
-	"out": true, "out-dir": true, "output": true, "redact-config": true, "source": true, "dir": true, "collector-version": true,
+	"out": true, "out-dir": true, "test-file": true, "output": true, "redact-config": true, "source": true, "dir": true, "collector-version": true,
 }
 
 var versionLike = regexp.MustCompile(`^v?\d+\.\d+\.\d+$`)

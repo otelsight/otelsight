@@ -59,7 +59,7 @@ func doDiff(cmd *cobra.Command, f diffFlags) error {
 	ctx := cmd.Context()
 	switch {
 	case f.config == "" || f.fixtures == "":
-		return usage(fmt.Errorf("--config and --fixtures are required"))
+		return usage(fmt.Errorf("--config and --fixtures are required, or a settings file that sets them: otelsight init --config <collector.yaml> --ci github writes one"))
 	case (f.base == "") == (f.baseConfig == ""):
 		return usage(fmt.Errorf("pass exactly one of --base and --base-config"))
 	case f.format != "text" && f.format != "markdown" && f.format != "json":

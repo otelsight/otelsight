@@ -4,3 +4,4 @@ records kept   8
 redacted       default:sensitive-key 20, default:email 16, default:bearer 8, default:ipv4 16
 volume         23.4 kB over 39s (from the first and last record timestamps): $DIR/captured.otlp.json.volume.json
 wrote $DIR/captured.otlp.json (logs)
+next: otelsight diff --base main --config <collector.yaml> --fixtures $DIR/captured.otlp.json
