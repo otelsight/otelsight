@@ -300,4 +300,5 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   - **Docs.** README leads with the regression comment, a five minute path, CI, and what is real vs
     simulated; secondary commands under Advanced; the cost demo moved to `docs/diff.md`.
     `getting-started` is the five minute path; `overview` says what runs, what is simulated, what is
-    checked against the Collector and what is estimated.
+    checked against the Collector and what is estimated. The landing page's search title and
+    description drop cost; its hero lives in `otelsight/otelsight.io`, outside this repository.
