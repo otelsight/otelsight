@@ -28,6 +28,13 @@ func (r *Report) Markdown() string {
 		}
 		sb.WriteString("\n")
 	}
+	if items := r.review("`", "**", "→"); len(items) > 0 {
+		sb.WriteString("> [!IMPORTANT]\n> **Review before merging**\n")
+		for _, it := range items {
+			sb.WriteString("> - " + it + "\n")
+		}
+		sb.WriteString("\n")
+	}
 	for _, n := range r.Notes {
 		fmt.Fprintf(&sb, "> [!NOTE]\n> %s\n\n", n)
 	}
@@ -35,18 +42,8 @@ func (r *Report) Markdown() string {
 	if r.Cost.Enabled() {
 		fmt.Fprintf(&sb, "\n<sub>%s</sub>\n", r.costBasis())
 	}
-	var warns []string
-	for k := range r.Pipelines {
-		p := &r.Pipelines[k]
-		for _, k := range p.Cardinality {
-			if k.Warn {
-				//nolint:gocritic // sprintfQuotedString: %#q falls back to "..." for some keys; the comment must stay byte-stable
-				warns = append(warns, fmt.Sprintf("- :warning: **High cardinality** in %s: `%s` (%s) went from %d to %d distinct values", p.Name, k.Key, k.Level, k.Base, k.Head))
-			}
-		}
-	}
-	if len(warns) > 0 {
-		sb.WriteString("\n" + strings.Join(warns, "\n") + "\n")
+	if r.compared() {
+		fmt.Fprintf(&sb, "\n<sub>%s</sub>\n", r.simulation("`"))
 	}
 	for k := range r.Pipelines {
 		p := &r.Pipelines[k]
@@ -103,6 +100,10 @@ func (r *Report) verdict() string {
 // table is the summary: one row per pipeline, three or four columns.
 func (r *Report) table(sb *strings.Builder) {
 	cols := []string{"Pipeline", "Records out", "Output size"}
+	series := r.hasSeries()
+	if series {
+		cols = append(cols, "Series out")
+	}
 	if r.Cost.Enabled() {
 		cols = append(cols, "Monthly cost")
 	}
@@ -116,16 +117,25 @@ func (r *Report) table(sb *strings.Builder) {
 			row = append([]string{p.Name, "no fixtures"}, make([]string, len(cols)-2)...)
 		case StatusAdded:
 			row = []string{":new: " + p.Name, num(float64(p.Head.Records)), size(float64(p.Head.Bytes))}
+			if series {
+				row = append(row, seriesCell(p.Head.Series))
+			}
 			if r.Cost.Enabled() {
 				row = append(row, money(p.Head.Cost))
 			}
 		case StatusRemoved:
 			row = []string{":wastebasket: " + p.Name, "removed (was " + num(float64(p.Base.Records)) + ")", "removed (was " + size(float64(p.Base.Bytes)) + ")"}
+			if series {
+				row = append(row, seriesCell(p.Base.Series))
+			}
 			if r.Cost.Enabled() {
 				row = append(row, "-"+money(p.Base.Cost))
 			}
 		default:
 			row = []string{p.Name, change(float64(p.Base.Records), float64(p.Head.Records), num), change(float64(p.Base.Bytes), float64(p.Head.Bytes), size)}
+			if series {
+				row = append(row, seriesCell(p.Base.Series, p.Head.Series))
+			}
 			if r.Cost.Enabled() {
 				c := money(p.Head.Cost)
 				if p.Base.Cost != p.Head.Cost {
@@ -267,4 +277,16 @@ func exportersLine(p Pipeline, quote string) string {
 		return list(p.Head.Exporters) + ", each copy priced"
 	}
 	return ""
+}
+
+// seriesCell is a pipeline's series out, base to head; blank when it has none
+// (a logs or traces pipeline next to metrics ones).
+func seriesCell(v ...int) string {
+	if v[0] == 0 && v[len(v)-1] == 0 {
+		return ""
+	}
+	if len(v) == 1 {
+		return num(float64(v[0]))
+	}
+	return change(float64(v[0]), float64(v[1]), num)
 }

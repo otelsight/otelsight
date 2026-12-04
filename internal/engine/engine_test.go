@@ -127,6 +127,9 @@ func TestRunSignals(t *testing.T) {
 	if len(g.Notes) != 2 || !strings.Contains(strings.Join(g.Notes, "\n"), "processor memory_limiter replaced by a passthrough") {
 		t.Errorf("notes = %v", g.Notes)
 	}
+	if strings.Join(g.Simulated, ",") != "batch passed through,memory_limiter passed through" {
+		t.Errorf("simulated = %v", g.Simulated)
+	}
 	out, err := g.Run(t.Context(), data(t, fixture.Logs, logsJSON), fixture.Options{})
 	if err != nil {
 		t.Fatal(err)

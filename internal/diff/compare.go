@@ -4,6 +4,7 @@ package diff
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"slices"
@@ -49,6 +50,9 @@ type Side struct {
 	Cost    float64 `json:"cost_per_month,omitempty"`
 	// MonthlyBytes is the output a month: Bytes scaled by the volume.
 	MonthlyBytes float64 `json:"monthly_bytes,omitempty"`
+	// Errors are the error records out: spans with an error status, logs of
+	// severity ERROR or worse. Losing them is the drop a review must not miss.
+	Errors int `json:"errors,omitempty"`
 	// Series is the number of distinct metric series out (metrics only): what a
 	// metrics backend stores and stateful components hold in memory.
 	Series int `json:"series,omitempty"`
@@ -58,8 +62,9 @@ type Side struct {
 	// Components break Cost down by exporter and what it bills.
 	Components []Component `json:"cost_components,omitempty"`
 
-	usage []usage  // what each exporter ships a month, priced by settle
-	notes []string // for Report.Notes
+	usage     []usage  // what each exporter ships a month, priced by settle
+	notes     []string // for Report.Notes
+	simulated []string // for Report.Simulated
 }
 
 // KeyCount is the distinct value count of one attribute key in base and head.
@@ -100,6 +105,9 @@ type Report struct {
 	Cost      Cost       `json:"cost"`
 	Failed    []string   `json:"failed_rules,omitempty"` // set by Apply
 	Notes     []string   `json:"notes,omitempty"`        // for the reader, like a Collector version drift
+	// Simulated lists where the replay differs from a running Collector
+	// (passthrough processors, fake clocks); receivers and exporters never run.
+	Simulated []string `json:"simulated,omitempty"`
 }
 
 // Warnings lists the cardinality warnings of a pipeline, as keys.
@@ -121,7 +129,7 @@ func Compare(ctx context.Context, base, head *config.Collector, fixtures []fixtu
 	}
 	opts.Cost = opts.Cost.withBasis(fixtures)
 	rep := &Report{Title: "otelsight diff", Cost: opts.Cost}
-	var notes []string
+	var notes, simulated []string
 	for _, name := range names {
 		var sig fixture.Signal
 		var in []fixture.Named
@@ -155,6 +163,7 @@ func Compare(ctx context.Context, base, head *config.Collector, fixtures []fixtu
 		p.Base.Exporters, p.Head.Exporters = bs.Exporters, hs.Exporters
 		p.Base.usage, p.Head.usage = bs.usage, hs.usage
 		notes = append(append(notes, bs.notes...), hs.notes...)
+		simulated = append(append(simulated, bs.simulated...), hs.simulated...)
 		if p.Status == StatusUnchanged && strings.Join(bs.Exporters, ",") != strings.Join(hs.Exporters, ",") {
 			p.Status = StatusChanged
 		}
@@ -171,6 +180,8 @@ func Compare(ctx context.Context, base, head *config.Collector, fixtures []fixtu
 	}
 	sort.Strings(notes)
 	rep.Notes = slices.Compact(notes)
+	sort.Strings(simulated)
+	rep.Simulated = slices.Compact(simulated)
 	return rep, nil
 }
 
@@ -238,6 +249,7 @@ func side(ctx context.Context, c *config.Collector, name string, sig fixture.Sig
 			return nil, s, fmt.Errorf("pipeline %s, fixture %s: %w", name, f.Name, err)
 		}
 		docs = append(docs, out[name])
+		s.simulated = append(s.simulated, g.Simulated...)
 		bytes := measure(out[name], Cost{}).Bytes
 		raw += bytes
 		scaled += opts.Cost.monthlyBytes(bytes, f.Signal, f.Volume)
@@ -327,6 +339,11 @@ func measure(d fixture.Doc, cost Cost) Side {
 	data, _ := d.Data() // a normalized doc always converts
 	s := Side{Records: data.Count(), Bytes: data.ProtoSize()}
 	s.Cost = cost.Monthly(s.Bytes)
+	for _, r := range d.Records() {
+		if isError(d.Signal, r.Item) {
+			s.Errors++
+		}
+	}
 	if d.Signal == fixture.Metrics {
 		series := map[string]bool{}
 		for _, r := range d.Records() {
@@ -434,4 +451,32 @@ func Pct(base, head float64) float64 {
 		return math.Inf(1)
 	}
 	return (head - base) / base * 100
+}
+
+// isError reports whether a record is an error: a span whose status is
+// STATUS_CODE_ERROR, or a log record of severity ERROR (17) or worse.
+func isError(sig fixture.Signal, item map[string]any) bool {
+	switch sig {
+	case fixture.Traces:
+		st, _ := item["status"].(map[string]any)
+		n, ok := number(st["code"])
+		return (ok && n == 2) || st["code"] == "STATUS_CODE_ERROR"
+	case fixture.Logs:
+		n, ok := number(item["severityNumber"])
+		return ok && n >= 17
+	case fixture.Metrics:
+	}
+	return false
+}
+
+// number reads a JSON number of a normalized doc.
+func number(v any) (float64, bool) {
+	switch n := v.(type) {
+	case json.Number:
+		f, err := n.Float64()
+		return f, err == nil
+	case float64:
+		return n, true
+	}
+	return 0, false
 }

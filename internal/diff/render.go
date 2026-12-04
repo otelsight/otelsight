@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/otelsight/otelsight/internal/human"
@@ -80,6 +81,12 @@ func (r *Report) Text() string {
 	for _, n := range r.Notes {
 		sb.WriteString("note: " + n + "\n")
 	}
+	if items := r.review("", "", "->"); len(items) > 0 {
+		sb.WriteString("\nreview before merging:\n")
+		for _, it := range items {
+			sb.WriteString("  - " + it + "\n")
+		}
+	}
 	for i := range r.Pipelines {
 		p := &r.Pipelines[i]
 		sb.WriteString("\n")
@@ -129,6 +136,9 @@ func (r *Report) Text() string {
 	}
 	if r.Cost.Enabled() {
 		sb.WriteString("\n" + r.costBasis() + "\n")
+	}
+	if r.compared() {
+		sb.WriteString("\n" + r.simulation("") + "\n")
 	}
 	return sb.String()
 }
@@ -244,4 +254,88 @@ func partChange(x part, arrow string) string {
 		return h
 	}
 	return b + " " + arrow + " " + h
+}
+
+// review lists what a reviewer must look at, most harmful first: telemetry
+// lost (fewer records or error records out, a pipeline removed), cardinality
+// warnings, more series, attributes removed. quote and bold mark up names
+// and headings, arrow joins base to head.
+func (r *Report) review(quote, bold, arrow string) []string {
+	var loss, card, series, attrs []string
+	b := func(s string) string { return bold + s + bold }
+	for i := range r.Pipelines {
+		p := &r.Pipelines[i]
+		name := quote + p.Name + quote
+		switch p.Status {
+		case StatusRemoved:
+			loss = append(loss, fmt.Sprintf("%s: %s no longer exports its %s", b("Pipeline removed"), name, plural(p.Base.Records, "record", "records")))
+			continue
+		case StatusChanged:
+		default:
+			continue
+		}
+		var what []string
+		if p.Head.Records < p.Base.Records {
+			what = append(what, fmt.Sprintf("records out %s %s %s (%s)", num(float64(p.Base.Records)), arrow, num(float64(p.Head.Records)), pctShort(Pct(float64(p.Base.Records), float64(p.Head.Records)))))
+		}
+		if p.Head.Errors < p.Base.Errors {
+			kind := map[bool]string{true: "error spans", false: "error logs"}[strings.HasPrefix(p.Name, "traces")]
+			what = append(what, fmt.Sprintf("%s %d %s %d", kind, p.Base.Errors, arrow, p.Head.Errors))
+		}
+		if len(what) > 0 {
+			loss = append(loss, fmt.Sprintf("%s in %s: %s", b("Telemetry loss"), name, strings.Join(what, ", ")))
+		}
+		for _, k := range p.Cardinality {
+			if k.Warn {
+				card = append(card, fmt.Sprintf("%s in %s: %s%s%s (%s) went from %d to %d distinct values", b("High cardinality"), name, quote, k.Key, quote, k.Level, k.Base, k.Head))
+			}
+		}
+		if p.Base.Series > 0 && p.Head.Series > p.Base.Series {
+			series = append(series, fmt.Sprintf("%s in %s: %s %s %s (%s)", b("More series"), name, num(float64(p.Base.Series)), arrow, num(float64(p.Head.Series)), pctShort(Pct(float64(p.Base.Series), float64(p.Head.Series)))))
+		}
+		if len(p.AttrsRemoved) > 0 {
+			var parts []string
+			for _, l := range levels {
+				if v := p.AttrsRemoved[string(l)]; len(v) > 0 {
+					parts = append(parts, string(l)+" "+quote+strings.Join(v, quote+", "+quote)+quote)
+				}
+			}
+			attrs = append(attrs, fmt.Sprintf("%s in %s: %s", b("Attributes removed"), name, strings.Join(parts, "; ")))
+		}
+	}
+	return slices.Concat(loss, card, series, attrs)
+}
+
+// simulation is the line that says what the report does not prove.
+func (r *Report) simulation(quote string) string {
+	line := "Receivers and exporters are not run: this shows what the pipelines output, not that it is delivered."
+	if len(r.Simulated) == 0 {
+		return "Simulated: " + line
+	}
+	parts := make([]string, len(r.Simulated))
+	for i, s := range r.Simulated {
+		id, rest, _ := strings.Cut(s, " ")
+		parts[i] = quote + id + quote + " " + rest
+	}
+	return "Simulated: " + strings.Join(parts, ", ") + ". " + line
+}
+
+// compared reports whether any pipeline ran (not every one skipped).
+func (r *Report) compared() bool {
+	for i := range r.Pipelines {
+		if r.Pipelines[i].Status != StatusSkipped {
+			return true
+		}
+	}
+	return false
+}
+
+// hasSeries reports whether any pipeline counts metric series.
+func (r *Report) hasSeries() bool {
+	for i := range r.Pipelines {
+		if r.Pipelines[i].Base.Series+r.Pipelines[i].Head.Series > 0 {
+			return true
+		}
+	}
+	return false
 }

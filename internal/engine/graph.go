@@ -29,6 +29,10 @@ type Graph struct {
 	Signal fixture.Signal
 	// Notes are info lines, for example about passthrough processors.
 	Notes []string
+	// Simulated says, in a few words each, where the graph differs from a
+	// running Collector: `memory_limiter passed through`, `spanmetrics on a
+	// fake clock`. Reports show it so nobody reads a simulation as delivery.
+	Simulated []string
 
 	head       any
 	sinks      map[pipeline.ID]*sink
@@ -176,6 +180,7 @@ func (b *builder) processor(id component.ID, pid pipeline.ID, sig fixture.Signal
 	}
 	if why, isExternal := external[id.Type().String()]; isExternal {
 		b.note(id, fmt.Sprintf("processor %s replaced by a passthrough in test mode: %s", id, why))
+		b.g.Simulated = append(b.g.Simulated, id.String()+" passed through")
 		return next, nil
 	}
 	f, ok := b.reg.Processors[id.Type()]
@@ -188,6 +193,7 @@ func (b *builder) processor(id component.ID, pid pipeline.ID, sig fixture.Signal
 	}
 	if passthrough[id.Type().String()] {
 		b.note(id, fmt.Sprintf("processor %s replaced by a passthrough in test mode: it changes timing, not content", id))
+		b.g.Simulated = append(b.g.Simulated, id.String()+" passed through")
 		return next, nil
 	}
 	if v, ok := volatile[id.Type().String()]; ok {
@@ -259,6 +265,7 @@ func (b *builder) connector(id component.ID, pid pipeline.ID, in fixture.Signal)
 	var fl *flusher
 	if sched, ok := timed[id.Type().String()]; ok {
 		fl = &flusher{id: id, clock: clockwork.NewFakeClockAt(FlushEpoch), schedule: sched(cfg), done: make(chan error, len(downstream))}
+		b.g.Simulated = append(b.g.Simulated, id.String()+" on a fake clock")
 		ctx = clockwork.AddToContext(ctx, fl.clock)
 	}
 	var next []any

@@ -1,6 +1,7 @@
 package diff
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -390,7 +391,12 @@ func TestMarkdown(t *testing.T) {
 		"| :new: logs/new | 1 | 5 B | $0.00 |",
 		"| metrics | no fixtures |  |  |",
 		"| :wastebasket: logs/old | removed (was 2) | removed (was 2.5 MB) | -$0.50 |",
-		"- :warning: **High cardinality** in logs/app: `user.id` (record) went from 10 to 90 distinct values",
+		"> [!IMPORTANT]\n> **Review before merging**\n" +
+			"> - **Telemetry loss** in `logs/app`: records out 14 → 2 (-86%)\n" +
+			"> - **Pipeline removed**: `logs/old` no longer exports its 2 records\n" +
+			"> - **High cardinality** in `logs/app`: `user.id` (record) went from 10 to 90 distinct values\n" +
+			"> - **Attributes removed** in `logs/app`: record `user.email`, `order.id`\n",
+		"<sub>Simulated: Receivers and exporters are not run: this shows what the pipelines output, not that it is delivered.</sub>",
 		"<details><summary><b>logs/app</b>: 12 records dropped, 1 record changed, 2 attributes removed, 1 attribute added</summary>",
 		"- **Records out:** 14 → 2 (-86%), from 28 in",
 		"<sub>Monthly cost at $0.30 per GB of OTLP output and 1,000x the fixture volume.</sub>",
@@ -828,5 +834,81 @@ func TestMonthlyInputBySignal(t *testing.T) {
 	}
 	if got := joinAnd([]string{"a", "b", "c"}); got != "a, b and c" {
 		t.Errorf("joinAnd = %q", got)
+	}
+}
+
+func TestReview(t *testing.T) {
+	r := &Report{
+		Simulated: []string{"memory_limiter passed through", "spanmetrics on a fake clock"},
+		Pipelines: []Pipeline{
+			{Name: "traces", Status: StatusChanged, Base: Side{Records: 5, Errors: 3}, Head: Side{Records: 5}},
+			{Name: "logs", Status: StatusChanged, Base: Side{Records: 5, Errors: 1}, Head: Side{Records: 5}},
+			{Name: "metrics", Status: StatusChanged, Base: Side{Records: 4, Series: 4}, Head: Side{Records: 40, Series: 40}},
+			{Name: "metrics/gone", Status: StatusRemoved, Base: Side{Records: 1, Series: 1}},
+			{Name: "logs/none", Status: StatusSkipped},
+		},
+	}
+	got := r.Markdown()
+	for _, want := range []string{
+		"> - **Telemetry loss** in `traces`: error spans 3 → 0\n",
+		"> - **Telemetry loss** in `logs`: error logs 1 → 0\n",
+		"> - **More series** in `metrics`: 4 → 40 (+900%)\n",
+		"| Pipeline | Records out | Output size | Series out |",
+		"| traces | 5 | 0 B |  |",
+		"| metrics | 4 → 40 (+900%) | 0 B | 4 → 40 (+900%) |",
+		"| :wastebasket: metrics/gone | removed (was 1) | removed (was 0 B) | 1 |",
+		"<sub>Simulated: `memory_limiter` passed through, `spanmetrics` on a fake clock. Receivers and exporters are not run",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in\n%s", want, got)
+		}
+	}
+	if (&Report{Pipelines: []Pipeline{{Status: StatusSkipped}}}).compared() {
+		t.Error("compared with every pipeline skipped")
+	}
+}
+
+func TestIsError(t *testing.T) {
+	for _, c := range []struct {
+		sig  fixture.Signal
+		item map[string]any
+		want bool
+	}{
+		{fixture.Traces, map[string]any{"status": map[string]any{"code": json.Number("2")}}, true},
+		{fixture.Traces, map[string]any{"status": map[string]any{"code": "STATUS_CODE_ERROR"}}, true},
+		{fixture.Traces, map[string]any{"status": map[string]any{"code": float64(1)}}, false},
+		{fixture.Traces, map[string]any{}, false},
+		{fixture.Logs, map[string]any{"severityNumber": float64(17)}, true},
+		{fixture.Logs, map[string]any{"severityNumber": json.Number("x")}, false},
+		{fixture.Metrics, map[string]any{}, false},
+	} {
+		if got := isError(c.sig, c.item); got != c.want {
+			t.Errorf("isError(%s, %v) = %v", c.sig, c.item, got)
+		}
+	}
+}
+
+func TestCompareErrors(t *testing.T) {
+	cfg := `
+processors:
+  filter:
+    error_mode: ignore
+    traces:
+      span: ['%s']
+service:
+  pipelines:
+    traces: {processors: [filter]}
+`
+	spans := `{"resourceSpans":[{"resource":{},"scopeSpans":[{"scope":{},"spans":[` +
+		`{"traceId":"5b8efff798038103d269b633813fc60c","spanId":"eee19b7ec3c1b174","name":"a","status":{"code":2}},` +
+		`{"traceId":"5b8efff798038103d269b633813fc60c","spanId":"eee19b7ec3c1b175","name":"b"}]}]}]}`
+	fx := []fixture.Named{named(t, "t.json", spans)}
+	rep, err := Compare(t.Context(), load(t, fmt.Sprintf(cfg, `name == "x"`)), load(t, fmt.Sprintf(cfg, `status.code == STATUS_CODE_ERROR`)), fx, Options{Registry: engine.Default()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := rep.Pipelines[0]
+	if p.Base.Errors != 1 || p.Head.Errors != 0 {
+		t.Fatalf("errors = %d, %d", p.Base.Errors, p.Head.Errors)
 	}
 }
