@@ -48,3 +48,15 @@ jobs:
             examples/workflows/refresh-fixtures.yml
       - name: goreleaser check
         run: make goreleaser-check
+
+  # The example pipelines in otelcol-contrib, at the release otelsight is
+  # built with, must give the same output as otelsight's engine.
+  differential:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: otelcol-contrib vs otelsight
+        run: make differential

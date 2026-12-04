@@ -76,8 +76,8 @@ jobs:
         if: steps.release.outputs.latest != steps.release.outputs.current
         run: |
           body="$RUNNER_TEMP/body.md"
-          if make test examples >"$RUNNER_TEMP/test.log" 2>&1; then
-            printf '\n#### Tests\n\n:white_check_mark: %s and the example suites pass.\n' "\`make test examples\`" >>"$body"
+          if make test examples differential >"$RUNNER_TEMP/test.log" 2>&1; then
+            printf '\n#### Tests\n\n:white_check_mark: %s pass: the example suites, and otelcol-contrib gives the same output as otelsight.\n' "\`make test examples differential\`" >>"$body"
           else
             {
               printf '\n#### Tests\n\n:x: Tests fail on the new release: fix them (or regenerate goldens with %s) on this branch.\n\n' "\`go test ./test/e2e -update\`"

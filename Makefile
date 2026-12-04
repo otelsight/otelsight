@@ -29,7 +29,7 @@ SPELL_FILES = $$(git ls-files '*.go' '*.md' '*.yml' '*.yaml')
 EXAMPLES := basic connectors helm kube-stack operator
 
 .PHONY: help all check install-tools fmt tidy tidy-check vet lint misspell misspell-correction modernize \
-	govulncheck test test-race test-twice cover build examples actionlint goreleaser-check clean
+	govulncheck test test-race test-twice cover build examples differential actionlint goreleaser-check clean
 
 help: ## list the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -121,6 +121,9 @@ build: ## the otelsight binary (BIN=path to put it elsewhere)
 
 examples: build ## run every example suite with the binary
 	@set -e; for e in $(EXAMPLES); do echo "== examples/$$e"; (cd examples/$$e && $(BIN) run); done
+
+differential: ## the example pipelines in otelcol-contrib vs otelsight's engine (downloads the release)
+	scripts/differential.sh .differential
 
 # Docs, workflows, releases.
 
