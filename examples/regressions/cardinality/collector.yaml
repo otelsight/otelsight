@@ -1,0 +1,40 @@
+# Bug 1, the cardinality bomb: someone wants latency per customer and adds
+# user.id to the spanmetrics dimensions. Every user is now its own series.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  filter/health:
+    error_mode: ignore
+    traces:
+      span:
+        - attributes["http.route"] == "/healthz"
+
+connectors:
+  spanmetrics:
+    namespace: red
+    histogram:
+      explicit:
+        buckets: [10ms, 100ms, 1s]
+    dimensions:
+      - name: http.route
+      - name: user.id
+
+exporters:
+  otlp_grpc:
+    endpoint: otel-gateway.example.com:4317
+    sending_queue:
+      batch: {}
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [filter/health]
+      exporters: [spanmetrics, otlp_grpc]
+    metrics/red:
+      receivers: [spanmetrics]
+      exporters: [otlp_grpc]

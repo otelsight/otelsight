@@ -13,7 +13,10 @@ otelsight diff --config <head> --fixtures <glob> (--base <git-ref> | --base-conf
 ```
 
 Every fixture matching `--fixtures` runs through the base config and the head config, one fresh chain
-per fixture. Fixtures are matched to pipelines by signal. Per pipeline the report has:
+per fixture. Fixtures are matched to pipelines by signal. A pipeline without fixtures of its signal
+that receives from connectors (`spanmetrics`, `count`, `routing`...) is compared on the fixtures of
+the pipelines that feed it, so a change to `spanmetrics` dimensions shows in its metrics pipeline;
+any other pipeline without fixtures is reported as skipped. Per pipeline the report has:
 
 - records in, records out (base vs head) and the change in percent;
 - estimated output bytes: the OTLP protobuf size of the normalized output;

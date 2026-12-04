@@ -912,3 +912,45 @@ service:
 		t.Fatalf("errors = %d, %d", p.Base.Errors, p.Head.Errors)
 	}
 }
+
+// A pipeline fed only by connectors is compared on the fixtures of the
+// pipelines that feed it.
+func TestCompareConnectorFed(t *testing.T) {
+	cfg := `
+connectors:
+  spanmetrics:
+    dimensions: [%s]
+  count: {}
+receivers:
+  otlp:
+    protocols: {grpc: {}}
+service:
+  pipelines:
+    traces:
+      exporters: [spanmetrics, count]
+    metrics/red:
+      receivers: [otlp, spanmetrics, count]
+    metrics/none:
+      receivers: [otlp]
+    logs: {}
+`
+	spans := `{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"checkout"}}]},"scopeSpans":[{"scope":{},"spans":[` +
+		`{"traceId":"5b8efff798038103d269b633813fc60c","spanId":"eee19b7ec3c1b174","name":"a","startTimeUnixNano":"1","endTimeUnixNano":"2","attributes":[{"key":"user.id","value":{"stringValue":"u1"}}]},` +
+		`{"traceId":"5b8efff798038103d269b633813fc60c","spanId":"eee19b7ec3c1b175","name":"a","startTimeUnixNano":"1","endTimeUnixNano":"2","attributes":[{"key":"user.id","value":{"stringValue":"u2"}}]}]}]}]}`
+	fx := []fixture.Named{named(t, "t.json", spans), named(t, "l.json", logRecords(1, 1, ""))}
+	rep, err := Compare(t.Context(), load(t, fmt.Sprintf(cfg, `{name: http.route}`)), load(t, fmt.Sprintf(cfg, `{name: user.id}`)), fx, Options{Registry: engine.Default()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]Pipeline{}
+	for _, p := range rep.Pipelines {
+		got[p.Name] = p
+	}
+	red := got["metrics/red"]
+	if red.Status != StatusChanged || red.RecordsIn != 2 || red.Head.Series <= red.Base.Series {
+		t.Errorf("metrics/red = %+v", red)
+	}
+	if got["metrics/none"].Status != StatusSkipped {
+		t.Errorf("metrics/none = %+v", got["metrics/none"])
+	}
+}

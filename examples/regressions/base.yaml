@@ -1,0 +1,39 @@
+# The checkout service's gateway pipeline, as it is on main: health checks
+# are dropped, and spanmetrics turns every span into RED metrics per route.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  filter/health:
+    error_mode: ignore
+    traces:
+      span:
+        - attributes["http.route"] == "/healthz"
+
+connectors:
+  spanmetrics:
+    namespace: red
+    histogram:
+      explicit:
+        buckets: [10ms, 100ms, 1s]
+    dimensions:
+      - name: http.route
+
+exporters:
+  otlp_grpc:
+    endpoint: otel-gateway.example.com:4317
+    sending_queue:
+      batch: {}
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [filter/health]
+      exporters: [spanmetrics, otlp_grpc]
+    metrics/red:
+      receivers: [spanmetrics]
+      exporters: [otlp_grpc]

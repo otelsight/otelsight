@@ -132,23 +132,29 @@ func Compare(ctx context.Context, base, head *config.Collector, fixtures []fixtu
 	var notes, simulated []string
 	for _, name := range names {
 		var sig fixture.Signal
-		var in []fixture.Named
 		for _, c := range []*config.Collector{base, head} {
 			if p, err := c.Pipeline(name); err == nil {
 				sig = fixture.Signal(p.ID.Signal().String())
 			}
 		}
-		recordsIn := 0
+		// The fixtures of its signal, else those of the pipelines that feed
+		// it through connectors (spanmetrics, count, routing...).
+		recordsIn, entries := 0, map[fixture.Signal]bool{}
+		for _, c := range []*config.Collector{base, head} {
+			for _, e := range sources(c, name, fixtures) {
+				entries[e.signal] = true
+			}
+		}
 		for _, f := range fixtures {
-			if f.Signal == sig {
-				in = append(in, f)
+			if entries[f.Signal] {
 				recordsIn += count(f)
 			}
 		}
-		if len(in) == 0 {
+		if len(entries) == 0 {
 			rep.Pipelines = append(rep.Pipelines, Pipeline{Name: name, Status: StatusSkipped})
 			continue
 		}
+		in := fixtures
 		bd, bs, err := side(ctx, base, name, sig, in, opts)
 		if err != nil {
 			return nil, fmt.Errorf("base: %w", err)
@@ -221,6 +227,49 @@ func pipelines(base, head *config.Collector, sel []string) ([]string, error) {
 	return out, nil
 }
 
+// entry is a pipeline the fixtures of its signal enter.
+type entry struct {
+	name   string
+	signal fixture.Signal
+}
+
+// sources are the pipelines of c whose fixtures reach name: name itself when
+// there are fixtures of its signal, else the pipelines that export to a
+// connector name receives from, followed upstream to those with fixtures.
+func sources(c *config.Collector, name string, fixtures []fixture.Named) []entry {
+	has := map[fixture.Signal]bool{}
+	for _, f := range fixtures {
+		has[f.Signal] = true
+	}
+	var out []entry
+	seen := map[string]bool{}
+	var walk func(n string)
+	walk = func(n string) {
+		p, err := c.Pipeline(n)
+		if err != nil || seen[n] {
+			return
+		}
+		seen[n] = true
+		if sig := fixture.Signal(p.ID.Signal().String()); has[sig] {
+			out = append(out, entry{name: n, signal: sig})
+			return
+		}
+		for _, r := range p.Receivers {
+			if _, ok := c.Connectors[r]; !ok {
+				continue
+			}
+			for _, q := range c.PipelineNames() {
+				up, _ := c.Pipeline(q) // a listed name resolves
+				if slices.Contains(up.Exporters, r) {
+					walk(q)
+				}
+			}
+		}
+	}
+	walk(name)
+	return out
+}
+
 // side runs the fixtures through one config, merges the outputs and sums
 // what each exporter ships a month: the merged output at the fixtures'
 // volume (weighted by each one's output), as OTLP bytes, compressed bytes,
@@ -238,21 +287,26 @@ func side(ctx context.Context, c *config.Collector, name string, sig fixture.Sig
 	}
 	var docs []fixture.Doc
 	raw, scaled := 0, 0.0 // each fixture's output bytes, and at its volume
-	for _, f := range in {
-		g, err := engine.Build(ctx, c, name, opts.Registry)
-		if err != nil {
-			return nil, s, err
+	for _, e := range sources(c, name, in) {
+		for _, f := range in {
+			if f.Signal != e.signal {
+				continue
+			}
+			g, err := engine.Build(ctx, c, e.name, opts.Registry) // a graph runs once
+			if err != nil {
+				return nil, s, err
+			}
+			s.simulated = append(s.simulated, g.Simulated...)
+			ds, _ := fixture.DecodeAll(f.Payloads) // fixtures come from ReadFile, which decoded them
+			out, err := g.Run(ctx, ds, opts.Fixture)
+			if err != nil {
+				return nil, s, fmt.Errorf("pipeline %s, fixture %s: %w", e.name, f.Name, err)
+			}
+			docs = append(docs, out[name])
+			bytes := measure(out[name], Cost{}).Bytes
+			raw += bytes
+			scaled += opts.Cost.monthlyBytes(bytes, f.Signal, f.Volume)
 		}
-		ds, _ := fixture.DecodeAll(f.Payloads) // fixtures come from ReadFile, which decoded them
-		out, err := g.Run(ctx, ds, opts.Fixture)
-		if err != nil {
-			return nil, s, fmt.Errorf("pipeline %s, fixture %s: %w", name, f.Name, err)
-		}
-		docs = append(docs, out[name])
-		s.simulated = append(s.simulated, g.Simulated...)
-		bytes := measure(out[name], Cost{}).Bytes
-		raw += bytes
-		scaled += opts.Cost.monthlyBytes(bytes, f.Signal, f.Volume)
 	}
 	d := fixture.Concat(sig, docs...).Normalize(opts.Fixture)
 	// The merged output is what the report shows (and what a batch ships):

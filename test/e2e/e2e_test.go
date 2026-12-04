@@ -256,6 +256,30 @@ func TestDiffExample(t *testing.T) {
 	otelsight(t, dir, append(args, "--format", "json")...).want(t, 0, `"status": "changed"`)
 }
 
+// The examples/regressions demo: each case fails its rules, and its
+// committed expected.md is exactly the comment otelsight renders.
+func TestRegressionsExample(t *testing.T) {
+	dir := filepath.Join(root, "examples", "regressions")
+	for _, c := range []struct{ name, failOn, want string }{
+		{"cardinality", "series-up>50%,cardinality", "metrics/red: cardinality warning on user.id"},
+		{"error-drop", "drop>10%", "error spans 3 → 0"},
+	} {
+		r := otelsight(t, dir, "diff", "--base-config", "base.yaml", "--config", c.name+"/collector.yaml",
+			"--fixtures", "fixtures/checkout.otlp.json", "--fail-on", c.failOn, "--format", "markdown")
+		r.want(t, 1, c.want)
+		p := filepath.Join(dir, c.name, "expected.md")
+		if *update {
+			if err := os.WriteFile(p, []byte(r.stdout), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		if want, _ := os.ReadFile(p); string(want) != r.stdout {
+			t.Errorf("%s differs (run go test ./test/e2e -update to accept):\n%s", p, r.stdout)
+		}
+	}
+}
+
 func TestDiffPipelineMissingInBase(t *testing.T) {
 	dir := filepath.Join(root, "examples", "basic")
 	r := otelsight(t, dir, "diff", "--base-config", "../../test/e2e/testdata/negative/base-no-traces.yaml", "--config", "collector.yaml", "--fixtures", "fixtures/*.otlp.json", "--format", "markdown")
