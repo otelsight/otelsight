@@ -217,7 +217,7 @@ func TestDocsSEO(t *testing.T) {
 			t.Errorf("%s: front matter: %v", f, err)
 			continue
 		}
-		// The rendered title gets " | otelsight" unless it names otelsight (scripts/sync-docs.mjs in the otelsight.io repository).
+		// The rendered title gets " | otelsight" unless it names otelsight (website/scripts/sync-docs.mjs).
 		title := meta.Title
 		if !strings.Contains(title, "otelsight") {
 			title += " | otelsight"

@@ -184,12 +184,11 @@ Choices made where the spec left room, simplest option first.
     once (notarization is a later step). No `.apk`: unsigned, it would need `--allow-untrusted`. mise reads the GitHub releases as they are. The tap
     token comes from the release GitHub App, scoped to the tap; without it the cask upload is
     skipped and the release still completes. Windows is not built yet.
-46. **The site has its own repository, `otelsight/otelsight.io`** (owner: "I want to have the site in
-    otelsight.io repo"). It holds the Starlight project and its deploy workflow; the docs stay here in
-    `docs/`, next to the code, still checked by `test/repo` (links, SEO front matter, dashes). Its
-    workflow checks this repository out and syncs the docs in on every push there, every six hours
-    and on demand. The repository and its Pages domain are created by the infrastructure repo's
-    `otelsight/org` stack.
+46. **The site stays in this repository** (`website/`, owner, 2026-12-04). A move to a separate
+    `otelsight/otelsight.io` repository was prepared on 2026-12-01 but never landed there, so the site
+    came back from git history. The docs, the landing page and the code change in one pull request,
+    and `make docs` builds them together. The landing page's title and description are read from
+    `docs/index.md`, the one copy `test/repo` checks.
 47. **AI helps write and explain tests; it never decides them** (owner asked for AI features and
     chose all four directions: smarter lint, an MCP server, an agent skill, a PR summary). `run`,
     `diff`, `lint`, `--fail-on` and the exit codes never depend on a model, need no API key and stay

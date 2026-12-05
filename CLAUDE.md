@@ -12,7 +12,7 @@ snapshots), `diff` (base vs head, `--fail-on`, cost model), `init`, `capture`, `
 `lint`, `coverage`, `upgrade`, `report`, `comment`, `mcp`, plus a composite GitHub Action and a GitLab
 include that keep one PR comment or MR note. User docs in `README.md` and `docs/`, the choices
 in [`docs/decisions.md`](docs/decisions.md), the log in [`docs/history.md`](docs/history.md)
-(not auto-loaded: grep it). `test/repo` keeps this file under 8 KB and its links valid.
+(not auto-loaded: grep it). `test/repo` keeps this file under 8 KB.
 
 ## Always-on rules
 
@@ -48,7 +48,7 @@ in [`docs/decisions.md`](docs/decisions.md), the log in [`docs/history.md`](docs
 
 ```
 cmd/otelsight/         main: os.Exit(cli.Execute(...)); main_test re-executes itself
-internal/cli/          cobra commands, otelsight.settings.yaml; seams for upgrade (executable, mkdirTemp, runCommand)
+internal/cli/          cobra commands, otelsight.settings.yaml; upgrade seams
 internal/config/       Collector config via confmap (env, --set; Helm values, manifests), test file
 internal/engine/       registry, graph (processors, connectors, fan-out, sinks), Run
 internal/fixture/      OTLP JSON and compact YAML, pdata, Doc tree, Normalize, Records
@@ -70,6 +70,7 @@ ci/gitlab/             GitLab CI include (inputs; runs report and comment)
 examples/              basic, connectors, regressions (demo, e2e-checked), helm, kube-stack, operator, kubernetes, workflows
 Dockerfile             distroless image, built by goreleaser dockers_v2
 scripts/               bump-collector.sh (weekly collector-bump), differential.sh (otelcol-contrib vs engine)
+website/               otelsight.io (Starlight); scripts/sync-docs.mjs syncs docs/
 schema/                test file and settings schemas (editors; kept in step by test/repo)
 test/e2e/              builds the binary; CLI goldens; Action and GitLab scripts against fake APIs
 test/differential/     same output as otelcol-contrib (skipped unless scripts/differential.sh runs it)
@@ -105,5 +106,5 @@ test/repo/             CLAUDE.md budget and links, dashes, schema vs Go types
 - **actionlint runs shellcheck** on `run:` scripts in CI: have `shellcheck` on PATH locally too.
 - **Releases:** release-please on `main`, then goreleaser (cosign, SBOM) and provenance. Actions are
   pinned by SHA (`# vX` comment); resolve annotated tags to the commit (`^{}`).
-- **Tests:** `t.Context()`, never `context.Background()`; no real sleeps (stub the wait, inject the clock).
-- **Fork PRs** get a read-only token: the comment fails, the job summary still has the report.
+- **Tests:** `t.Context()`, not `context.Background()`; no real sleeps (inject the clock).
+- **Fork PRs**: read-only token, the comment fails, the job summary keeps the report.

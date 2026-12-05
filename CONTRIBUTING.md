@@ -14,6 +14,7 @@ make fmt             # gofumpt and gci, as .golangci.yml configures them
 make lint            # go vet, misspell (docs too) and golangci-lint, with contrib's rules
 make modernize       # apply the modernize fixes in place
 make test-twice      # every test twice, uncached: catches flaky tests
+make docs            # otelsight.io (Starlight, Node 22.23+), into website/dist
 make actionlint      # the workflows, the example ones included
 go test ./test/e2e -update   # rewrite the CLI golden outputs after an intended change
 ```

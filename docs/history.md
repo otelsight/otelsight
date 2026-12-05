@@ -323,3 +323,12 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
     a config or settings file) and lists all problems at once, in annotations and the job summary.
   - **Docs.** The hosted service left the roadmap. Still open: the landing page hero in
     `otelsight/otelsight.io` shows the cost comment.
+- 2026-12-04: **The site is back in this repository, with a regression-first hero** (owner: the
+  code never reached `otelsight/otelsight.io`). `website/`, the Docs workflow, `make docs` and the
+  npm Dependabot entry are restored from before the move (decision 46 rewritten). The hero shows the
+  real `examples/regressions/error-drop` comment (errors lost, fail-on rules, Review callout, the
+  Simulated and Fixtures lines) instead of the cost one; a card links the compatibility matrix; the
+  settings example uses the starter rules. The sidebar gains Compatibility, AI agents and `mcp`.
+  The home page title and description now come from `docs/index.md`. Still to do outside this
+  repository: the infrastructure `otelsight/org` stack points otelsight.io's Pages at the other
+  repository.
