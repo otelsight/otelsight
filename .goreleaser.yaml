@@ -62,8 +62,8 @@ nfpms:
     bindir: /usr/bin
 
 # Homebrew: brew install otelsight/tap/otelsight. The cask goes to the tap repository with a
-# token from the release GitHub App; without that token (before the tap exists) the upload is
-# skipped and the release goes on.
+# token the release workflow mints from the release GitHub App. goreleaser accepts only a bare
+# {{ .Env.NAME }} here.
 homebrew_casks:
   - name: otelsight
     binaries: [otelsight]
@@ -73,8 +73,7 @@ homebrew_casks:
     repository:
       owner: otelsight
       name: homebrew-tap
-      token: '{{ index .Env "HOMEBREW_TAP_TOKEN" }}'
-    skip_upload: '{{ if index .Env "HOMEBREW_TAP_TOKEN" }}false{{ else }}true{{ end }}'
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
     commit_author:
       name: otelsight-release
       email: me@otelsight.io
