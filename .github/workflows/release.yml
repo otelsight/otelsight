@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   release-please:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     # release-please uses the release GitHub App's token, so its release PR starts CI.
     permissions: {}
     outputs:
