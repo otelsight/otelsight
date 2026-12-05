@@ -206,7 +206,8 @@ The measure rules skip pipelines that exist on one side only; use `added` and `r
 The down rules catch the quiet failure (a filter that suddenly drops most data); the up rules catch
 the expensive one. `errors-down` is the sharpest of them: dropping health checks is a choice,
 dropping the failed requests is almost never one. `otelsight init` starts with
-`errors-down>0%, series-up>50%, cardinality, removed`; add `drop>N%` when every record matters.
+`errors-down>0%, series-up>50%, cardinality`; add `removed` to block a retired pipeline and
+`drop>N%` when every record matters (a removed pipeline still shows under "Review before merging").
 
 Examples:
 

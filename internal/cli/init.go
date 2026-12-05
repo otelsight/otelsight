@@ -122,9 +122,10 @@ func doInit(cmd *cobra.Command, f initFlags) error {
 }
 
 // starterFailOn are the --fail-on rules init writes: error records lost,
-// series multiplied, a high-cardinality attribute, a pipeline removed. A
-// record drop alone is left out: filtering on purpose is not a regression.
-const starterFailOn = "[errors-down>0%, series-up>50%, cardinality, removed]"
+// series multiplied, a high-cardinality attribute. A record drop and a
+// pipeline removed are left out (filtering or retiring on purpose is not a
+// regression); the review callout still shows a removed pipeline.
+const starterFailOn = "[errors-down>0%, series-up>50%, cardinality]"
 
 // checkoutStep is the pinned checkout of the workflow init writes, the same
 // as examples/workflows/otelsight.yml (a test keeps them in step).
