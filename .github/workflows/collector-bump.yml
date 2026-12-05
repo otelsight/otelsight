@@ -1,0 +1,102 @@
+name: Collector bump
+
+# Weekly: when a new Collector release is out, run every example suite on it
+# with `otelsight upgrade` (outputs before and after), bump the modules, run
+# the tests and open a PR with both reports. A human reviews and merges.
+on:
+  schedule:
+    - cron: "17 5 * * 2"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Collector release to bump to (default the latest contrib release)
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Find the release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          current=$(sed -n 's/^var Collector = "\(.*\)"$/\1/p' internal/version/version.go)
+          latest=${INPUT_VERSION:-$(gh api repos/open-telemetry/opentelemetry-collector-contrib/releases/latest --jq .tag_name)}
+          if [[ ! "$latest" =~ ^v0\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::not a v0.x.y Collector release: $latest"
+            exit 2
+          fi
+          echo "current=$current" >>"$GITHUB_OUTPUT"
+          echo "latest=$latest" >>"$GITHUB_OUTPUT"
+          if [[ "$latest" == "$current" ]]; then
+            echo "Already on $current." >>"$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Compare the example outputs on the new release
+        if: steps.release.outputs.latest != steps.release.outputs.current
+        env:
+          TO: ${{ steps.release.outputs.latest }}
+          FROM: ${{ steps.release.outputs.current }}
+        run: |
+          make build BIN="$RUNNER_TEMP/otelsight"
+          body="$RUNNER_TEMP/body.md"
+          {
+            echo "Moves every Collector core and contrib module to $TO (\`scripts/bump-collector.sh\`)."
+            echo
+            echo "#### Example outputs, $FROM → $TO"
+          } >"$body"
+          for f in examples/*/otelsight.yaml; do
+            printf '\n<details><summary><code>%s</code></summary>\n\n' "$f" >>"$body"
+            if ! "$RUNNER_TEMP/otelsight" upgrade "$f" --to "$TO" --source . --format markdown >>"$body" 2>"$RUNNER_TEMP/upgrade.err"; then
+              { echo '```text'; cat "$RUNNER_TEMP/upgrade.err"; echo '```'; } >>"$body"
+            fi
+            printf '\n</details>\n' >>"$body"
+          done
+
+      - name: Bump the modules
+        if: steps.release.outputs.latest != steps.release.outputs.current
+        env:
+          TO: ${{ steps.release.outputs.latest }}
+        run: scripts/bump-collector.sh "$TO"
+
+      - name: Test
+        if: steps.release.outputs.latest != steps.release.outputs.current
+        run: |
+          body="$RUNNER_TEMP/body.md"
+          if make test examples differential >"$RUNNER_TEMP/test.log" 2>&1; then
+            printf '\n#### Tests\n\n:white_check_mark: %s pass: the example suites, and otelcol-contrib gives the same output as otelsight.\n' "\`make test examples differential\`" >>"$body"
+          else
+            {
+              printf '\n#### Tests\n\n:x: Tests fail on the new release: fix them (or regenerate goldens with %s) on this branch.\n\n' "\`go test ./test/e2e -update\`"
+              echo '```text'
+              tail -n 60 "$RUNNER_TEMP/test.log"
+              echo '```'
+            } >>"$body"
+          fi
+          printf '\nThe PR CI runs the full check (lint, race, 90%% coverage).\n' >>"$body"
+          cat "$body" >>"$GITHUB_STEP_SUMMARY"
+
+      # A PR opened with GITHUB_TOKEN does not start CI; a OTELSIGHT_BUMP_TOKEN
+      # secret (a fine grained token or app token) makes CI run on it.
+      - uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        if: steps.release.outputs.latest != steps.release.outputs.current
+        with:
+          token: ${{ secrets.OTELSIGHT_BUMP_TOKEN || github.token }}
+          branch: collector-bump/${{ steps.release.outputs.latest }}
+          title: "feat: Collector ${{ steps.release.outputs.latest }}"
+          commit-message: "feat: Collector ${{ steps.release.outputs.latest }}"
+          body-path: ${{ runner.temp }}/body.md
+          labels: dependencies

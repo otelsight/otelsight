@@ -1,0 +1,117 @@
+{
+  "resourceMetrics": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "k8s.namespace.name",
+            "value": {
+              "stringValue": "shop"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "checkout"
+            }
+          }
+        ]
+      },
+      "scopeMetrics": [
+        {
+          "metrics": [
+            {
+              "name": "http.server.request.count",
+              "sum": {
+                "aggregationTemporality": 1,
+                "dataPoints": [
+                  {
+                    "asInt": "15",
+                    "attributes": [
+                      {
+                        "key": "http.route",
+                        "value": {
+                          "stringValue": "/api/checkout"
+                        }
+                      },
+                      {
+                        "key": "k8s.pod.name",
+                        "value": {
+                          "stringValue": "checkout-7d9f-x2k"
+                        }
+                      }
+                    ],
+                    "startTimeUnixNano": "1764064860000000000",
+                    "timeUnixNano": "1764064920000000000"
+                  },
+                  {
+                    "asInt": "5",
+                    "attributes": [
+                      {
+                        "key": "http.route",
+                        "value": {
+                          "stringValue": "/api/checkout"
+                        }
+                      },
+                      {
+                        "key": "k8s.pod.name",
+                        "value": {
+                          "stringValue": "checkout-7d9f-m8z"
+                        }
+                      }
+                    ],
+                    "startTimeUnixNano": "1764064860000000000",
+                    "timeUnixNano": "1764064920000000000"
+                  },
+                  {
+                    "asInt": "16",
+                    "attributes": [
+                      {
+                        "key": "http.route",
+                        "value": {
+                          "stringValue": "/api/checkout"
+                        }
+                      },
+                      {
+                        "key": "k8s.pod.name",
+                        "value": {
+                          "stringValue": "checkout-7d9f-x2k"
+                        }
+                      }
+                    ],
+                    "startTimeUnixNano": "1764064920000000000",
+                    "timeUnixNano": "1764064980000000000"
+                  },
+                  {
+                    "asInt": "6",
+                    "attributes": [
+                      {
+                        "key": "http.route",
+                        "value": {
+                          "stringValue": "/api/checkout"
+                        }
+                      },
+                      {
+                        "key": "k8s.pod.name",
+                        "value": {
+                          "stringValue": "checkout-7d9f-m8z"
+                        }
+                      }
+                    ],
+                    "startTimeUnixNano": "1764064920000000000",
+                    "timeUnixNano": "1764064980000000000"
+                  }
+                ],
+                "isMonotonic": true
+              },
+              "unit": "{request}"
+            }
+          ],
+          "scope": {
+            "name": "io.opentelemetry.http"
+          }
+        }
+      ]
+    }
+  ]
+}

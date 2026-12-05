@@ -1,0 +1,22 @@
+[
+  {
+    "name": "otelsight",
+    "description": "otelsight test file: unit tests for OpenTelemetry Collector pipeline configs",
+    "fileMatch": [
+      "otelsight.yaml",
+      "otelsight.yml",
+      "*.otelsight.yaml",
+      "*.otelsight.yml"
+    ],
+    "url": "https://raw.githubusercontent.com/otelsight/otelsight/main/schema/otelsight.schema.json"
+  },
+  {
+    "name": "otelsight settings",
+    "description": "otelsight CLI settings: flag defaults for otelsight commands",
+    "fileMatch": [
+      "otelsight.settings.yaml",
+      "otelsight.settings.yml"
+    ],
+    "url": "https://raw.githubusercontent.com/otelsight/otelsight/main/schema/otelsight.settings.schema.json"
+  }
+]

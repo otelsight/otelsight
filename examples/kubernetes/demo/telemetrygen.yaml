@@ -1,0 +1,52 @@
+# Demo traffic with personal data in it, so the redaction is visible.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: telemetrygen-logs
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: telemetrygen
+          image: ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.166.0
+          args:
+            - logs
+            - --otlp-endpoint=otelcol:4317
+            - --otlp-insecure
+            - --logs=300
+            - --rate=20
+            - --service=checkout
+            - --body=payment by ana.silva@example.com from 203.0.113.10 with card 4111 1111 1111 1111
+            - --telemetry-attributes=user.email="ana.silva@example.com"
+            - --telemetry-attributes=user.id="u-1001"
+            - --telemetry-attributes=http.request.header.authorization="Bearer s3cr3t-t0ken"
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: telemetrygen-traces
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: telemetrygen
+          image: ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.166.0
+          args: [traces, --otlp-endpoint=otelcol:4317, --otlp-insecure, --traces=100, --rate=10, --service=checkout, '--telemetry-attributes=url.full="https://shop.example.com/pay?card=4111111111111111&user=ana"']
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: telemetrygen-metrics
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: telemetrygen
+          image: ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen:v0.166.0
+          args: [metrics, --otlp-endpoint=otelcol:4317, --otlp-insecure, --metrics=60, --rate=10, --service=checkout]

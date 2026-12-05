@@ -1,0 +1,64 @@
+# examples/basic/collector.yaml before the traces pipeline existed.
+# A Collector config with two pipelines under test. otelsight replaces the
+# receivers with fixtures and the exporters with in-memory sinks.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 20
+
+  # Drop kubelet probes and debug noise.
+  filter/health:
+    error_mode: ignore
+    logs:
+      log_record:
+        - 'attributes["url.path"] == "/healthz"'
+        - 'severity_number < SEVERITY_NUMBER_INFO and severity_number != SEVERITY_NUMBER_UNSPECIFIED'
+
+  # Fill severity_text from severity_number.
+  transform/severity:
+    error_mode: ignore
+    log_statements:
+      - context: log
+        statements:
+          - set(severity_text, "ERROR") where severity_number >= SEVERITY_NUMBER_ERROR
+          - set(severity_text, "WARN") where severity_number >= SEVERITY_NUMBER_WARN and severity_number < SEVERITY_NUMBER_ERROR
+          - set(severity_text, "INFO") where severity_number >= SEVERITY_NUMBER_INFO and severity_number < SEVERITY_NUMBER_WARN
+
+  # Remove email addresses from attribute values.
+  redaction/email:
+    allow_all_keys: true
+    blocked_values:
+      - '[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}'
+    summary: silent
+
+  # Span status from the HTTP response code (server spans).
+  transform/span_status:
+    error_mode: ignore
+    trace_statements:
+      - context: span
+        statements:
+          - set(status.code, STATUS_CODE_ERROR) where attributes["http.response.status_code"] >= 500
+          - set(status.code, STATUS_CODE_UNSET) where attributes["http.response.status_code"] < 500
+
+exporters:
+  # Batching lives in the exporter (the batch processor is deprecated).
+  # otelsight replaces exporters with in-memory sinks, so this does not affect tests.
+  otlp_grpc:
+    endpoint: otel-gateway:4317
+    sending_queue:
+      batch:
+        flush_timeout: 200ms
+
+service:
+  pipelines:
+    logs/app:
+      receivers: [otlp]
+      processors: [memory_limiter, filter/health, transform/severity, redaction/email]
+      exporters: [otlp_grpc]

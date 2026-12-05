@@ -1,0 +1,52 @@
+# Values for the opentelemetry-kube-stack Helm chart
+# (https://github.com/open-telemetry/opentelemetry-helm-charts), which deploys
+# several Collectors through the Operator. otelsight reads one of them:
+# values.yaml#daemon is collectors.daemon.config. No helm or cluster is needed.
+collectors:
+  daemon:
+    mode: daemonset
+    config:
+      receivers:
+        otlp:
+          protocols:
+            grpc: { endpoint: 0.0.0.0:4317 }
+      processors:
+        # Drop kubelet probes and debug noise.
+        filter/noise:
+          error_mode: ignore
+          logs:
+            log_record:
+              - 'attributes["url.path"] == "/healthz"'
+              - 'severity_number < SEVERITY_NUMBER_INFO and severity_number != SEVERITY_NUMBER_UNSPECIFIED'
+        # Remove email addresses from attribute values.
+        redaction/email:
+          allow_all_keys: true
+          blocked_values:
+            - '[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}'
+          summary: silent
+      exporters:
+        otlp_grpc:
+          endpoint: otlp.example.com:4317
+          sending_queue:
+            batch: { flush_timeout: 200ms }
+      service:
+        pipelines:
+          logs:
+            receivers: [otlp]
+            processors: [filter/noise, redaction/email]
+            exporters: [otlp_grpc]
+  cluster:
+    mode: deployment
+    config:
+      receivers:
+        otlp:
+          protocols:
+            grpc: { endpoint: 0.0.0.0:4317 }
+      exporters:
+        otlp_grpc:
+          endpoint: otlp.example.com:4317
+      service:
+        pipelines:
+          metrics:
+            receivers: [otlp]
+            exporters: [otlp_grpc]

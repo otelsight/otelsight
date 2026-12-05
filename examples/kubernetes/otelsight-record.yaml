@@ -1,0 +1,103 @@
+# otelsight record in a cluster: a Pod that receives OTLP from a Collector for
+# a bounded window, writes redacted fixtures and their .volume.json, then
+# stops. A small "files" container keeps the results until you copy them:
+#
+#   kubectl apply -f otelsight-record.yaml
+#   kubectl wait pod/otelsight-record --for=jsonpath='{.status.containerStatuses[?(@.name=="record")].state.terminated.reason}'=Completed --timeout=15m
+#   kubectl cp -c files otelsight-record:/out ./fixtures
+#   kubectl delete -f otelsight-record.yaml
+#
+# Review the files, run `otelsight lint --fixtures 'fixtures/*'`, commit.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: otelsight-redact
+data:
+  # The team's redaction policy: the same file as in the repository.
+  otelsight-redact.yaml: |
+    rules:
+      - hash:user.id      # stable, keyed by OTELSIGHT_HASH_KEY
+      - key:user.email
+    default_rules: true
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: otelsight-record
+  labels:
+    app.kubernetes.io/name: otelsight-record
+spec:
+  restartPolicy: Never
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    fsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: record
+      image: ghcr.io/otelsight/otelsight:v0
+      args:
+        - record
+        - --grpc=0.0.0.0:4317
+        - --http=0.0.0.0:4318
+        - --admin=0.0.0.0:4320
+        - --out-dir=/out
+        - --prefix=recorded
+        - --max-records=5000
+        - --duration=10m
+        - --inactivity-timeout=2m
+        - --samples=200
+        - --redact-config=/policy/otelsight-redact.yaml
+      env:
+        - name: OTELSIGHT_HASH_KEY
+          valueFrom:
+            secretKeyRef:
+              name: otelsight-hash-key # kubectl create secret generic otelsight-hash-key --from-literal=key=$(openssl rand -hex 32)
+              key: key
+              optional: true
+      ports:
+        - { name: otlp-grpc, containerPort: 4317 }
+        - { name: otlp-http, containerPort: 4318 }
+        - { name: admin, containerPort: 4320 }
+      readinessProbe:
+        httpGet: { path: /health, port: admin }
+      resources:
+        requests: { cpu: 100m, memory: 128Mi }
+        limits: { memory: 512Mi }
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: { drop: [ALL] }
+      volumeMounts:
+        - { name: out, mountPath: /out }
+        - { name: policy, mountPath: /policy }
+    - name: files # keeps /out readable for kubectl cp after record exits
+      image: busybox:1.37
+      command: ["sh", "-c", "sleep 3600"]
+      resources:
+        requests: { cpu: 1m, memory: 8Mi }
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: { drop: [ALL] }
+      volumeMounts:
+        - { name: out, mountPath: /out }
+  volumes:
+    - name: out
+      emptyDir: {}
+    - name: policy
+      configMap:
+        name: otelsight-redact
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: otelsight-record
+spec:
+  selector:
+    app.kubernetes.io/name: otelsight-record
+  ports:
+    - { name: otlp-grpc, port: 4317, targetPort: otlp-grpc }
+    - { name: otlp-http, port: 4318, targetPort: otlp-http }
+    - { name: admin, port: 4320, targetPort: admin }

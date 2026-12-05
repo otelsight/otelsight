@@ -1,0 +1,4 @@
+# Custom runner labels used by the example workflows.
+self-hosted-runner:
+  labels:
+    - staging

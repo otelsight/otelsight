@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # Every step is a make target: `make check` locally runs the same checks.
+      - name: Cache the pinned tools
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tools
+          key: tools-${{ runner.os }}-${{ hashFiles('Makefile') }}
+      - name: Tools
+        run: make install-tools
+      - name: go.mod is tidy
+        run: make tidy-check
+      - name: Lint
+        run: make lint
+      - name: Known vulnerabilities
+        run: make govulncheck
+      - name: Tests (race)
+        run: make test-race
+      - name: Coverage (unit and e2e merged, 90% required)
+        run: make cover
+      - name: Build and example suites
+        run: make examples
+      # actionlint (with shellcheck and pyflakes on run: scripts): the
+      # repository's workflows, then the example ones users copy.
+      - name: actionlint
+        uses: kjanat/actionlint@220b76cfa568e00ed8b3c476898f849a722b88e2 # v1.17.1
+      - name: actionlint (examples)
+        uses: kjanat/actionlint@220b76cfa568e00ed8b3c476898f849a722b88e2 # v1.17.1
+        with:
+          files: |
+            examples/workflows/otelsight.yml
+            examples/workflows/refresh-fixtures.yml
+      - name: goreleaser check
+        run: make goreleaser-check
+
+  # The example pipelines in otelcol-contrib, at the release otelsight is
+  # built with, must give the same output as otelsight's engine.
+  differential:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: otelcol-contrib vs otelsight
+        run: make differential

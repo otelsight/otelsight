@@ -1,0 +1,85 @@
+# Connectors and metrics: logs are routed by namespace and counted into
+# metrics; application metrics go from cumulative to delta.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+connectors:
+  routing:
+    default_pipelines: [logs/default]
+    table:
+      - context: resource
+        condition: 'attributes["k8s.namespace.name"] == "payments"'
+        pipelines: [logs/payments]
+  # RED metrics from spans. otelsight drives its flush ticker with a fake
+  # clock, so the output is the same on every run.
+  spanmetrics:
+    namespace: red
+    histogram:
+      explicit:
+        buckets: [10ms, 50ms, 250ms]
+  count:
+    logs:
+      app.log.count:
+        description: Log records.
+      app.log.errors:
+        description: Log records at ERROR or above.
+        conditions:
+          - severity_number >= SEVERITY_NUMBER_ERROR
+
+processors:
+  transform/severity:
+    error_mode: ignore
+    log_statements:
+      - context: log
+        statements:
+          - set(severity_text, "ERROR") where severity_number >= SEVERITY_NUMBER_ERROR
+          - set(severity_text, "INFO") where severity_number >= SEVERITY_NUMBER_INFO and severity_number < SEVERITY_NUMBER_ERROR
+  attributes/pci:
+    actions:
+      - key: pci.scope
+        value: "true"
+        action: insert
+  resource/team:
+    attributes:
+      - key: team
+        value: payments
+        action: upsert
+  groupbyattrs/service:
+    keys: [service.name]
+  cumulativetodelta: {}
+
+exporters:
+  otlp_grpc:
+    endpoint: otel-gateway:4317
+    sending_queue:
+      batch: {} # batching in the exporter: the batch processor is deprecated
+
+service:
+  pipelines:
+    logs/in:
+      receivers: [otlp]
+      processors: [transform/severity]
+      exporters: [routing, count]
+    logs/payments:
+      receivers: [routing]
+      processors: [attributes/pci, resource/team]
+      exporters: [otlp_grpc]
+    logs/default:
+      receivers: [routing]
+      exporters: [otlp_grpc]
+    metrics/logcounts:
+      receivers: [count]
+      exporters: [otlp_grpc]
+    traces/in:
+      receivers: [otlp]
+      exporters: [spanmetrics, otlp_grpc]
+    metrics/red:
+      receivers: [spanmetrics]
+      exporters: [otlp_grpc]
+    metrics/app:
+      receivers: [otlp]
+      processors: [groupbyattrs/service, cumulativetodelta]
+      exporters: [otlp_grpc]

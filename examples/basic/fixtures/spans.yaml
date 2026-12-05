@@ -1,0 +1,12 @@
+# A compact YAML fixture: one signal, a default resource, and records with
+# only the fields that matter. See docs/test-file.md, "Compact fixtures".
+resource: { service.name: checkout }
+spans:
+  - name: POST /pay
+    kind: server
+    duration: 120ms
+    attributes: { http.request.method: POST, http.response.status_code: 503 }
+  - name: GET /cart
+    kind: server
+    duration: 8ms
+    attributes: { http.request.method: GET, http.response.status_code: 200 }

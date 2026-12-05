@@ -1,0 +1,1285 @@
+{
+  "$id": "https://raw.githubusercontent.com/otelsight/otelsight/main/schema/otelsight.settings.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "otelsight.settings.yaml: defaults for otelsight flags. A top-level key sets a flag for every command that has it; a command section sets it for that command. Flags on the command line win.",
+  "properties": {
+    "admin": {
+      "description": "admin listen address: GET /health for readiness, POST /stop to end (\"\" turns it off)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "api-url": {
+      "description": "REST API base URL (default: $GITHUB_API_URL or $CI_API_V4_URL, else the public service)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "base": {
+      "description": "git ref of the base config: `git show \u003cref\u003e:\u003cconfig\u003e`",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "base-config": {
+      "description": "path of the base config",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "behavior": {
+      "description": "update, new, delete-and-new or hide-and-new (github)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "build": {
+      "additionalProperties": false,
+      "description": "Settings for otelsight build only; they win over the top level.",
+      "properties": {
+        "keep": {
+          "description": "keep the scratch directory and print its path",
+          "type": "boolean"
+        },
+        "manifest": {
+          "description": "builder manifest, as for ocb --config (required)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "out": {
+          "description": "binary to write (default: ./otelsight-\u003cdist name or release\u003e)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "source": {
+          "description": "otelsight source tree to build from (default: this release from the Go module cache)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "to": {
+          "description": "Collector release to build the standard components at, like v0.160.0 (instead of --manifest)",
+          "type": [
+            "string",
+            "number"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "capture": {
+      "additionalProperties": false,
+      "description": "Settings for otelsight capture only; they win over the top level.",
+      "properties": {
+        "dedup": {
+          "description": "drop records identical after ignoring timestamps and trace and span IDs",
+          "type": "boolean"
+        },
+        "input": {
+          "description": "file exporter output, JSON lines (required)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "keep-keys": {
+          "description": "allowlist: keep only attributes whose key matches, comma-separated patterns like \"service.name,k8s.*\"",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "keep-keys-from": {
+          "description": "allowlist from a file, one pattern per line (# comments)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "no-default-redact": {
+          "description": "turn off the built-in redaction rules",
+          "type": "boolean"
+        },
+        "output": {
+          "description": "fixture file to write (required)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "redact": {
+          "description": "redaction rule, repeatable: key:\u003cattr-key\u003e, hash:\u003cattr-key\u003e or regex:\u003cpattern\u003e",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "redact-config": {
+          "description": "redaction policy file (rules, default_rules, keep_keys), shared by the team",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "samples": {
+          "description": "keep at most n records in total, spread evenly (0 keeps all)",
+          "type": "number"
+        },
+        "window": {
+          "description": "how long the input took to produce, for a .volume.json and measured cost (0: from the first and last record timestamps)",
+          "type": [
+            "string",
+            "number"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "ci": {
+      "description": "wire otelsight into CI: github (writes the workflow) or gitlab (prints the include)",
+      "enum": [
+        "github",
+        "gitlab"
+      ],
+      "type": "string"
+    },
+    "collector-version": {
+      "description": "the Collector release the config runs on, or its builder manifest: a note when otelsight's differs",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "comment": {
+      "additionalProperties": false,
+      "description": "Settings for otelsight comment only; they win over the top level.",
+      "properties": {
+        "api-url": {
+          "description": "REST API base URL (default: $GITHUB_API_URL or $CI_API_V4_URL, else the public service)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "behavior": {
+          "description": "update, new, delete-and-new or hide-and-new (github)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "graphql-url": {
+          "description": "github: GraphQL URL, for hide-and-new (default: $GITHUB_GRAPHQL_URL, else from --api-url)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "merge-request": {
+          "description": "gitlab: merge request IID (default: $CI_MERGE_REQUEST_IID)",
+          "type": "number"
+        },
+        "path": {
+          "description": "the report to post (required)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "pr": {
+          "description": "github: pull request number (default: from $GITHUB_EVENT_PATH)",
+          "type": "number"
+        },
+        "project": {
+          "description": "gitlab: project ID or path (default: $CI_PROJECT_ID)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "repo": {
+          "description": "github: owner/name (default: $GITHUB_REPOSITORY)",
+          "type": [
+            "string",
+            "number"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "config": {
+      "anyOf": [
+        {
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      ],
+      "description": "Collector config, Helm values or a manifest; a list or a glob for otelsight report (the Action, the GitLab include), whose comment gets a section per config"
+    },
+    "cost-per-gb": {
+      "description": "price of one GB of OTLP output, enables the cost model",
+      "type": "number"
+    },
+    "coverage": {
+      "additionalProperties": false,
+      "description": "Settings for otelsight coverage only; they win over the top level.",
+      "properties": {
+        "config": {
+          "description": "Collector config, Helm values or a manifest (required)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "fixtures": {
+          "description": "glob of fixture files (required)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "format": {
+          "description": "output format: text or json",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "pipeline": {
+          "description": "pipeline to report, repeatable (default: every pipeline with fixtures)",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "set": {
+          "description": "override a config value, like otelcol --set, repeatable",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "strict": {
+          "description": "exit 1 when there are gaps",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "dedup": {
+      "description": "drop records identical after ignoring timestamps and trace and span IDs",
+      "type": "boolean"
+    },
+    "diff": {
+      "additionalProperties": false,
+      "description": "Settings for otelsight diff only; they win over the top level.",
+      "properties": {
+        "base": {
+          "description": "git ref of the base config: `git show \u003cref\u003e:\u003cconfig\u003e`",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "base-config": {
+          "description": "path of the base config",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "collector-version": {
+          "description": "the Collector release the config runs on, or its builder manifest: a note when otelsight's differs",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "config": {
+          "description": "head Collector config (required)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "cost-per-gb": {
+          "description": "price of one GB of OTLP output, enables the cost model",
+          "type": "number"
+        },
+        "exporter-cost": {
+          "description": "price of one exporter, by ID or type: per GB, like awss3/archive=0.02, or by part, like awss3=storage:0.023,retention:90d,requests:0.005 (repeatable; others cost --cost-per-gb; see docs/diff.md)",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "fail-on": {
+          "description": "comma-separated rules that make diff exit 1, for example drop\u003e30%,cost-up\u003e$100,cardinality (see the list above)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "fixtures": {
+          "description": "glob of fixture files (required)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "format": {
+          "description": "output format: text, markdown or json",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "ignore-observed-time": {
+          "description": "drop log records' observed timestamps before comparing",
+          "type": "boolean"
+        },
+        "monthly-input": {
+          "description": "OTLP the pipelines receive a month, like 50TB, or per signal, like logs=40TB,traces=8TB,metrics=2TB: the fixtures stand for that traffic (instead of --volume-factor)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "pipeline": {
+          "description": "pipeline to compare, repeatable (default: every logs, traces and metrics pipeline)",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "set": {
+          "description": "override a config value in both configs, like otelcol --set, repeatable",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "volume-factor": {
+          "description": "how many times a month of production traffic is larger than the fixtures (0: the volume otelsight record measured for each fixture, else 1)",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "duration": {
+      "description": "stop after this long (0: no limit)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "endpoint": {
+      "description": "OTLP gRPC address of otelsight record, as the Collector reaches it",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "exporter-cost": {
+      "description": "price of one exporter, by ID or type: per GB, like awss3/archive=0.02, or by part, like awss3=storage:0.023,retention:90d,requests:0.005 (repeatable; others cost --cost-per-gb; see docs/diff.md)",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      ]
+    },
+    "fail-on": {
+      "description": "comma-separated rules that make diff exit 1, for example drop\u003e30%,cost-up\u003e$100,cardinality (see the list above)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "fanout": {
+      "additionalProperties": false,
+      "description": "Settings for otelsight fanout only; they win over the top level.",
+      "properties": {
+        "config": {
+          "description": "Collector config, Helm values or a manifest (required)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "endpoint": {
+          "description": "OTLP gRPC address of otelsight record, as the Collector reaches it",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "insecure": {
+          "description": "send without TLS, for a recorder reached inside the cluster (the Kubernetes example serves plain gRPC)",
+          "type": "boolean"
+        },
+        "out": {
+          "description": "file to write (default: stdout)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "pipeline": {
+          "description": "pipeline whose input to record, repeatable (default: every pipeline that takes data from a receiver)",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "set": {
+          "description": "override a config value, like otelcol --set, repeatable",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "fixtures": {
+      "description": "glob of fixture files (required)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "force": {
+      "description": "overwrite the test file",
+      "type": "boolean"
+    },
+    "format": {
+      "description": "output format: text or json",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "graphql-url": {
+      "description": "github: GraphQL URL, for hide-and-new (default: $GITHUB_GRAPHQL_URL, else from --api-url)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "grpc": {
+      "description": "OTLP/gRPC listen address (\"\" turns it off)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "http": {
+      "description": "OTLP/HTTP listen address (\"\" turns it off)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "ignore-observed-time": {
+      "description": "drop log records' observed timestamps before comparing",
+      "type": "boolean"
+    },
+    "inactivity-timeout": {
+      "description": "stop after this long without a request (0: no limit)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "init": {
+      "additionalProperties": false,
+      "description": "Settings for otelsight init only; they win over the top level.",
+      "properties": {
+        "ci": {
+          "description": "wire otelsight into CI: github (writes the workflow) or gitlab (prints the include)",
+          "enum": [
+            "github",
+            "gitlab"
+          ],
+          "type": "string"
+        },
+        "config": {
+          "description": "Collector config (required)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "force": {
+          "description": "overwrite the test file",
+          "type": "boolean"
+        },
+        "no-run": {
+          "description": "only write the test file, not the golden files",
+          "type": "boolean"
+        },
+        "out": {
+          "description": "test file to write",
+          "type": [
+            "string",
+            "number"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "input": {
+      "description": "file exporter output, JSON lines (required)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "insecure": {
+      "description": "send without TLS, for a recorder reached inside the cluster (the Kubernetes example serves plain gRPC)",
+      "type": "boolean"
+    },
+    "keep": {
+      "description": "keep the scratch directory and print its path",
+      "type": "boolean"
+    },
+    "keep-keys": {
+      "description": "allowlist: keep only attributes whose key matches, comma-separated patterns like \"service.name,k8s.*\"",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      ]
+    },
+    "keep-keys-from": {
+      "description": "allowlist from a file, one pattern per line (# comments)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "lint": {
+      "additionalProperties": false,
+      "description": "Settings for otelsight lint only; they win over the top level.",
+      "properties": {
+        "config": {
+          "description": "Collector config (without it, lint only scans the fixtures for PII)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "fixtures": {
+          "description": "glob of fixture files (required)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "format": {
+          "description": "output format: text or json",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "max-distinct": {
+          "description": "distinct values above which an output attribute is high cardinality",
+          "type": "number"
+        },
+        "no-pii": {
+          "description": "skip the PII scan of the fixtures",
+          "type": "boolean"
+        },
+        "pipeline": {
+          "description": "pipeline to lint, repeatable (default: every pipeline with fixtures)",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "redact-config": {
+          "description": "redaction policy file whose rules the PII scan also applies",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "set": {
+          "description": "override a config value, like otelcol --set, repeatable",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "strict": {
+          "description": "exit 1 on warnings too",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "manifest": {
+      "description": "builder manifest, as for ocb --config (required)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "max-distinct": {
+      "description": "distinct values above which an output attribute is high cardinality",
+      "type": "number"
+    },
+    "max-records": {
+      "description": "stop after this many records (0: no limit)",
+      "type": "number"
+    },
+    "mcp": {
+      "additionalProperties": false,
+      "description": "Settings for otelsight mcp only; they win over the top level.",
+      "properties": {},
+      "type": "object"
+    },
+    "merge-request": {
+      "description": "gitlab: merge request IID (default: $CI_MERGE_REQUEST_IID)",
+      "type": "number"
+    },
+    "monthly-input": {
+      "description": "OTLP the pipelines receive a month, like 50TB, or per signal, like logs=40TB,traces=8TB,metrics=2TB: the fixtures stand for that traffic (instead of --volume-factor)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "no-default-redact": {
+      "description": "turn off the built-in redaction rules",
+      "type": "boolean"
+    },
+    "no-pii": {
+      "description": "skip the PII scan of the fixtures",
+      "type": "boolean"
+    },
+    "no-run": {
+      "description": "only write the test file, not the golden files",
+      "type": "boolean"
+    },
+    "out": {
+      "description": "binary to write (default: ./otelsight-\u003cdist name or release\u003e)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "out-dir": {
+      "description": "directory for the fixtures (required)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "output": {
+      "description": "fixture file to write (required)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "path": {
+      "description": "the report to post (required)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "pii-check": {
+      "description": "scan the fixtures for personal or secret data",
+      "type": "boolean"
+    },
+    "pipeline": {
+      "description": "pipeline to report, repeatable (default: every pipeline with fixtures)",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      ]
+    },
+    "pr": {
+      "description": "github: pull request number (default: from $GITHUB_EVENT_PATH)",
+      "type": "number"
+    },
+    "prefix": {
+      "description": "fixture file name prefix",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "project": {
+      "description": "gitlab: project ID or path (default: $CI_PROJECT_ID)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "record": {
+      "additionalProperties": false,
+      "description": "Settings for otelsight record only; they win over the top level.",
+      "properties": {
+        "admin": {
+          "description": "admin listen address: GET /health for readiness, POST /stop to end (\"\" turns it off)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "cost-per-gb": {
+          "description": "price of one GB of OTLP, to print the monthly cost of the received traffic",
+          "type": "number"
+        },
+        "dedup": {
+          "description": "drop records identical after ignoring timestamps and IDs",
+          "type": "boolean"
+        },
+        "duration": {
+          "description": "stop after this long (0: no limit)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "grpc": {
+          "description": "OTLP/gRPC listen address (\"\" turns it off)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "http": {
+          "description": "OTLP/HTTP listen address (\"\" turns it off)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "inactivity-timeout": {
+          "description": "stop after this long without a request (0: no limit)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "keep-keys": {
+          "description": "allowlist: keep only attributes whose key matches, comma-separated patterns like \"service.name,k8s.*\"",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "keep-keys-from": {
+          "description": "allowlist from a file, one pattern per line (# comments)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "max-records": {
+          "description": "stop after this many records (0: no limit)",
+          "type": "number"
+        },
+        "no-default-redact": {
+          "description": "turn off the built-in redaction rules",
+          "type": "boolean"
+        },
+        "out-dir": {
+          "description": "directory for the fixtures (required)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "prefix": {
+          "description": "fixture file name prefix",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "redact": {
+          "description": "redaction rule, repeatable: key:\u003cattr-key\u003e, hash:\u003cattr-key\u003e or regex:\u003cpattern\u003e",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "redact-config": {
+          "description": "redaction policy file (rules, default_rules, keep_keys), shared by the team",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "samples": {
+          "description": "keep at most n records per signal, spread evenly (0 keeps all)",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "redact": {
+      "description": "redaction rule, repeatable: key:\u003cattr-key\u003e, hash:\u003cattr-key\u003e or regex:\u003cpattern\u003e",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      ]
+    },
+    "redact-config": {
+      "description": "redaction policy file (rules, default_rules, keep_keys), shared by the team",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "repo": {
+      "description": "github: owner/name (default: $GITHUB_REPOSITORY)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "report": {
+      "additionalProperties": false,
+      "description": "Settings for otelsight report only; they win over the top level.",
+      "properties": {
+        "base": {
+          "description": "git ref of the base config, like the target branch's commit (required)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "collector-version": {
+          "description": "the Collector release the config runs on: a note when otelsight's differs",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "config": {
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          ],
+          "description": "Collector config, Helm values or a manifest; a list or a glob for otelsight report (the Action, the GitLab include), whose comment gets a section per config"
+        },
+        "cost-per-gb": {
+          "description": "price of one GB of OTLP output, enables the cost model",
+          "type": "number"
+        },
+        "exporter-cost": {
+          "description": "price of one exporter, by ID or type: per GB, or by part (see diff --exporter-cost), repeatable",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "fail-on": {
+          "description": "rules that make the report fail, like otelsight diff --fail-on",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "fixtures": {
+          "description": "glob of fixture files (default: the settings file's)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "monthly-input": {
+          "description": "OTLP the pipelines receive a month, like 50TB, or per signal",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "out": {
+          "description": "file to write (default: stdout)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "pii-check": {
+          "description": "scan the fixtures for personal or secret data",
+          "type": "boolean"
+        },
+        "pipeline": {
+          "description": "pipeline to compare, repeatable",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "redact-config": {
+          "description": "redaction policy file whose rules the PII scan also applies",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "summary": {
+          "description": "add a plain words summary of the diff written by Claude (needs ANTHROPIC_API_KEY; sends numbers and names, no record values)",
+          "type": "boolean"
+        },
+        "summary-model": {
+          "description": "Claude model for --summary (default: the newest the key can use)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "test-file": {
+          "description": "test file to run and report, repeatable",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ]
+        },
+        "volume-factor": {
+          "description": "how many times a month of production traffic is larger than the fixtures",
+          "type": "number"
+        }
+      },
+      "type": "object"
+    },
+    "run": {
+      "additionalProperties": false,
+      "description": "Settings for otelsight run only; they win over the top level.",
+      "properties": {
+        "format": {
+          "description": "output format: text, json or junit",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "ignore-observed-time": {
+          "description": "drop log records' observed timestamps before comparing",
+          "type": "boolean"
+        },
+        "run": {
+          "description": "run only tests whose name matches this regular expression",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "update": {
+          "description": "rewrite golden files with the current output",
+          "type": "boolean"
+        },
+        "verbose": {
+          "description": "show full snapshot diffs",
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "samples": {
+      "description": "keep at most n records in total, spread evenly (0 keeps all)",
+      "type": "number"
+    },
+    "set": {
+      "description": "override a config value, like otelcol --set, repeatable",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      ]
+    },
+    "source": {
+      "description": "otelsight source tree to build from (default: this release from the Go module cache)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "strict": {
+      "description": "exit 1 when there are gaps",
+      "type": "boolean"
+    },
+    "summary": {
+      "description": "add a plain words summary of the diff written by Claude (needs ANTHROPIC_API_KEY; sends numbers and names, no record values)",
+      "type": "boolean"
+    },
+    "summary-model": {
+      "description": "Claude model for --summary (default: the newest the key can use)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "test-file": {
+      "description": "test file to run and report, repeatable",
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      ]
+    },
+    "to": {
+      "description": "target Collector release, for example v0.167.0 (required)",
+      "type": [
+        "string",
+        "number"
+      ]
+    },
+    "update": {
+      "description": "rewrite golden files with the current output",
+      "type": "boolean"
+    },
+    "upgrade": {
+      "additionalProperties": false,
+      "description": "Settings for otelsight upgrade only; they win over the top level.",
+      "properties": {
+        "fail-on": {
+          "description": "comma-separated --fail-on rules, as in diff",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "format": {
+          "description": "output format: text, markdown or json",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "keep": {
+          "description": "keep the scratch directory and print its path",
+          "type": "boolean"
+        },
+        "source": {
+          "description": "otelsight source tree to build from (default: this release from the Go module cache)",
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        "to": {
+          "description": "target Collector release, for example v0.167.0 (required)",
+          "type": [
+            "string",
+            "number"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "verbose": {
+      "description": "show full snapshot diffs",
+      "type": "boolean"
+    },
+    "version": {
+      "additionalProperties": false,
+      "description": "Settings for otelsight version only; they win over the top level.",
+      "properties": {},
+      "type": "object"
+    },
+    "volume-factor": {
+      "description": "how many times a month of production traffic is larger than the fixtures (0: the volume otelsight record measured for each fixture, else 1)",
+      "type": "number"
+    },
+    "window": {
+      "description": "how long the input took to produce, for a .volume.json and measured cost (0: from the first and last record timestamps)",
+      "type": [
+        "string",
+        "number"
+      ]
+    }
+  },
+  "title": "otelsight CLI settings",
+  "type": "object"
+}

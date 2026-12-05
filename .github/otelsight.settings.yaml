@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../schema/otelsight.settings.schema.json
+# Settings for this repository's own otelsight PR workflow (otelsight-pr.yml
+# passes it as the settings input). Paths are relative to this file.
+config: ../examples/basic/collector.yaml
+fixtures: ../examples/basic/fixtures/*.otlp.json
+cost-per-gb: 0.30
+monthly-input: 50TB
+diff:
+  fail-on: [drop>50%, cost-up>25%, cardinality]

@@ -1,0 +1,442 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "k8s.deployment.name",
+            "value": {
+              "stringValue": "checkout"
+            }
+          },
+          {
+            "key": "k8s.namespace.name",
+            "value": {
+              "stringValue": "shop"
+            }
+          },
+          {
+            "key": "k8s.node.name",
+            "value": {
+              "stringValue": "node-a1"
+            }
+          },
+          {
+            "key": "k8s.pod.name",
+            "value": {
+              "stringValue": "checkout-7d9f8b6c5-x2kqp"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "checkout"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "io.opentelemetry.spring-webmvc-6.0"
+          },
+          "spans": [
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "200"
+                  }
+                },
+                {
+                  "key": "http.route",
+                  "value": {
+                    "stringValue": "/api/checkout"
+                  }
+                },
+                {
+                  "key": "url.scheme",
+                  "value": {
+                    "stringValue": "https"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1764064800035000000",
+              "kind": 2,
+              "name": "POST /api/checkout",
+              "spanId": "fa41b6629cacc4bb",
+              "startTimeUnixNano": "1764064800000000000",
+              "status": {},
+              "traceId": "581821dc888cdb05ab84155bb752462b"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "201"
+                  }
+                },
+                {
+                  "key": "http.route",
+                  "value": {
+                    "stringValue": "/api/checkout"
+                  }
+                },
+                {
+                  "key": "url.scheme",
+                  "value": {
+                    "stringValue": "https"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1764064801035000000",
+              "kind": 2,
+              "name": "POST /api/checkout",
+              "spanId": "cd07d791e2da3f58",
+              "startTimeUnixNano": "1764064801000000000",
+              "status": {},
+              "traceId": "1f10668b5f1cb897d57faf08cfe58c66"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "400"
+                  }
+                },
+                {
+                  "key": "http.route",
+                  "value": {
+                    "stringValue": "/api/checkout"
+                  }
+                },
+                {
+                  "key": "url.scheme",
+                  "value": {
+                    "stringValue": "https"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1764064802035000000",
+              "kind": 2,
+              "name": "POST /api/checkout",
+              "spanId": "fc89db78bda4f866",
+              "startTimeUnixNano": "1764064802000000000",
+              "status": {},
+              "traceId": "81a43b8822c3f60070d8203e2f1ebfdc"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "404"
+                  }
+                },
+                {
+                  "key": "http.route",
+                  "value": {
+                    "stringValue": "/api/checkout"
+                  }
+                },
+                {
+                  "key": "url.scheme",
+                  "value": {
+                    "stringValue": "https"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1764064803035000000",
+              "kind": 2,
+              "name": "POST /api/checkout",
+              "spanId": "75fa530b0f50d90b",
+              "startTimeUnixNano": "1764064803000000000",
+              "status": {},
+              "traceId": "bf6a50e8f414e526e51f7a73a1910a5d"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "500"
+                  }
+                },
+                {
+                  "key": "http.route",
+                  "value": {
+                    "stringValue": "/api/checkout"
+                  }
+                },
+                {
+                  "key": "url.scheme",
+                  "value": {
+                    "stringValue": "https"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1764064804035000000",
+              "kind": 2,
+              "name": "POST /api/checkout",
+              "spanId": "04aa65a68ac584ec",
+              "startTimeUnixNano": "1764064804000000000",
+              "status": {
+                "code": 2
+              },
+              "traceId": "01258ea1f02576f00f611f28789f76e4"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "502"
+                  }
+                },
+                {
+                  "key": "http.route",
+                  "value": {
+                    "stringValue": "/api/checkout"
+                  }
+                },
+                {
+                  "key": "url.scheme",
+                  "value": {
+                    "stringValue": "https"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1764064805035000000",
+              "kind": 2,
+              "name": "POST /api/checkout",
+              "spanId": "4a025ec83bedd6da",
+              "startTimeUnixNano": "1764064805000000000",
+              "status": {
+                "code": 2
+              },
+              "traceId": "db062f23982bf0005c22f6c6b85d76ba"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "503"
+                  }
+                },
+                {
+                  "key": "http.route",
+                  "value": {
+                    "stringValue": "/api/checkout"
+                  }
+                },
+                {
+                  "key": "url.scheme",
+                  "value": {
+                    "stringValue": "https"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1764064806035000000",
+              "kind": 2,
+              "name": "POST /api/checkout",
+              "spanId": "d03a54edfd7a0e1b",
+              "startTimeUnixNano": "1764064806000000000",
+              "status": {
+                "code": 2
+              },
+              "traceId": "42fcb174e8bad5d8504e3d9d85aa3778"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "200"
+                  }
+                },
+                {
+                  "key": "http.route",
+                  "value": {
+                    "stringValue": "/api/checkout"
+                  }
+                },
+                {
+                  "key": "url.scheme",
+                  "value": {
+                    "stringValue": "https"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1764064807035000000",
+              "kind": 2,
+              "name": "POST /api/checkout",
+              "spanId": "25fe4bd1fbc613bb",
+              "startTimeUnixNano": "1764064807000000000",
+              "status": {},
+              "traceId": "3ab83f55d15ee09a4bd48c0a2b61053b"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "200"
+                  }
+                },
+                {
+                  "key": "http.route",
+                  "value": {
+                    "stringValue": "/api/cart"
+                  }
+                },
+                {
+                  "key": "url.scheme",
+                  "value": {
+                    "stringValue": "https"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1764064820035000000",
+              "kind": 2,
+              "name": "GET /api/cart",
+              "spanId": "3f7d6e021a7952c5",
+              "startTimeUnixNano": "1764064820000000000",
+              "status": {},
+              "traceId": "616c92de0cec170f810f4f7ca9b1bdeb"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "200"
+                  }
+                },
+                {
+                  "key": "http.route",
+                  "value": {
+                    "stringValue": "/api/cart"
+                  }
+                },
+                {
+                  "key": "url.scheme",
+                  "value": {
+                    "stringValue": "https"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1764064821035000000",
+              "kind": 2,
+              "name": "GET /api/cart",
+              "spanId": "2c9b75256b8d51e4",
+              "startTimeUnixNano": "1764064821000000000",
+              "status": {},
+              "traceId": "98eedc878c858f0a4fc63d45c88426eb"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "GET"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "500"
+                  }
+                },
+                {
+                  "key": "http.route",
+                  "value": {
+                    "stringValue": "/api/cart"
+                  }
+                },
+                {
+                  "key": "url.scheme",
+                  "value": {
+                    "stringValue": "https"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1764064822035000000",
+              "kind": 2,
+              "name": "GET /api/cart",
+              "spanId": "25e96e03fc8a266b",
+              "startTimeUnixNano": "1764064822000000000",
+              "status": {
+                "code": 2
+              },
+              "traceId": "9647bba50cf05f5bd772112a5f807486"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+name: Support a processor or connector
+description: otelsight says a component is not supported
+labels: [component]
+body:
+  - type: input
+    id: component
+    attributes:
+      label: Component type
+      placeholder: tail_sampling
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: How you use it
+      description: A config snippet helps us pick test cases. Does it emit on a timer or read the wall clock?
+  - type: checkboxes
+    id: build
+    attributes:
+      label: Workaround
+      options:
+        - label: I know `otelsight build --manifest` can build otelsight with my distribution's components

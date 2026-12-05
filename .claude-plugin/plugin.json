@@ -1,0 +1,26 @@
+{
+  "name": "otelsight",
+  "description": "Test OpenTelemetry Collector configs while you edit them: the otelsight MCP tools (run, diff, lint, coverage, init) and a skill for writing tests and fixtures.",
+  "author": {
+    "name": "otelsight",
+    "url": "https://otelsight.io"
+  },
+  "homepage": "https://otelsight.io/agents/",
+  "repository": "https://github.com/otelsight/otelsight",
+  "license": "Apache-2.0",
+  "keywords": [
+    "opentelemetry",
+    "collector",
+    "testing",
+    "ottl",
+    "observability"
+  ],
+  "mcpServers": {
+    "otelsight": {
+      "command": "otelsight",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}

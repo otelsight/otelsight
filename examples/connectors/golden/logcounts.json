@@ -1,0 +1,115 @@
+{
+  "resourceMetrics": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "k8s.namespace.name",
+            "value": {
+              "stringValue": "payments"
+            }
+          },
+          {
+            "key": "k8s.pod.name",
+            "value": {
+              "stringValue": "payments-api-6c9d-xk2"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "payments-api"
+            }
+          }
+        ]
+      },
+      "scopeMetrics": [
+        {
+          "metrics": [
+            {
+              "description": "Log records at ERROR or above.",
+              "name": "app.log.errors",
+              "sum": {
+                "aggregationTemporality": 1,
+                "dataPoints": [
+                  {
+                    "asInt": "1",
+                    "startTimeUnixNano": "1764064801000000000",
+                    "timeUnixNano": "1764064803000000000"
+                  }
+                ],
+                "isMonotonic": true
+              }
+            },
+            {
+              "description": "Log records.",
+              "name": "app.log.count",
+              "sum": {
+                "aggregationTemporality": 1,
+                "dataPoints": [
+                  {
+                    "asInt": "3",
+                    "startTimeUnixNano": "1764064801000000000",
+                    "timeUnixNano": "1764064803000000000"
+                  }
+                ],
+                "isMonotonic": true
+              }
+            }
+          ],
+          "scope": {
+            "name": "github.com/open-telemetry/opentelemetry-collector-contrib/connector/countconnector"
+          }
+        }
+      ]
+    },
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "k8s.namespace.name",
+            "value": {
+              "stringValue": "shop"
+            }
+          },
+          {
+            "key": "k8s.pod.name",
+            "value": {
+              "stringValue": "checkout-7d9f-x2k"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "checkout"
+            }
+          }
+        ]
+      },
+      "scopeMetrics": [
+        {
+          "metrics": [
+            {
+              "description": "Log records.",
+              "name": "app.log.count",
+              "sum": {
+                "aggregationTemporality": 1,
+                "dataPoints": [
+                  {
+                    "asInt": "3",
+                    "startTimeUnixNano": "1764064804000000000",
+                    "timeUnixNano": "1764064806000000000"
+                  }
+                ],
+                "isMonotonic": true
+              }
+            }
+          ],
+          "scope": {
+            "name": "github.com/open-telemetry/opentelemetry-collector-contrib/connector/countconnector"
+          }
+        }
+      ]
+    }
+  ]
+}

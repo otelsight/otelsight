@@ -1,0 +1,183 @@
+name: otelsight
+description: Diff OpenTelemetry Collector pipeline output between the PR base and head, run otelsight suites, and post one PR comment.
+author: paulojmdias
+branding:
+  icon: check-circle
+  color: blue
+
+inputs:
+  config:
+    description: >-
+      Path of the Collector config to diff (or Helm values, or a manifest), relative to the
+      repository root. Several, one per line, or a glob (deploy/values-*.yaml): one comment with a
+      section per config; a manifest with several OpenTelemetryCollector resources gets one each.
+      Empty: the one otelsight.settings.yaml names.
+    required: false
+    default: ""
+  fixtures:
+    description: "Glob of fixture files. Empty: the one otelsight.settings.yaml names."
+    required: false
+    default: ""
+  settings:
+    description: >-
+      otelsight settings file. Empty: otelsight.settings.yaml at the repository root, when there is
+      one. Inputs win over it.
+    required: false
+    default: ""
+  pipeline:
+    description: Pipelines to compare, comma-separated. Default every logs, traces and metrics pipeline.
+    required: false
+    default: ""
+  base:
+    description: Git ref of the base config. Default the pull request base SHA.
+    required: false
+    default: ""
+  fail-on:
+    description: >-
+      Comma-separated diff rules that fail the step. Measures, both ways: errors-down>N%,
+      errors-up>N%, drop>N%, grow>N%, series-up>N%, series-down>N%, bytes-up>N%, bytes-down>N%,
+      cost-up>N% or cost-up>$N, cost-down>N% or cost-down>$N. Flags: cardinality, attrs-added,
+      attrs-removed, changed, added, removed.
+    required: false
+    default: ""
+  cost-per-gb:
+    description: Price of one GB of OTLP output. Turns on the cost columns and the cost rules.
+    required: false
+    default: ""
+  volume-factor:
+    description: >-
+      How many times a month of production traffic is larger than the fixtures. Empty: the volume
+      `otelsight record` measured for each fixture (its .volume.json file), else 1.
+    required: false
+    default: ""
+  exporter-costs:
+    description: >-
+      Prices per GB for some exporters, by ID or type, comma-separated, like
+      awss3/archive=0.02,loki=0.50. Every exporter of a pipeline ships its own copy and is priced;
+      the others cost cost-per-gb.
+    required: false
+    default: ""
+  monthly-input:
+    description: >-
+      OTLP the pipelines receive a month, like 50TB: the fixtures stand for that traffic, so costs
+      come out at production scale. Instead of volume-factor.
+    required: false
+    default: ""
+  test-files:
+    description: otelsight test files to run, one per line. Their results join the comment, and a failing test fails the step.
+    required: false
+    default: ""
+  pii-check:
+    description: Scan the fixtures for personal or secret data (otelsight lint --fixtures); findings fail the step.
+    required: false
+    default: "true"
+  summary:
+    description: Add a plain words summary of the diff above the table, written by Claude (otelsight report --summary). Needs anthropic-api-key; sends the report's numbers and names, never record values. Off by default; it never fails the step.
+    required: false
+    default: "false"
+  summary-model:
+    description: The Claude model for the summary (default the newest model the key can use).
+    required: false
+    default: ""
+  anthropic-api-key:
+    description: Claude API key for the summary, from a secret (secrets.ANTHROPIC_API_KEY). Unset, the comment has no summary.
+    required: false
+    default: ""
+  collector-version:
+    description: The Collector release the config runs on (v0.160.0) or the path of its builder manifest; the comment notes a drift from the release otelsight is built on.
+    required: false
+    default: ""
+  redact-config:
+    description: Redaction policy file whose rules the PII scan also applies.
+    required: false
+    default: ""
+  version:
+    description: otelsight release to download, for example v0.1.0. Default the latest release.
+    required: false
+    default: latest
+  verify-provenance:
+    description: Verify the downloaded release's build provenance with `gh attestation verify` (its checksum is always verified).
+    required: false
+    default: "true"
+  binary:
+    description: Path of a otelsight binary to use instead of downloading a release (for example one built from source in the same job).
+    required: false
+    default: ""
+  comment:
+    description: Post a PR comment.
+    required: false
+    default: "true"
+  behavior:
+    description: >-
+      How the comment is posted: update (edit the existing otelsight comment, the default), new (always
+      post), delete-and-new (delete old ones, then post) or hide-and-new (minimize old ones as outdated,
+      then post).
+    required: false
+    default: update
+  github-token:
+    description: Token for the release download and the PR comment.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  report:
+    description: Path of the Markdown report.
+    value: ${{ steps.run.outputs.report }}
+  failed:
+    description: '"true" when a fail-on rule triggered or a test failed.'
+    value: ${{ steps.run.outputs.failed }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install otelsight
+      id: install
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_BINARY: ${{ inputs.binary }}
+        INPUT_VERIFY_PROVENANCE: ${{ inputs.verify-provenance }}
+      run: '"$GITHUB_ACTION_PATH/action/install.sh"'
+
+    - name: Run otelsight
+      id: run
+      shell: bash
+      env:
+        OTELSIGHT: ${{ steps.install.outputs.path }}
+        INPUT_SETTINGS: ${{ inputs.settings }}
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_FIXTURES: ${{ inputs.fixtures }}
+        INPUT_PIPELINE: ${{ inputs.pipeline }}
+        INPUT_BASE: ${{ inputs.base || github.event.pull_request.base.sha }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_COST_PER_GB: ${{ inputs.cost-per-gb }}
+        INPUT_VOLUME_FACTOR: ${{ inputs.volume-factor }}
+        INPUT_MONTHLY_INPUT: ${{ inputs.monthly-input }}
+        INPUT_EXPORTER_COSTS: ${{ inputs.exporter-costs }}
+        INPUT_TEST_FILES: ${{ inputs.test-files }}
+        INPUT_PII_CHECK: ${{ inputs.pii-check }}
+        INPUT_REDACT_CONFIG: ${{ inputs.redact-config }}
+        INPUT_COLLECTOR_VERSION: ${{ inputs.collector-version }}
+        INPUT_SUMMARY: ${{ inputs.summary }}
+        INPUT_SUMMARY_MODEL: ${{ inputs.summary-model }}
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+      run: '"$GITHUB_ACTION_PATH/action/run.sh"'
+
+    - name: Comment on the pull request
+      if: ${{ always() && inputs.comment == 'true' && github.event.pull_request.number && steps.run.outputs.report }}
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        OTELSIGHT: ${{ steps.install.outputs.path }}
+        PR: ${{ github.event.pull_request.number }}
+        REPORT: ${{ steps.run.outputs.report }}
+        BEHAVIOR: ${{ inputs.behavior }}
+      run: '"$OTELSIGHT" comment github --path "$REPORT" --pr "$PR" --behavior "$BEHAVIOR"'
+
+    - name: Fail on rules or tests
+      if: ${{ steps.run.outputs.failed == 'true' }}
+      shell: bash
+      run: |
+        echo "::error::otelsight: a --fail-on rule triggered or a test failed; see the report"
+        exit 1

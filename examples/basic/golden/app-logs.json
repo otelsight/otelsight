@@ -1,0 +1,630 @@
+{
+  "resourceLogs": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "k8s.deployment.name",
+            "value": {
+              "stringValue": "checkout"
+            }
+          },
+          {
+            "key": "k8s.namespace.name",
+            "value": {
+              "stringValue": "shop"
+            }
+          },
+          {
+            "key": "k8s.node.name",
+            "value": {
+              "stringValue": "node-a1"
+            }
+          },
+          {
+            "key": "k8s.pod.name",
+            "value": {
+              "stringValue": "checkout-7d9f8b6c5-m8zt4"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "checkout"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "logRecords": [
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "200"
+                  }
+                },
+                {
+                  "key": "order.id",
+                  "value": {
+                    "stringValue": "ord-1000"
+                  }
+                },
+                {
+                  "key": "url.path",
+                  "value": {
+                    "stringValue": "/api/checkout"
+                  }
+                },
+                {
+                  "key": "user.email",
+                  "value": {
+                    "stringValue": "****"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "POST /api/checkout 200 for ****"
+              },
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "spanId": "f3ebd81ed593fd50",
+              "timeUnixNano": "1764064910000000000",
+              "traceId": "fda9f04c2ded017607d60770485b3f2e"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "200"
+                  }
+                },
+                {
+                  "key": "order.id",
+                  "value": {
+                    "stringValue": "ord-1001"
+                  }
+                },
+                {
+                  "key": "url.path",
+                  "value": {
+                    "stringValue": "/api/checkout"
+                  }
+                },
+                {
+                  "key": "user.email",
+                  "value": {
+                    "stringValue": "****"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "POST /api/checkout 200 for ****"
+              },
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "spanId": "2e46c152e29a1019",
+              "timeUnixNano": "1764064911000000000",
+              "traceId": "7f7ef9c9a88fd0a9c44d863eba3ad4c9"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "201"
+                  }
+                },
+                {
+                  "key": "order.id",
+                  "value": {
+                    "stringValue": "ord-1002"
+                  }
+                },
+                {
+                  "key": "url.path",
+                  "value": {
+                    "stringValue": "/api/checkout"
+                  }
+                },
+                {
+                  "key": "user.email",
+                  "value": {
+                    "stringValue": "****"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "POST /api/checkout 201 for ****"
+              },
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "spanId": "1e45ff3b54dcf212",
+              "timeUnixNano": "1764064912000000000",
+              "traceId": "eed28849d8cea7632932ca6e83568af8"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "404"
+                  }
+                },
+                {
+                  "key": "order.id",
+                  "value": {
+                    "stringValue": "ord-1003"
+                  }
+                },
+                {
+                  "key": "url.path",
+                  "value": {
+                    "stringValue": "/api/checkout"
+                  }
+                },
+                {
+                  "key": "user.email",
+                  "value": {
+                    "stringValue": "****"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "POST /api/checkout 404 for ****"
+              },
+              "severityNumber": 13,
+              "severityText": "WARN",
+              "spanId": "54818b2fceaf5075",
+              "timeUnixNano": "1764064913000000000",
+              "traceId": "b9a0a2a26b5860dddaa079f29ba00b74"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "500"
+                  }
+                },
+                {
+                  "key": "order.id",
+                  "value": {
+                    "stringValue": "ord-1004"
+                  }
+                },
+                {
+                  "key": "url.path",
+                  "value": {
+                    "stringValue": "/api/checkout"
+                  }
+                },
+                {
+                  "key": "user.email",
+                  "value": {
+                    "stringValue": "****"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "POST /api/checkout 500 for ****"
+              },
+              "severityNumber": 17,
+              "severityText": "ERROR",
+              "spanId": "f8768b2af4214bba",
+              "timeUnixNano": "1764064914000000000",
+              "traceId": "a626874bcd051257a83330bfd03ce934"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "200"
+                  }
+                },
+                {
+                  "key": "order.id",
+                  "value": {
+                    "stringValue": "ord-1005"
+                  }
+                },
+                {
+                  "key": "url.path",
+                  "value": {
+                    "stringValue": "/api/checkout"
+                  }
+                },
+                {
+                  "key": "user.email",
+                  "value": {
+                    "stringValue": "****"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "POST /api/checkout 200 for ****"
+              },
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "spanId": "5a58025db6cea95d",
+              "timeUnixNano": "1764064915000000000",
+              "traceId": "9990b87991e6113c7d5f866ff77dc76f"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "peer.service",
+                  "value": {
+                    "stringValue": "payments"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "payment provider latency 220ms"
+              },
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "timeUnixNano": "1764064951000000000"
+            }
+          ],
+          "scope": {
+            "name": "io.opentelemetry.logback"
+          }
+        }
+      ]
+    },
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "k8s.deployment.name",
+            "value": {
+              "stringValue": "checkout"
+            }
+          },
+          {
+            "key": "k8s.namespace.name",
+            "value": {
+              "stringValue": "shop"
+            }
+          },
+          {
+            "key": "k8s.node.name",
+            "value": {
+              "stringValue": "node-a1"
+            }
+          },
+          {
+            "key": "k8s.pod.name",
+            "value": {
+              "stringValue": "checkout-7d9f8b6c5-x2kqp"
+            }
+          },
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "checkout"
+            }
+          }
+        ]
+      },
+      "scopeLogs": [
+        {
+          "logRecords": [
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "200"
+                  }
+                },
+                {
+                  "key": "order.id",
+                  "value": {
+                    "stringValue": "ord-0000"
+                  }
+                },
+                {
+                  "key": "url.path",
+                  "value": {
+                    "stringValue": "/api/checkout"
+                  }
+                },
+                {
+                  "key": "user.email",
+                  "value": {
+                    "stringValue": "****"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "POST /api/checkout 200 for ****"
+              },
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "spanId": "5c640221c7fe2050",
+              "timeUnixNano": "1764064900000000000",
+              "traceId": "3d164c28fb557dd83f9d6207f989b17a"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "200"
+                  }
+                },
+                {
+                  "key": "order.id",
+                  "value": {
+                    "stringValue": "ord-0001"
+                  }
+                },
+                {
+                  "key": "url.path",
+                  "value": {
+                    "stringValue": "/api/checkout"
+                  }
+                },
+                {
+                  "key": "user.email",
+                  "value": {
+                    "stringValue": "****"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "POST /api/checkout 200 for ****"
+              },
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "spanId": "58eaa9d83661abc2",
+              "timeUnixNano": "1764064901000000000",
+              "traceId": "48ebf35d9a9cfa0020aaf5bfd86338ac"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "201"
+                  }
+                },
+                {
+                  "key": "order.id",
+                  "value": {
+                    "stringValue": "ord-0002"
+                  }
+                },
+                {
+                  "key": "url.path",
+                  "value": {
+                    "stringValue": "/api/checkout"
+                  }
+                },
+                {
+                  "key": "user.email",
+                  "value": {
+                    "stringValue": "****"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "POST /api/checkout 201 for ****"
+              },
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "spanId": "1f5ffcea343c69c9",
+              "timeUnixNano": "1764064902000000000",
+              "traceId": "ec427b599e3c61d9a3020ee11cdcfffe"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "404"
+                  }
+                },
+                {
+                  "key": "order.id",
+                  "value": {
+                    "stringValue": "ord-0003"
+                  }
+                },
+                {
+                  "key": "url.path",
+                  "value": {
+                    "stringValue": "/api/checkout"
+                  }
+                },
+                {
+                  "key": "user.email",
+                  "value": {
+                    "stringValue": "****"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "POST /api/checkout 404 for ****"
+              },
+              "severityNumber": 13,
+              "severityText": "WARN",
+              "spanId": "4a62532bf02f0336",
+              "timeUnixNano": "1764064903000000000",
+              "traceId": "7ad0feb42386b24779692305309fdf3e"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "500"
+                  }
+                },
+                {
+                  "key": "order.id",
+                  "value": {
+                    "stringValue": "ord-0004"
+                  }
+                },
+                {
+                  "key": "url.path",
+                  "value": {
+                    "stringValue": "/api/checkout"
+                  }
+                },
+                {
+                  "key": "user.email",
+                  "value": {
+                    "stringValue": "****"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "POST /api/checkout 500 for ****"
+              },
+              "severityNumber": 17,
+              "severityText": "ERROR",
+              "spanId": "874bdd7dd1f90bfa",
+              "timeUnixNano": "1764064904000000000",
+              "traceId": "249264a2fb99a7f5f07bba5a5cbff7ef"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "http.request.method",
+                  "value": {
+                    "stringValue": "POST"
+                  }
+                },
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "200"
+                  }
+                },
+                {
+                  "key": "order.id",
+                  "value": {
+                    "stringValue": "ord-0005"
+                  }
+                },
+                {
+                  "key": "url.path",
+                  "value": {
+                    "stringValue": "/api/checkout"
+                  }
+                },
+                {
+                  "key": "user.email",
+                  "value": {
+                    "stringValue": "****"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "POST /api/checkout 200 for ****"
+              },
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "spanId": "5c42d65fc5d82683",
+              "timeUnixNano": "1764064905000000000",
+              "traceId": "9f40a8ba3bafaade5faeb30033bac558"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "peer.service",
+                  "value": {
+                    "stringValue": "payments"
+                  }
+                }
+              ],
+              "body": {
+                "stringValue": "payment provider latency 220ms"
+              },
+              "severityNumber": 9,
+              "severityText": "INFO",
+              "timeUnixNano": "1764064950000000000"
+            }
+          ],
+          "scope": {
+            "name": "io.opentelemetry.logback"
+          }
+        }
+      ]
+    }
+  ]
+}

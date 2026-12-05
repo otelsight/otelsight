@@ -1,0 +1,2 @@
+exit 2
+error: test file bad-keys.yaml: line 6: unknown key "expcet" in test (allowed: name, pipeline, input, data, output, expect, snapshot)

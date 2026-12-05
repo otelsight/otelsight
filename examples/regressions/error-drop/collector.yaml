@@ -1,0 +1,40 @@
+# Bug 2, the silent error drop: someone also wants to drop spans from an SDK
+# that sends no route. Database client spans have no http.route either, so
+# every failed query goes too, and nothing errors.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  filter/health:
+    error_mode: ignore
+    traces:
+      span:
+        - attributes["http.route"] == "/healthz" or attributes["http.route"] == nil
+
+connectors:
+  spanmetrics:
+    namespace: red
+    histogram:
+      explicit:
+        buckets: [10ms, 100ms, 1s]
+    dimensions:
+      - name: http.route
+
+exporters:
+  otlp_grpc:
+    endpoint: otel-gateway.example.com:4317
+    sending_queue:
+      batch: {}
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [filter/health]
+      exporters: [spanmetrics, otlp_grpc]
+    metrics/red:
+      receivers: [spanmetrics]
+      exporters: [otlp_grpc]

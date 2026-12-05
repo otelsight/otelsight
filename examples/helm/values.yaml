@@ -1,0 +1,37 @@
+# Values for the opentelemetry-collector Helm chart
+# (https://github.com/open-telemetry/opentelemetry-helm-charts). otelsight reads
+# the `config` block directly: no helm, no cluster. The chart's own default
+# processors (memory_limiter, batch) are filled in, as the chart merges them.
+mode: deployment
+image:
+  repository: otel/opentelemetry-collector-contrib
+presets:
+  kubernetesAttributes:
+    enabled: true # adds receivers and k8s_attributes: otelsight replaces both
+
+config:
+  processors:
+    # Drop kubelet probes and debug noise.
+    filter/health:
+      error_mode: ignore
+      logs:
+        log_record:
+          - 'attributes["url.path"] == "/healthz"'
+          - 'severity_number < SEVERITY_NUMBER_INFO and severity_number != SEVERITY_NUMBER_UNSPECIFIED'
+    # Remove email addresses from attribute values.
+    redaction/email:
+      allow_all_keys: true
+      blocked_values:
+        - '[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}'
+      summary: silent
+  exporters:
+    otlp_grpc:
+      endpoint: otel-gateway:4317
+      sending_queue:
+        batch:
+          flush_timeout: 200ms
+  service:
+    pipelines:
+      logs:
+        exporters: [otlp_grpc]
+        processors: [memory_limiter, filter/health, redaction/email]

@@ -1,0 +1,16 @@
+otelsight diff
+
+review before merging:
+  - Errors lost in logs/app: error logs 2 -> 0
+  - Attributes removed in logs/app: record http.request.method, http.response.status_code, order.id, url.path, user.email
+
+logs/app: changed (28 records in)
+  records out    14 -> 2 (-85.7%)
+  bytes          3252 -> 572 (-82.4%)
+  attrs removed  record: http.request.method, http.response.status_code, order.id, url.path, user.email
+  records        0 changed, 12 dropped, 0 new
+
+traces: skipped, no fixture of its signal
+
+Simulated: memory_limiter passed through. Receivers and exporters are not run: this shows what the pipelines output, not that it is delivered.
+Fixtures: 28 logs from curated mixed.otlp.json.
