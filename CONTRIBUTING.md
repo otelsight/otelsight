@@ -4,7 +4,7 @@ Thanks for helping. Issues and pull requests are welcome.
 
 ## Setup
 
-Go 1.26 or newer and `git`; Python 3 for the docs. Every CI step is a make target, as in the
+Go 1.26 or newer and `git`. Every CI step is a make target, as in the
 Collector repositories, so what passes locally passes in CI. `make help` lists them all:
 
 ```sh
@@ -14,7 +14,6 @@ make fmt             # gofumpt and gci, as .golangci.yml configures them
 make lint            # go vet, misspell (docs too) and golangci-lint, with contrib's rules
 make modernize       # apply the modernize fixes in place
 make test-twice      # every test twice, uncached: catches flaky tests
-make docs            # otelsight.io (Starlight, Node 22.23+), into website/dist
 make actionlint      # the workflows, the example ones included
 go test ./test/e2e -update   # rewrite the CLI golden outputs after an intended change
 ```
@@ -38,6 +37,10 @@ go test ./test/e2e -update   # rewrite the CLI golden outputs after an intended 
   the `otelsight upgrade` report of each example suite in the PR body. Set a `OTELSIGHT_BUMP_TOKEN`
   secret so that PR starts CI (a `GITHUB_TOKEN` PR does not). By hand: run the script, then
   `make check`.
+- **The site** (otelsight.io) is built from `docs/` by the
+  [otelsight.io](https://github.com/otelsight/otelsight.io) repository. A push to `main` that
+  touches `docs/` asks it to rebuild through a `SITE_DISPATCH_TOKEN` secret (a token that can send
+  `repository_dispatch` to otelsight.io); without it the site picks the change up on its daily build.
 - **Release PRs** come from release-please; an `OTELSIGHT_RELEASE_TOKEN` secret (contents and pull
   requests write) makes them run CI like any other PR.
 
@@ -48,16 +51,15 @@ Adding a component: [docs/adding-a-processor.md](docs/adding-a-processor.md). De
 
 Settings no file can hold, in this order:
 
-1. Create the `otelsight` organization on GitHub and transfer this repository to it
-   (Settings, General, Transfer ownership). The module path, the Action (`otelsight/otelsight`),
-   the image and the GitLab template URL all assume `github.com/otelsight/otelsight`; GitHub
-   redirects the old URL.
-2. Make the repository public: `go install`, the Action, the image, release downloads,
-   provenance checks, Scorecard and Pages all need it.
-3. Settings, Pages, Source: **GitHub Actions**; Custom domain: `otelsight.io`, then Enforce HTTPS.
-   At the registrar, point the apex at GitHub Pages (`A` records 185.199.108.153, .109, .110 and
-   .111, `AAAA` 2606:50c0:8000::153 to 8003::153) and verify the domain for the organization.
-   Then run the Docs workflow once by hand, or merge to `main`.
+1. Make `otelsight/otelsight` and `otelsight/otelsight.io` public: `go install`, the Action, the
+   image, release downloads, provenance checks, Scorecard and Pages all need it, and the site's
+   build checks out this repository.
+2. Secrets on this repository: `HOMEBREW_TAP_TOKEN`, `OTELSIGHT_RELEASE_TOKEN`,
+   `OTELSIGHT_BUMP_TOKEN` and `SITE_DISPATCH_TOKEN` (see Rules above).
+3. In `otelsight.io`: Settings, Pages, Source: **GitHub Actions**; Custom domain: `otelsight.io`,
+   then Enforce HTTPS. At the registrar, point the apex at GitHub Pages (`A` records
+   185.199.108.153, .109, .110 and .111, `AAAA` 2606:50c0:8000::153 to 8003::153) and verify the
+   domain for the organization. Then run its Deploy workflow once by hand.
 4. Settings, Actions, General: allow GitHub Actions to create and approve pull requests
    (release-please, the Collector bump).
 5. Merge release-please's PR to cut `v0.1.0`; check that the `ghcr.io/otelsight/otelsight`

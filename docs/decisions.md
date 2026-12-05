@@ -155,11 +155,11 @@ Choices made where the spec left room, simplest option first.
     entries in `history.md` keep the old name, pipetest.
 42. **Search is part of the site's contract.** Every page carries a search `title` (60 characters
     at most once rendered) and a `description` of its own (110 to 160), checked by `test/repo`
-    `TestDocsSEO`. `website/overrides/main.html` writes the title, Open Graph and structured data
-    (`SoftwareApplication` on the home page, `TechArticle` and breadcrumbs elsewhere);
-    `website/hooks/llms.py` writes `llms.txt` from the same descriptions. Fonts are served from
-    otelsight.io (the `privacy` plugin), so a visitor's browser never calls Google, and the
-    sitemap's dates come from git (`fetch-depth: 0` in the docs workflow). URLs stay flat
+    `TestDocsSEO`. The site writes the title, Open Graph and structured data
+    (`SoftwareApplication` on the home page, `TechArticle` and breadcrumbs elsewhere) and an
+    `llms.txt` from the same descriptions. Fonts are served from otelsight.io, so a visitor's
+    browser never calls Google, and the sitemap's dates come from git (`fetch-depth: 0` on the
+    otelsight checkout in the site's deploy workflow). URLs stay flat
     (`/diff/`): short, stable, and moving them later would cost the links already indexed.
 43. **The logo is a telescope on a tripod with a check in sight** (option 8 of
     `docs/brand/logo-options` in PR #2, owner's choice). Blue `#3d4fc4` with an amber `#f5a623`
@@ -169,9 +169,9 @@ Choices made where the spec left room, simplest option first.
 44. **The site is Starlight (Astro), the docs stay in `docs/`** (owner, after clickable previews of
     Zensical and Starlight: "Use starlight"). Starlight's grouped, collapsible sidebar and phone
     menu were the reason. `docs/*.md` remain plain Markdown that GitHub renders and `test/repo`
-    checks; `website/scripts/sync-docs.mjs` copies them in at build time (H1 as the page heading,
+    checks; the site's `scripts/sync-docs.mjs` copies them in at build time (H1 as the page heading,
     the front matter `title` as `<title>`, `--8<--` includes, `x.md` links as `/x/`, the last commit
-    as the page date). The landing page is `website/src/pages/index.astro`; `Head.astro` adds the
+    as the page date). The landing page is `src/pages/index.astro`; `Head.astro` adds the
     preview image and the JSON-LD; `llms.txt` is an endpoint. URLs are unchanged (`/diff/` ...), and
     so are the asset paths the PR comment uses (`/assets/brand/...`). Node packages are pinned with a
     lockfile and Dependabot; the Go rule on dependencies is about the binary, not the site.
@@ -184,11 +184,12 @@ Choices made where the spec left room, simplest option first.
     once (notarization is a later step). No `.apk`: unsigned, it would need `--allow-untrusted`. mise reads the GitHub releases as they are. The tap
     token comes from the release GitHub App, scoped to the tap; without it the cask upload is
     skipped and the release still completes. Windows is not built yet.
-46. **The site stays in this repository** (`website/`, owner, 2026-12-04). A move to a separate
-    `otelsight/otelsight.io` repository was prepared on 2026-12-01 but never landed there, so the site
-    came back from git history. The docs, the landing page and the code change in one pull request,
-    and `make docs` builds them together. The landing page's title and description are read from
-    `docs/index.md`, the one copy `test/repo` checks.
+46. **The site lives in [otelsight/otelsight.io](https://github.com/otelsight/otelsight.io)**, the
+    docs stay here. Its build checks out this repository (`OTELSIGHT_DIR`, full history for the page
+    dates) and reads `docs/` and the `--8<--` includes from it. A push to `main` touching `docs/`
+    sends it a `docs-changed` dispatch; a daily build catches the rest (examples the docs include).
+    The landing page's title and description are read from `docs/index.md`, the one copy
+    `test/repo` checks.
 47. **AI helps write and explain tests; it never decides them** (owner asked for AI features and
     chose all four directions: smarter lint, an MCP server, an agent skill, a PR summary). `run`,
     `diff`, `lint`, `--fail-on` and the exit codes never depend on a model, need no API key and stay

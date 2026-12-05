@@ -29,7 +29,7 @@ SPELL_FILES = $$(git ls-files '*.go' '*.md' '*.yml' '*.yaml')
 EXAMPLES := basic connectors helm kube-stack operator
 
 .PHONY: help all check install-tools fmt tidy tidy-check vet lint misspell misspell-correction modernize \
-	govulncheck test test-race test-twice cover build examples differential docs actionlint goreleaser-check clean
+	govulncheck test test-race test-twice cover build examples differential actionlint goreleaser-check clean
 
 help: ## list the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -125,13 +125,7 @@ examples: build ## run every example suite with the binary
 differential: ## the example pipelines in otelcol-contrib vs otelsight's engine (downloads the release)
 	scripts/differential.sh .differential
 
-# Docs, workflows, releases.
-
-website/node_modules/.package-lock.json: website/package-lock.json
-	cd website && npm ci --no-audit --no-fund
-
-docs: website/node_modules/.package-lock.json ## build otelsight.io (Starlight, docs/ synced in) into website/dist
-	cd website && npm run build
+# Workflows, releases.
 
 actionlint: $(ACTIONLINT) ## lint the workflows, the example ones included (CI uses the same tool as an Action)
 	$(ACTIONLINT) .github/workflows/*.yml examples/workflows/*.yml
@@ -139,5 +133,5 @@ actionlint: $(ACTIONLINT) ## lint the workflows, the example ones included (CI u
 goreleaser-check: $(GORELEASER) ## validate .goreleaser.yaml
 	$(GORELEASER) check
 
-clean: ## remove build, coverage, docs and tool output
-	rm -rf bin $(COVER_DIR) dist $(TOOLS_BIN) website/dist website/node_modules website/.astro
+clean: ## remove build, coverage and tool output
+	rm -rf bin $(COVER_DIR) dist $(TOOLS_BIN)
