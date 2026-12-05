@@ -21,8 +21,11 @@ import (
 // Module is otelsight's module path.
 const Module = "github.com/otelsight/otelsight"
 
+// coreModules is the Collector core prefix; contrib is the other module set that moves with it.
+const coreModules = "go.opentelemetry.io/collector"
+
 // collectorModules are the module prefixes whose v0 releases move together.
-var collectorModules = []string{"go.opentelemetry.io/collector", "github.com/open-telemetry/opentelemetry-collector-contrib"}
+var collectorModules = []string{coreModules, "github.com/open-telemetry/opentelemetry-collector-contrib"}
 
 // Runner runs a command in dir and returns its combined output.
 type Runner func(ctx context.Context, dir, name string, args ...string) ([]byte, error)
@@ -93,7 +96,7 @@ func Build(ctx context.Context, opts Options) (string, error) {
 	args := []string{"get"}
 	for _, r := range mod.Require {
 		if !r.Indirect && strings.HasPrefix(r.Version, "v0.") && collector(r.Path) {
-			args = append(args, r.Path+"@"+opts.To)
+			args = append(args, pin(r.Path, opts.To))
 		}
 	}
 	if len(args) == 1 {
@@ -118,6 +121,16 @@ func Build(ctx context.Context, opts Options) (string, error) {
 		}
 	}
 	return bin, nil
+}
+
+// pin returns the go get argument for a Collector module at a release: contrib at the release
+// itself, core at the release's minor (v0.165), which Go resolves to that minor's newest patch.
+// Contrib can ship a patch release (v0.165.1) that core has no tag for.
+func pin(path, release string) string {
+	if strings.HasPrefix(path, coreModules+"/") {
+		release = release[:strings.LastIndex(release, ".")]
+	}
+	return path + "@" + release
 }
 
 func collector(path string) bool {

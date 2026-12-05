@@ -68,18 +68,19 @@ func TestBuild(t *testing.T) {
 	src := source(t)
 	f := &fakeGo{modJSON: goModJSON}
 	work := t.TempDir()
-	bin, err := Build(ctx, Options{To: "v0.167.0", Source: src, Work: work, Run: f.run})
+	// A contrib-only patch release: core has no v0.167.1 tag, so core goes to the v0.167 minor.
+	bin, err := Build(ctx, Options{To: "v0.167.1", Source: src, Work: work, Run: f.run})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bin != filepath.Join(work, "otelsight-v0.167.0") {
+	if bin != filepath.Join(work, "otelsight-v0.167.1") {
 		t.Errorf("bin = %s", bin)
 	}
 	calls := strings.Join(f.calls, "\n")
 	for _, want := range []string{
-		"go get go.opentelemetry.io/collector/processor/batchprocessor@v0.167.0 github.com/open-telemetry/opentelemetry-collector-contrib/processor/filterprocessor@v0.167.0\n",
+		"go get go.opentelemetry.io/collector/processor/batchprocessor@v0.167 github.com/open-telemetry/opentelemetry-collector-contrib/processor/filterprocessor@v0.167.1\n",
 		"go mod tidy\n",
-		"go build -ldflags -X github.com/otelsight/otelsight/internal/version.Collector=v0.167.0 -X github.com/otelsight/otelsight/internal/version.Version=dev+v0.167.0 -o " + bin + " ./cmd/otelsight",
+		"go build -ldflags -X github.com/otelsight/otelsight/internal/version.Collector=v0.167.1 -X github.com/otelsight/otelsight/internal/version.Version=dev+v0.167.1 -o " + bin + " ./cmd/otelsight",
 	} {
 		if !strings.Contains(calls+"\n", want) {
 			t.Errorf("missing call %q in\n%s", want, calls)

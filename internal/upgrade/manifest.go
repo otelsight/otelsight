@@ -72,19 +72,20 @@ func ParseManifest(b []byte) (Manifest, error) {
 
 // register writes the generated file that adds components to the
 // registry, and returns the modules to get: Collector modules at the
-// release, others at their manifest version.
+// release (see pin), others at their manifest version.
 func register(dir string, cs []Component, release string) ([]string, error) {
 	var imports, adds strings.Builder
 	var mods []string
 	seen := map[string]bool{}
 	for i, c := range cs {
 		mod, ver, _ := strings.Cut(c.GoMod, " ")
+		arg := mod + "@" + ver
 		if collector(mod) {
-			ver = release
+			arg = pin(mod, release)
 		}
 		if !seen[mod] {
 			seen[mod] = true
-			mods = append(mods, mod+"@"+ver)
+			mods = append(mods, arg)
 		}
 		pkg := c.Import
 		if pkg == "" {

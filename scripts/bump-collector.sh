@@ -10,12 +10,14 @@ if [[ ! "$to" =~ ^v0\.[0-9]+\.[0-9]+$ ]]; then
   exit 2
 fi
 
-mapfile -t mods < <(go mod edit -json | jq -r --arg to "$to" '
+# Contrib at the release, core at its minor (v0.165): contrib can ship a patch release
+# (v0.165.1) that core has no tag for, and Go resolves the minor to core's newest patch.
+mapfile -t mods < <(go mod edit -json | jq -r --arg to "$to" --arg minor "${to%.*}" '
   .Require[]
   | select(.Indirect | not)
   | select(.Version | startswith("v0."))
   | select(.Path | test("^(go\\.opentelemetry\\.io/collector/|github\\.com/open-telemetry/opentelemetry-collector-contrib/)"))
-  | "\(.Path)@\($to)"')
+  | if (.Path | startswith("go.opentelemetry.io/collector/")) then "\(.Path)@\($minor)" else "\(.Path)@\($to)" end')
 if [[ ${#mods[@]} -eq 0 ]]; then
   echo "go.mod requires no v0 Collector module" >&2
   exit 2
