@@ -1,4 +1,6 @@
 version: 2
+# Go modules and the image base ship in the release, so their bumps are fix(deps): release-please
+# cuts a patch release for them. Action bumps only touch CI (ci:) and do not release.
 updates:
   - package-ecosystem: github-actions
     directories: ["/", "/examples/workflows"]
@@ -10,7 +12,7 @@ updates:
   - package-ecosystem: docker
     directory: /
     schedule: { interval: weekly }
-    commit-message: { prefix: "build" }
+    commit-message: { prefix: "fix", include: scope }
 
   - package-ecosystem: gomod
     directory: /
@@ -22,4 +24,4 @@ updates:
       - dependency-name: "github.com/open-telemetry/opentelemetry-collector-contrib/*"
     groups:
       go: { patterns: ["*"] }
-    commit-message: { prefix: "build" }
+    commit-message: { prefix: "fix", include: scope }
