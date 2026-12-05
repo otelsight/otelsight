@@ -1,5 +1,5 @@
-// Package repo checks repository rules that are not code: the CLAUDE.md
-// budget and links, the no-dash style rule and the test file schema.
+// Package repo checks repository rules that are not code: AGENTS.md (its
+// budget and links, CLAUDE.md pointing at it), the no-dash style rule and the test file schema.
 package repo
 
 import (
@@ -23,17 +23,20 @@ import (
 
 const root = "../.."
 
-// budget is the byte budget of CLAUDE.md, loaded into every agent session.
-// Raise it only with a reason in the PR; detail belongs in docs/.
+// budget is the byte budget of AGENTS.md, loaded into every agent session.
+// Raise it only with a reason in the PR; detail belongs in docs/ or CONTRIBUTING.md.
 const budget = 8 * 1024
 
-func TestClaudeMD(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join(root, "CLAUDE.md"))
+func TestAgentsMD(t *testing.T) {
+	if b, err := os.ReadFile(filepath.Join(root, "CLAUDE.md")); err != nil || string(b) != "@AGENTS.md\n" {
+		t.Errorf("CLAUDE.md must be the single line @AGENTS.md (err %v)", err)
+	}
+	b, err := os.ReadFile(filepath.Join(root, "AGENTS.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(b) > budget {
-		t.Errorf("CLAUDE.md is %d bytes, over the %d byte budget: move detail to docs/", len(b), budget)
+		t.Errorf("AGENTS.md is %d bytes, over the %d byte budget: move detail to docs/", len(b), budget)
 	}
 	for _, m := range regexp.MustCompile(`\]\(([^)\s]+)\)`).FindAllStringSubmatch(string(b), -1) {
 		target, _, _ := strings.Cut(m[1], "#")
@@ -41,7 +44,7 @@ func TestClaudeMD(t *testing.T) {
 			continue
 		}
 		if _, err := os.Stat(filepath.Join(root, target)); err != nil {
-			t.Errorf("CLAUDE.md links to missing %s", target)
+			t.Errorf("AGENTS.md links to missing %s", target)
 		}
 	}
 }

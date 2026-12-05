@@ -34,6 +34,6 @@ differential test.
    [decisions](decisions.md) 9). If it takes its time from `time.Now`, otelsight has no clock to drive yet: open an issue.
 4. Add a test in `internal/engine/engine_test.go` that feeds a fixture through it, and keep coverage
    at 100% (`make cover`).
-5. List it in the README and in `docs/history.md`.
+5. List it in the README.
 
 Only public packages can be imported: never an `internal/` package of contrib.
