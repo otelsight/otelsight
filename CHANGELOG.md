@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/otelsight/otelsight/compare/v0.1.1...v0.1.2) (2026-12-05)
+
+
+### Bug Fixes
+
+* **upgrade:** build against contrib-only Collector patch releases ([#13](https://github.com/otelsight/otelsight/issues/13)) ([548bf80](https://github.com/otelsight/otelsight/commit/548bf80e192ab3e2e0ae7239e610b88aa564883c))
+
 ## [0.1.1](https://github.com/otelsight/otelsight/compare/v0.1.0...v0.1.1) (2026-12-05)
 
 
