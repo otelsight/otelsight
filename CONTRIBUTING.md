@@ -103,6 +103,8 @@ See [docs/adding-a-processor.md](docs/adding-a-processor.md).
   `192.0.2.0/24`.
 - Workflow actions are pinned to the commit SHA of a release, with the tag in a comment.
   Dependabot keeps them current.
+- The `test` job in `.github/workflows/ci.yml` is the required check: a new CI job must be added
+  to its `needs`.
 
 ## Makefile Guidelines
 
