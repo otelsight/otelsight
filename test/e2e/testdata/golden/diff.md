@@ -15,7 +15,7 @@
 
 <sub>Simulated: `memory_limiter` passed through. Receivers and exporters are not run: this shows what the pipelines output, not that it is delivered.</sub>
 
-<sub>Fixtures: curated `mixed.otlp.json`.</sub>
+<sub>Fixtures: 28 logs from curated `mixed.otlp.json`.</sub>
 
 <details><summary><b>logs/app</b>: 12 records dropped, 5 attributes removed</summary>
 

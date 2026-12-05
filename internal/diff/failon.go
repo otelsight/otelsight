@@ -32,8 +32,8 @@ var Rules = map[string]ruleInfo{
 	"bytes-down":    {true, "output bytes fell more than N%"},
 	"cost-up":       {true, "monthly cost grew more than N% (or by more than $N with >$N)"},
 	"cost-down":     {true, "monthly cost fell more than N% (or by more than $N with >$N)"},
-	"errors-up":     {true, "error spans and logs out grew more than N%"},
-	"errors-down":   {true, "error spans and logs out fell more than N% (errors-down>0% fails on any loss)"},
+	"errors-up":     {true, "error spans, logs or data points out of a pipeline grew more than N% (not checked where it samples)"},
+	"errors-down":   {true, "error spans, logs or data points out of a pipeline fell more than N% (errors-down>0% fails on any loss; not checked where it samples)"},
 	"series-up":     {true, "metric series out grew more than N%"},
 	"series-down":   {true, "metric series out fell more than N%"},
 	"cardinality":   {false, "a key's distinct values grew more than 2x and above 50"},
@@ -111,22 +111,25 @@ func ParseRules(s string) ([]Rule, error) {
 // Apply records the rules the report triggers in Failed, so renderers show
 // them, and reports whether any did.
 func (r *Report) Apply(rules []Rule) bool {
-	r.Failed = r.Violations(rules)
-	return len(r.Failed) > 0
-}
-
-// Violations lists the rules that the report triggers, one line each.
-func (r *Report) Violations(rules []Rule) []string {
-	var out []string
+	r.rules, r.failed, r.Failed = rules, map[string]bool{}, nil
 	for i := range r.Pipelines {
 		p := &r.Pipelines[i]
 		for _, rule := range rules {
 			if msg := check(rule, *p); msg != "" {
-				out = append(out, fmt.Sprintf("%s: %s", p.Name, msg))
+				r.Failed = append(r.Failed, fmt.Sprintf("%s: %s", p.Name, msg))
+				r.failed[p.Name+"\x00"+rule.Name] = true
 			}
 		}
 	}
-	return out
+	return len(r.Failed) > 0
+}
+
+// Violations lists the rules that the report triggers, one line each,
+// without recording them.
+func (r *Report) Violations(rules []Rule) []string {
+	c := *r
+	c.Apply(rules)
+	return c.Failed
 }
 
 // moved checks a measure: up for growth, down for a fall. Pipelines that
@@ -169,10 +172,11 @@ func check(rule Rule, p Pipeline) string {
 		return moved(rule, p, p.Base.Cost, p.Head.Cost, "monthly cost", true)
 	case "cost-down":
 		return moved(rule, p, p.Base.Cost, p.Head.Cost, "monthly cost", false)
-	case "errors-up":
-		return moved(rule, p, float64(p.Base.Errors), float64(p.Head.Errors), "error records out", true)
-	case "errors-down":
-		return moved(rule, p, float64(p.Base.Errors), float64(p.Head.Errors), "error records out", false)
+	case "errors-up", "errors-down":
+		if p.sampled() { // which errors survive depends on the sampler: a risk, not a failure
+			return ""
+		}
+		return moved(rule, p, float64(p.Base.Errors), float64(p.Head.Errors), errorKind(p.Signal)+" out", rule.Name == "errors-up")
 	case "series-up":
 		return moved(rule, p, float64(p.Base.Series), float64(p.Head.Series), "metric series out", true)
 	case "series-down":

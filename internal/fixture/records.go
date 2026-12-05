@@ -121,3 +121,13 @@ func (r Record) Series() string {
 	typ, _ := metricData(r.Metric)
 	return canonical([]any{r.Metric["name"], typ, Attributes(r.Resource), r.Scope["name"], r.Scope["version"], Attributes(r.Item)})
 }
+
+// MetricType is the data type of a metric record (gauge, sum, histogram,
+// exponentialHistogram, summary); empty for logs and spans.
+func (r Record) MetricType() string {
+	if r.Metric == nil {
+		return ""
+	}
+	typ, _ := metricData(r.Metric)
+	return typ
+}

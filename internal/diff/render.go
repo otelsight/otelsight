@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/otelsight/otelsight/internal/human"
@@ -69,9 +67,11 @@ func sign(v float64) string {
 	return "+"
 }
 
-// JSON renders the report as indented JSON.
+// JSON renders the report as indented JSON, with the findings in plain text.
 func (r *Report) JSON() string {
-	b, _ := json.MarshalIndent(r, "", "  ") // the report only holds plain values
+	out := *r
+	out.Findings = r.review("", "", "->")
+	b, _ := json.MarshalIndent(out, "", "  ") // the report only holds plain values
 	return string(b) + "\n"
 }
 
@@ -82,10 +82,16 @@ func (r *Report) Text() string {
 	for _, n := range r.Notes {
 		sb.WriteString("note: " + n + "\n")
 	}
-	if items := r.review("", "", "->"); len(items) > 0 {
-		sb.WriteString("\nreview before merging:\n")
-		for _, it := range items {
-			sb.WriteString("  - " + it + "\n")
+	observed, risks := split(r.review("", "", "->"))
+	for _, g := range []struct {
+		title string
+		items []Finding
+	}{{"review before merging", observed}, {"potential risks", risks}} {
+		if len(g.items) > 0 {
+			sb.WriteString("\n" + g.title + ":\n")
+			for _, f := range g.items {
+				sb.WriteString("  - " + f.Text + "\n")
+			}
 		}
 	}
 	for i := range r.Pipelines {
@@ -260,57 +266,6 @@ func partChange(x part, arrow string) string {
 	return b + " " + arrow + " " + h
 }
 
-// review lists the regressions a reviewer must look at, most harmful first:
-// error records lost or a pipeline removed, personal data newly exposed,
-// cardinality warnings, attributes removed. Changes within bounds (fewer
-// records, more series) are left to the table and the --fail-on rules, so
-// intentional filtering does not read as a regression. quote and bold mark
-// up names and headings, arrow joins base to head.
-func (r *Report) review(quote, bold, arrow string) []string {
-	var loss, pii, card, attrs []string
-	b := func(s string) string { return bold + s + bold }
-	for i := range r.Pipelines {
-		p := &r.Pipelines[i]
-		name := quote + p.Name + quote
-		switch p.Status {
-		case StatusRemoved:
-			loss = append(loss, fmt.Sprintf("%s: %s no longer exports its %s", b("Pipeline removed"), name, plural(p.Base.Records, "record", "records")))
-			continue
-		case StatusChanged:
-		default:
-			continue
-		}
-		if p.Head.Errors < p.Base.Errors {
-			kind := "error logs"
-			switch {
-			case strings.HasPrefix(p.Name, "traces"):
-				kind = "error spans"
-			case strings.HasPrefix(p.Name, "metrics"):
-				kind = "error data points"
-			}
-			loss = append(loss, fmt.Sprintf("%s in %s: %s %d %s %d", b("Errors lost"), name, kind, p.Base.Errors, arrow, p.Head.Errors))
-		}
-		for _, e := range p.PII {
-			pii = append(pii, fmt.Sprintf("%s in %s: %s%s%s values out %d %s %d", b("Personal data exposed"), name, quote, strings.TrimPrefix(e.Rule, "default:"), quote, e.Base, arrow, e.Head))
-		}
-		for _, k := range p.Cardinality {
-			if k.Warn {
-				card = append(card, fmt.Sprintf("%s in %s: %s%s%s (%s) went from %d to %d distinct values", b("High cardinality"), name, quote, k.Key, quote, k.Level, k.Base, k.Head))
-			}
-		}
-		if len(p.AttrsRemoved) > 0 {
-			var parts []string
-			for _, l := range levels {
-				if v := p.AttrsRemoved[string(l)]; len(v) > 0 {
-					parts = append(parts, string(l)+" "+quote+strings.Join(v, quote+", "+quote)+quote)
-				}
-			}
-			attrs = append(attrs, fmt.Sprintf("%s in %s: %s", b("Attributes removed"), name, strings.Join(parts, "; ")))
-		}
-	}
-	return slices.Concat(loss, pii, card, attrs)
-}
-
 // simulation is the line that says what the report does not prove.
 func (r *Report) simulation(quote string) string {
 	line := "Receivers and exporters are not run: this shows what the pipelines output, not that it is delivered."
@@ -323,32 +278,6 @@ func (r *Report) simulation(quote string) string {
 		parts[i] = quote + id + quote + " " + rest
 	}
 	return "Simulated: " + strings.Join(parts, ", ") + ". " + line
-}
-
-// provenance is the line that says where the fixtures came from, grouped
-// by provenance in first-seen order, at most maxNames names a group.
-func (r *Report) provenance(quote string) string {
-	const maxNames = 4
-	var order []string
-	names := map[string][]string{}
-	for _, f := range r.Fixtures {
-		if _, ok := names[f.Provenance]; !ok {
-			order = append(order, f.Provenance)
-		}
-		names[f.Provenance] = append(names[f.Provenance], quote+filepath.Base(f.Name)+quote)
-	}
-	if len(order) == 0 {
-		return ""
-	}
-	parts := make([]string, len(order))
-	for i, p := range order {
-		n := names[p]
-		if len(n) > maxNames {
-			n = append(n[:maxNames], fmt.Sprintf("%d more", len(n)-maxNames))
-		}
-		parts[i] = p + " " + strings.Join(n, ", ")
-	}
-	return "Fixtures: " + strings.Join(parts, "; ") + "."
 }
 
 // compared reports whether any pipeline ran (not every one skipped).

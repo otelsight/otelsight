@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/otelsight/otelsight/internal/capture"
 	"github.com/otelsight/otelsight/internal/config"
@@ -45,6 +46,8 @@ type Options struct {
 	// PII are the redaction rules each side's output is scanned with: a value
 	// that leaves a pipeline in head and not in base is exposed. Nil: no scan.
 	PII []capture.Rule
+	// Today dates recorded and captured fixtures ("4 days old"). Zero: no age.
+	Today time.Time
 }
 
 // Side is one config's output for a pipeline.
@@ -67,6 +70,10 @@ type Side struct {
 	Exporters []string `json:"exporters,omitempty"`
 	// Components break Cost down by exporter and what it bills.
 	Components []Component `json:"cost_components,omitempty"`
+	// Sampled are the sampling processors (probabilistic_sampler,
+	// tail_sampling) in the pipeline or upstream of it: its error counts
+	// depend on which traces they keep, so the errors rules leave it alone.
+	Sampled []string `json:"sampled,omitempty"`
 
 	usage     []usage  // what each exporter ships a month, priced by settle
 	notes     []string // for Report.Notes
@@ -91,6 +98,7 @@ type Change struct {
 // Pipeline is the report for one pipeline (or, for upgrade, one test).
 type Pipeline struct {
 	Name         string              `json:"pipeline"`
+	Signal       string              `json:"signal,omitempty"`
 	Status       string              `json:"status"`
 	RecordsIn    int                 `json:"records_in"`
 	Base         Side                `json:"base"`
@@ -105,6 +113,28 @@ type Pipeline struct {
 	// PII lists the redaction rules that catch more output values in head
 	// than in base: personal or secret data the change exposes.
 	PII []Exposure `json:"pii,omitempty"`
+	// Metrics are metric names that disappeared, were renamed or changed unit.
+	Metrics []MetricChange `json:"metrics,omitempty"`
+	// Unmatched are conditions new in head that no fixture record matches:
+	// the change is not exercised by the fixtures.
+	Unmatched []Unmatched `json:"unmatched_conditions,omitempty"`
+}
+
+// MetricChange is a metric that left the output, was renamed (same type and
+// data point keys under a new name) or changed unit.
+type MetricChange struct {
+	Kind string `json:"kind"` // removed, renamed or unit
+	Name string `json:"name"`
+	To   string `json:"to,omitempty"`   // renamed: the new name
+	Base string `json:"base,omitempty"` // unit: the unit in base
+	Head string `json:"head,omitempty"` // unit: the unit in head
+}
+
+// Unmatched is a condition of a processor that no fixture record matches.
+type Unmatched struct {
+	Component string `json:"component"`
+	Condition string `json:"condition"`
+	Of        int    `json:"of"`
 }
 
 // Exposure is how many output values one redaction rule catches per side.
@@ -127,17 +157,23 @@ type Report struct {
 	// Fixtures say where each fixture's data came from: what the report's
 	// numbers rest on.
 	Fixtures []Source `json:"fixtures,omitempty"`
+	// Findings are what the review and risk callouts list, set for JSON.
+	Findings []Finding `json:"findings,omitempty"`
+
+	rules  []Rule          // set by Apply: the errors rules and risks depend on them
+	failed map[string]bool // set by Apply: pipeline + "\x00" + rule name
 }
 
 // Source is one fixture and its provenance (fixture.Named.Provenance).
 type Source struct {
-	Name       string `json:"name"`
-	Provenance string `json:"provenance"`
+	Name       string         `json:"name"`
+	Provenance string         `json:"provenance"`
+	Signal     fixture.Signal `json:"signal"`
+	Records    int            `json:"records"`
+	// Age is how many days before the report a recorded or captured fixture
+	// was taken; nil when unknown.
+	Age *int `json:"age_days,omitempty"`
 }
-
-// syntheticNote is the note a report carries when a fixture is a sample.
-const syntheticNote = "Some fixtures are synthetic samples from otelsight init, not real traffic: " +
-	"replace them with `otelsight record` or `otelsight capture` before you trust this diff."
 
 // Warnings lists the cardinality warnings of a pipeline, as keys.
 func (p Pipeline) Warnings() []string {
@@ -159,10 +195,11 @@ func Compare(ctx context.Context, base, head *config.Collector, fixtures []fixtu
 	opts.Cost = opts.Cost.withBasis(fixtures)
 	rep := &Report{Title: "otelsight diff", Cost: opts.Cost}
 	for _, f := range fixtures {
-		rep.Fixtures = append(rep.Fixtures, Source{Name: f.Name, Provenance: f.Provenance()})
-		if f.Synthetic && !slices.Contains(rep.Notes, syntheticNote) {
-			rep.Notes = append(rep.Notes, syntheticNote)
+		src := Source{Name: f.Name, Provenance: f.Provenance(), Signal: f.Signal, Records: count(f)}
+		if days, ok := f.Age(opts.Today); ok && !opts.Today.IsZero() {
+			src.Age = &days
 		}
+		rep.Fixtures = append(rep.Fixtures, src)
 	}
 	var notes, simulated []string
 	for _, name := range names {
@@ -205,11 +242,16 @@ func Compare(ctx context.Context, base, head *config.Collector, fixtures []fixtu
 		// Per fixture, with each fixture's volume and the exporters' prices.
 		p.Base.MonthlyBytes, p.Head.MonthlyBytes = bs.MonthlyBytes, hs.MonthlyBytes
 		p.Base.Exporters, p.Head.Exporters = bs.Exporters, hs.Exporters
+		p.Base.Sampled, p.Head.Sampled = sampled(base, name), sampled(head, name)
 		p.Base.usage, p.Head.usage = bs.usage, hs.usage
 		notes = append(append(notes, bs.notes...), hs.notes...)
 		simulated = append(append(simulated, bs.simulated...), hs.simulated...)
 		if p.Status == StatusUnchanged && strings.Join(bs.Exporters, ",") != strings.Join(hs.Exporters, ",") {
 			p.Status = StatusChanged
+		}
+		if p.Status == StatusChanged || p.Status == StatusUnchanged {
+			// An unchanged output can be the sign: a new condition that matches nothing.
+			p.Unmatched = unmatched(ctx, base, head, name, fixtures, opts)
 		}
 		rep.Pipelines = append(rep.Pipelines, p)
 	}
@@ -423,6 +465,14 @@ func Docs(name string, recordsIn int, base, head *fixture.Doc, cost Cost) Pipeli
 	if head != nil {
 		hr = head.Records()
 		p.Head = measure(*head, cost)
+	}
+	for _, d := range []*fixture.Doc{base, head} {
+		if d != nil {
+			p.Signal = string(d.Signal)
+		}
+	}
+	if base != nil && head != nil {
+		p.Metrics = metricChanges(br, hr)
 	}
 	p.AttrsAdded, p.AttrsRemoved, p.Cardinality = attrs(br, hr)
 	bk, hk := identities(br), identities(hr)

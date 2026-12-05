@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 )
 
 // Named is a parsed fixture file.
@@ -40,6 +41,22 @@ func (n Named) Provenance() string {
 		s += " " + n.Volume.RecordedAt
 	}
 	return s
+}
+
+// Age is how many whole days before today the fixture was recorded or
+// captured, and false when the day is unknown (curated, synthetic, or an
+// older volume file).
+func (n Named) Age(today time.Time) (int, bool) {
+	if n.Synthetic || n.Volume == nil || n.Volume.RecordedAt == "" {
+		return 0, false
+	}
+	at, err := time.Parse(time.DateOnly, n.Volume.RecordedAt)
+	if err != nil {
+		return 0, false
+	}
+	y, m, d := today.UTC().Date()
+	days := int(time.Date(y, m, d, 0, 0, 0, 0, time.UTC).Sub(at).Hours() / 24)
+	return max(days, 0), true
 }
 
 // Glob reads every fixture file matching pattern, sorted by path.

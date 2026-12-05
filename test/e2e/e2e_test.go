@@ -262,7 +262,7 @@ func TestRegressionsExample(t *testing.T) {
 	dir := filepath.Join(root, "examples", "regressions")
 	for _, c := range []struct{ name, failOn, want string }{
 		{"cardinality", "series-up>50%,cardinality", "metrics/red: cardinality warning on user.id"},
-		{"error-drop", "errors-down>0%", "traces: error records out fell 100.0% (more than 0%)"},
+		{"error-drop", "errors-down>0%", "traces: error spans out fell 100.0% (more than 0%)"},
 	} {
 		r := otelsight(t, dir, "diff", "--base-config", "base.yaml", "--config", c.name+"/collector.yaml",
 			"--fixtures", "fixtures/checkout.otlp.json", "--fail-on", c.failOn, "--format", "markdown")

@@ -127,6 +127,7 @@ func doDiff(cmd *cobra.Command, f diffFlags) error {
 		Fixture:   fixture.Options{IgnoreObservedTime: f.ignoreObservedTime},
 		Registry:  registry(),
 		PII:       capture.DefaultRules(),
+		Today:     now(),
 		Cost:      diff.Cost{PerGB: f.costPerGB, VolumeFactor: f.volumeFactor, MonthlyInput: monthly, MonthlyInputBy: bySignal, Exporters: exporters},
 	})
 	if err != nil {

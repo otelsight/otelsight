@@ -64,7 +64,7 @@ func TestInit(t *testing.T) {
 	// The settings file is all diff needs.
 	// It says the samples are synthetic, and where the fixtures came from.
 	otelsight(t, "diff", "--base-config", cfg).want(t, 0, "logs: unchanged (3 records in)",
-		"note: Some fixtures are synthetic samples from otelsight init", "Fixtures: synthetic logs.yaml, metrics.yaml.")
+		"Only synthetic fixtures: logs.yaml, metrics.yaml are made-up samples from otelsight init", "Fixtures: 3 logs, 3 data points from synthetic logs.yaml, metrics.yaml.")
 	otelsight(t, "run", out).want(t, 0, "2 passed")
 	otelsight(t, "init", "--config", cfg, "-o", out).want(t, 2, "exists: pass --force")
 	otelsight(t, "init", "--config", cfg, "-o", out, "--force", "--no-run", "--ci", "gitlab").want(t, 0,

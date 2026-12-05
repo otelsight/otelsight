@@ -28,12 +28,18 @@ func (r *Report) Markdown() string {
 		}
 		sb.WriteString("\n")
 	}
-	if items := r.review("`", "**", "→"); len(items) > 0 {
-		sb.WriteString("> [!IMPORTANT]\n> **Review before merging**\n")
-		for _, it := range items {
-			sb.WriteString("> - " + it + "\n")
+	observed, risks := split(r.review("`", "**", "→"))
+	for _, g := range []struct {
+		kind, title string
+		items       []Finding
+	}{{"IMPORTANT", "Review before merging", observed}, {"NOTE", "Potential risks", risks}} {
+		if len(g.items) > 0 {
+			fmt.Fprintf(&sb, "> [!%s]\n> **%s**\n", g.kind, g.title)
+			for _, f := range g.items {
+				sb.WriteString("> - " + f.Text + "\n")
+			}
+			sb.WriteString("\n")
 		}
-		sb.WriteString("\n")
 	}
 	for _, n := range r.Notes {
 		fmt.Fprintf(&sb, "> [!NOTE]\n> %s\n\n", n)

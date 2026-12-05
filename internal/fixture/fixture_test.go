@@ -436,3 +436,25 @@ func TestProvenance(t *testing.T) {
 		t.Errorf("synthetic = %v, %v", got[0].Synthetic, got[1].Synthetic)
 	}
 }
+
+func TestAgeAndMetricType(t *testing.T) {
+	today := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		n    Named
+		days int
+		ok   bool
+	}{
+		{Named{Volume: &Volume{RecordedAt: "2026-12-01"}}, 4, true},
+		{Named{Volume: &Volume{RecordedAt: "2026-12-09"}}, 0, true},
+		{Named{Volume: &Volume{RecordedAt: "soon"}}, 0, false},
+		{Named{Synthetic: true}, 0, false},
+		{Named{}, 0, false},
+	} {
+		if d, ok := c.n.Age(today); d != c.days || ok != c.ok {
+			t.Errorf("%+v: %d %v", c.n.Volume, d, ok)
+		}
+	}
+	if (Record{}).MetricType() != "" || (Record{Metric: map[string]any{"name": "m", "gauge": map[string]any{}}}).MetricType() != "gauge" {
+		t.Error("metric type")
+	}
+}

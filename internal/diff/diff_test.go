@@ -841,12 +841,12 @@ func TestReview(t *testing.T) {
 	r := &Report{
 		Simulated: []string{"memory_limiter passed through", "spanmetrics on a fake clock"},
 		Pipelines: []Pipeline{
-			{Name: "traces", Status: StatusChanged, Base: Side{Records: 5, Errors: 3}, Head: Side{Records: 5}},
+			{Name: "traces", Signal: "traces", Status: StatusChanged, Base: Side{Records: 5, Errors: 3}, Head: Side{Records: 5}},
 			{
 				Name: "logs", Status: StatusChanged, Base: Side{Records: 5, Errors: 1}, Head: Side{Records: 5},
 				PII: []Exposure{{Rule: "default:email", Base: 0, Head: 5}},
 			},
-			{Name: "metrics", Status: StatusChanged, Base: Side{Records: 4, Series: 4, Errors: 2}, Head: Side{Records: 40, Series: 40}},
+			{Name: "metrics", Signal: "metrics", Status: StatusChanged, Base: Side{Records: 4, Series: 4, Errors: 2}, Head: Side{Records: 40, Series: 40}},
 			{Name: "metrics/gone", Status: StatusRemoved, Base: Side{Records: 1, Series: 1}},
 			{Name: "logs/none", Status: StatusSkipped},
 		},
@@ -931,11 +931,11 @@ service:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := rep.Violations(rules); len(got) != 1 || got[0] != "traces: error records out fell 100.0% (more than 0%)" {
+	if got := rep.Violations(rules); len(got) != 1 || got[0] != "traces: error spans out fell 100.0% (more than 0%)" {
 		t.Errorf("violations = %v", got)
 	}
 	grew := &Report{Pipelines: []Pipeline{{Name: "logs", Status: StatusChanged, Base: Side{Errors: 2}, Head: Side{Errors: 3}}}}
-	if got := grew.Violations(rules); len(got) != 1 || got[0] != "logs: error records out grew 50.0% (more than 0%)" {
+	if got := grew.Violations(rules); len(got) != 1 || got[0] != "logs: error logs out grew 50.0% (more than 0%)" {
 		t.Errorf("violations = %v", got)
 	}
 }
@@ -1019,30 +1019,41 @@ service:
 	}
 }
 
-// The footer says where the fixtures came from, grouped, with at most four
-// names a group.
+// The footer says what the fixtures hold and where they came from, grouped,
+// with at most four names a group and the age of recorded ones.
 func TestProvenanceLine(t *testing.T) {
 	r := &Report{Pipelines: []Pipeline{{Name: "logs", Status: StatusUnchanged}}}
 	for _, n := range []string{"a", "b", "c", "d", "e", "f"} {
-		r.Fixtures = append(r.Fixtures, Source{Name: "fx/" + n + ".json", Provenance: "curated"})
+		r.Fixtures = append(r.Fixtures, Source{Name: "fx/" + n + ".json", Provenance: "curated", Signal: fixture.Logs, Records: 10})
 	}
-	r.Fixtures = append(r.Fixtures, Source{Name: "fx/app.otlp.json", Provenance: "recorded 2026-12-01"})
-	want := "Fixtures: curated a.json, b.json, c.json, d.json, 2 more; recorded 2026-12-01 app.otlp.json."
+	four, zero := 4, 0
+	r.Fixtures = append(r.Fixtures,
+		Source{Name: "fx/app.otlp.json", Provenance: "recorded 2026-12-01", Signal: fixture.Traces, Records: 1, Age: &four},
+		Source{Name: "fx/m.otlp.json", Provenance: "captured 2026-12-05", Signal: fixture.Metrics, Records: 3, Age: &zero})
+	want := "Fixtures: 60 logs, 1 span, 3 data points from curated a.json, b.json, c.json, d.json, 2 more; recorded 2026-12-01 app.otlp.json (4 days old); captured 2026-12-05 m.otlp.json (today)."
 	if !strings.Contains(r.Text(), want+"\n") {
 		t.Errorf("text:\n%s", r.Text())
 	}
-	if !strings.Contains(r.Markdown(), "<sub>Fixtures: curated `a.json`, `b.json`, `c.json`, `d.json`, 2 more; recorded 2026-12-01 `app.otlp.json`.</sub>") {
+	if !strings.Contains(r.Markdown(), "<sub>Fixtures: 60 logs, 1 span, 3 data points from curated `a.json`, `b.json`, `c.json`, `d.json`, 2 more; recorded 2026-12-01 `app.otlp.json` (4 days old); captured 2026-12-05 `m.otlp.json` (today).</sub>") {
 		t.Errorf("markdown:\n%s", r.Markdown())
 	}
 	if (&Report{}).provenance("") != "" {
 		t.Error("a report without fixtures has no provenance line")
+	}
+	r.Pipelines[0].Unmatched = []Unmatched{{}, {}}
+	if !strings.HasSuffix(r.provenance(""), "(today). 2 new conditions match no record.") {
+		t.Errorf("unmatched: %s", r.provenance(""))
 	}
 	fx := []fixture.Named{{Name: "s.yaml", Signal: fixture.Logs, Synthetic: true}}
 	rep, err := Compare(t.Context(), load(t, "service: {pipelines: {logs: {}}}"), load(t, "service: {pipelines: {logs: {}}}"), fx, Options{Registry: engine.Default()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rep.Notes) != 1 || rep.Notes[0] != syntheticNote || rep.Fixtures[0].Provenance != "synthetic" {
-		t.Errorf("notes = %v, fixtures = %v", rep.Notes, rep.Fixtures)
+	if rep.Fixtures[0].Provenance != "synthetic" || !strings.Contains(rep.Markdown(), "**Only synthetic fixtures**: `s.yaml` is a made-up sample") {
+		t.Errorf("fixtures = %v\n%s", rep.Fixtures, rep.Markdown())
+	}
+	rep.Fixtures = append(rep.Fixtures, Source{Name: "r.json", Provenance: "curated"}, Source{Name: "t.yaml", Provenance: "synthetic"})
+	if !strings.Contains(rep.Text(), "Synthetic fixtures: s.yaml, t.yaml are made-up samples") {
+		t.Errorf("some synthetic:\n%s", rep.Text())
 	}
 }
