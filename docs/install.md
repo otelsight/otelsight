@@ -28,6 +28,21 @@ docker run --rm -v "$PWD:/work" -w /work ghcr.io/otelsight/otelsight:v0 run
 `ghcr.io/otelsight/otelsight` is a distroless image for linux/amd64 and linux/arm64, tagged with
 each version (`0.1.0`), the major (`v0`) and `latest`. Pin a version or a digest in CI.
 
+### An image per Collector minor
+
+otelsight runs the components of the Collector release it is built with (`otelsight version` prints
+it). For a config that runs on another Collector, each release also publishes images built at the
+latest patch of the last six `opentelemetry-collector-contrib` minors:
+
+```sh
+docker run --rm -v "$PWD:/work" -w /work ghcr.io/otelsight/otelsight:otelcol-0.160 run
+```
+
+Tags: `otelcol-0.N` (the newest otelsight on that minor) and `<version>-otelcol-0.N` (pinned). They
+are signed like the release images. A minor whose modules no longer build with an otelsight release
+gets no image for it; `otelsight build --to <release>` builds a binary at any release instead, and
+the drift note of `run` and `diff` names both.
+
 ## Linux packages
 
 Download the package for your distribution from the

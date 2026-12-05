@@ -17,7 +17,7 @@ in [`docs/decisions.md`](docs/decisions.md), the log in [`docs/history.md`](docs
 ## Always-on rules
 
 1. **100% statement coverage** on all Go code, unit tests and the e2e binary merged
-   (`make cover`). A change below 100% is incomplete. Prefer a real test; a package level seam
+   (`make cover`). A change below 100% is incomplete. Prefer a real test; a package seam
    (`var absPath = filepath.Abs`) only for errors a test cannot provoke as root. No exclusions.
 2. **One Collector release for every module** (core and contrib v0.166.0 today; the stable
    modules follow): `scripts/bump-collector.sh` moves them and `internal/version` together.
@@ -33,7 +33,7 @@ in [`docs/decisions.md`](docs/decisions.md), the log in [`docs/history.md`](docs
 8. **Errors wrap their context:** `fmt.Errorf("test %q: %w", name, err)`.
 9. **No em or en dashes** in docs, comments or output (`test/repo` enforces it).
 10. **The PR comment starts with `<!-- otelsight-diff -->`** and keeps one layout
-    (verdict, rule callout, table, details, footer). Changing the Markdown means updating
+    (verdict, rule, review and risk callouts, table, details, footer). Changing the Markdown means updating
     `test/e2e/testdata/golden` (`go test ./test/e2e -update`) and the README demo.
 11. **`--fail-on` rules are two-sided** (`drop`/`grow`, `bytes-up`/`bytes-down`,
     `cost-up`/`cost-down`, `series-up`/`series-down`); a new measure gets both and a row in `docs/diff.md`.

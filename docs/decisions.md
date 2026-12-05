@@ -226,7 +226,23 @@ Choices made where the spec left room, simplest option first.
     of a change, so they stay in the table and in the rules a team sets. For the same reason
     `init`'s starter rules swap `drop>10%` for `errors-down>0%`. The comment also says where each
     fixture came from (recorded or captured with the day, curated, synthetic), and
-    `docs/compatibility.md` gives each component's status, with **parity verified** claimed only (renamed from "verified"; "runs" became "supported") for what
-    the differential test runs (a test enforces it). A `passthrough:` setting for custom processors
+    `docs/compatibility.md` gives each component's status, with **parity verified** claimed only
+    for what the differential test runs (a test enforces it; the tiers were "verified" and "runs"
+    until decision 52). A `passthrough:` setting for custom processors
     was declined: it would make a change to that processor look green, and a false green costs
     more than an exit 2.
+52. **Observed regressions and potential risks are two callouts** (owner, 2026-12-05, after a third
+    round of outside reviews). "Review before merging" holds what the fixtures' output shows, each
+    item naming its pipeline, and drops an item a triggered rule already lists. "Potential risks"
+    holds what they cannot show: a sampled pipeline (the errors rules skip it, since which errors
+    survive is the sampler's choice), no error record to test, exporters changed, a new condition
+    no record matches, synthetic fixtures. Error counts are per pipeline and per signal. Metric
+    renames, removals and unit changes join the review. The Fixtures line gives records per signal
+    and the age of recorded ones: the comment changes daily for those, which the push that updates it
+    makes harmless. `init` drops `removed` from its starter rules and seeds its samples with the
+    attributes the config reads. `report` takes several configs (one comment, a section each).
+    Images per Collector minor (the last six) and `build --to` answer version skew. The tiers are
+    parity verified, supported, simulated, unsupported, for the pinned release. Kept on purpose: the
+    opt-in Claude summary and the opt-in cost model. Declined: live demo pull requests in a
+    separate repository (the demo is `examples/regressions`) and a five-engineer onboarding study
+    (not something CI can run).

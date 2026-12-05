@@ -66,9 +66,11 @@ service:
 func TestReviewRisks(t *testing.T) {
 	rules, _ := ParseRules("errors-up>0%,attrs-removed")
 	r := &Report{Pipelines: []Pipeline{
-		{Name: "logs", Signal: "logs", Status: StatusChanged, Base: Side{Exporters: []string{"otlp_grpc"}}, Head: Side{Exporters: []string{"otlp_grpc", "debug"}},
+		{
+			Name: "logs", Signal: "logs", Status: StatusChanged, Base: Side{Exporters: []string{"otlp_grpc"}}, Head: Side{Exporters: []string{"otlp_grpc", "debug"}},
 			AttrsRemoved: map[string][]string{"record": {"a"}},
-			Unmatched:    []Unmatched{{Component: "filter", Condition: `attributes["x"] == "y"`, Of: 3}}},
+			Unmatched:    []Unmatched{{Component: "filter", Condition: `attributes["x"] == "y"`, Of: 3}},
+		},
 		{Name: "metrics", Signal: "metrics", Status: StatusChanged},
 		{Name: "traces", Signal: "traces", Status: StatusUnchanged},
 	}, Fixtures: []Source{{Name: "a.yaml", Provenance: "synthetic"}}}

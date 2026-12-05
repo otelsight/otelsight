@@ -19,8 +19,17 @@ the pipelines that feed it, so a change to `spanmetrics` dimensions shows in its
 any other pipeline without fixtures is reported as skipped. Per pipeline the report has:
 
 - records in, records out (base vs head) and the change in percent;
-- error records out: spans with an error status, logs of severity ERROR or worse, and data points of
-  failed spans (the `status.code` of span metrics, or `otel.status_code`);
+- error records out, counted per pipeline and per signal (never summed across pipelines): error
+  spans (an error status), error logs (severity ERROR or worse) and error data points (data points
+  of failed spans: the `status.code` of span metrics, or `otel.status_code`);
+- the sampling processors (`probabilistic_sampler`, `tail_sampling`) in the pipeline or upstream of
+  it through connectors: which errors survive a sampler depends on it, so the errors rules do not
+  fail such a pipeline and the comment lists it as a risk instead;
+- metric changes: a metric gone with a new one of the same type and data point keys is **renamed**,
+  else **removed**; a metric whose unit changed;
+- the exporters that ship it, base and head;
+- head's conditions (filter, transform `where`, routing) that base lacks and no fixture record
+  matches: the change the fixtures do not exercise;
 - estimated output bytes: the OTLP protobuf size of the normalized output;
 - estimated monthly cost, with the cost model on;
 - attribute keys added and removed, per level (resource, scope, record);
@@ -50,17 +59,27 @@ base as a file with `--base-config`.
 1. A verdict line: how many pipelines changed and the records out (the cost change first when
    priced).
 2. The `--fail-on` rules that triggered, if any.
-3. **Review before merging**, only when there is a regression, most harmful first: error records
-   lost, a pipeline removed, personal data newly exposed, high cardinality, attributes removed. A
-   change within bounds, like a filter that drops more records on purpose or a few more series, is
-   in the table and in the rules you set, not here, so the callout does not cry wolf.
-4. Notes, for example that the fixtures are synthetic samples from `otelsight init`.
-5. The table: records out, output size, and series out or monthly cost when they apply.
-6. Two footnotes: what was simulated (see the [compatibility matrix](compatibility.md)), and where
-   each fixture came from: `recorded` or `captured` with the day (from the `.volume.json` file
-   [`record`](record.md) and [`capture`](capture.md) write), `synthetic` (an `init` sample), or
-   `curated` (anything else). The day, not an age, keeps the comment byte-stable.
-7. One collapsed block per changed pipeline, then the footer.
+3. **Review before merging**: regressions observed in the fixtures' output, each naming its
+   pipeline, most harmful first: error records lost, a pipeline removed, personal data newly
+   exposed, a metric renamed or removed or its unit changed, high cardinality, attributes removed.
+   An item a triggered rule already lists for that pipeline is not repeated. A change within
+   bounds, like a filter that drops more records on purpose or a few more series, is in the table
+   and in the rules you set, not here, so the callout does not cry wolf.
+4. **Potential risks**: what the fixtures cannot show, or a change worth a second look: errors not
+   checked in a sampled pipeline, a pipeline with an errors rule but no error record in its
+   fixtures, exporters changed (the data goes somewhere new), a new condition no record matches,
+   and synthetic fixtures.
+5. Notes, for example a Collector version drift.
+6. The table: records out, output size, and series out or monthly cost when they apply.
+7. Two footnotes: what was simulated (see the [compatibility matrix](compatibility.md)), and what
+   the fixtures hold: records per signal, then where each came from: `recorded` or `captured` with
+   the day and its age (from the `.volume.json` file [`record`](record.md) and
+   [`capture`](capture.md) write), `synthetic` (an `init` sample), or `curated` (anything else),
+   and how many new conditions match no record.
+8. One collapsed block per changed pipeline, then the footer.
+
+The JSON format (`--format json`) has the same items under `findings`, each with its `severity`
+(`observed` or `risk`), `kind`, `pipeline` and `text`.
 
 ## Cost model
 
@@ -183,8 +202,8 @@ A comma-separated list. `diff` exits 1 when any rule triggers and lists each vio
 
 | rule | triggers when |
 |---|---|
-| `errors-down>N%` | error records out fell more than N% (`errors-down>0%`: any error span, log or data point lost) |
-| `errors-up>N%` | error records out grew more than N% |
+| `errors-down>N%` | a pipeline's error records out (spans, logs or data points) fell more than N% (`errors-down>0%`: any lost); not checked where it samples |
+| `errors-up>N%` | a pipeline's error records out grew more than N%; not checked where it samples |
 | `drop>N%` | records out fell more than N% |
 | `grow>N%` | records out grew more than N% |
 | `bytes-up>N%` (or `bytes>N%`) | output bytes grew more than N% |

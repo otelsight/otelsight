@@ -20,12 +20,13 @@ const description = field('description');
       <p class="pt-eyebrow">Open source &middot; OpenTelemetry Collector</p>
       <h1>See what a Collector config change does <span>before it ships</span></h1>
       <p class="pt-lede">
-        otelsight replays your telemetry through the real processors in CI and posts the result on the
-        pull request: error spans that would vanish, attributes removed, new series and personal data
-        newly let through, with the monthly cost when you want it.
+        Catch Collector regressions before they merge: otelsight replays your telemetry through the
+        real processors in CI and shows on the pull request which errors, attributes and series a
+        change would lose or add.
       </p>
       <div class="pt-cta">
         <a class="lp-btn lp-btn--primary" href="/getting-started/">Get started</a>
+        <a class="lp-btn" href="https://github.com/otelsight/otelsight/tree/main/examples/regressions">See the demo</a>
         <a class="lp-btn" href="https://github.com/otelsight/otelsight">View on GitHub</a>
       </div>
       <pre class="pt-install"><code><span class="pt-prompt">$</span> brew install otelsight/tap/otelsight</code></pre>
@@ -43,15 +44,13 @@ const description = field('description');
         <div class="pt-callout">
           <strong>2 fail-on rules triggered</strong>
           <ul>
-            <li>metrics/red: error records out fell 100.0% (more than 0%)</li>
-            <li>traces: error records out fell 100.0% (more than 0%)</li>
+            <li>metrics/red: error data points out fell 100.0% (more than 0%)</li>
+            <li>traces: error spans out fell 100.0% (more than 0%)</li>
           </ul>
         </div>
         <div class="pt-callout pt-callout--review">
           <strong>Review before merging</strong>
           <ul>
-            <li><strong>Errors lost</strong> in <code>metrics/red</code>: error data points 4 &rarr; 0</li>
-            <li><strong>Errors lost</strong> in <code>traces</code>: error spans 3 &rarr; 0</li>
             <li><strong>Attributes removed</strong> in <code>traces</code>: record <code>error.type</code> and 3 more</li>
           </ul>
         </div>
@@ -65,7 +64,7 @@ const description = field('description');
           </table>
         </div>
         <p class="pt-sub-note">Simulated: <code>spanmetrics</code> on a fake clock. Receivers and exporters are not run.</p>
-        <p class="pt-sub-note">Fixtures: curated <code>checkout.otlp.json</code>.</p>
+        <p class="pt-sub-note">Fixtures: 73 spans from curated <code>checkout.otlp.json</code>.</p>
         <p class="pt-foot">otelsight v0.1.0 on Collector v0.166.0. This comment is updated on every push.</p>
       </div>
     </figure>

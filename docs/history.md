@@ -332,3 +332,27 @@ Append one entry per task; a durable rule goes to `CLAUDE.md` or `docs/`.
   The home page title and description now come from `docs/index.md`. Still to do outside this
   repository: the infrastructure `otelsight/org` stack points otelsight.io's Pages at the other
   repository.
+- 2026-12-05: **Third review round: findings with severity, sampling, seeded init, several configs,
+  per-minor images** (owner scoped the Gemini and ChatGPT asks; decision 52).
+  - **diff.** Findings carry a severity (observed or risk), a kind and a pipeline, in Markdown, text
+    and JSON (`findings`). Error rules name the signal ("error spans out fell") and skip sampled
+    pipelines (`probabilistic_sampler`, `tail_sampling`, upstream through connectors included),
+    which get a risk instead. New: metric renamed, removed or unit changed; exporters changed; head
+    conditions no record matches (also counted on the Fixtures line); no error records to test.
+    The Fixtures line gives records per signal and the age of recorded fixtures. An item a failed
+    rule already lists is not repeated, so the demo's duplicate error lines are gone.
+  - **init.** Starter rules are `errors-down>0%`, `series-up>50%`, `cardinality`. `lint.Keys` lists
+    the attributes a pipeline reads (OTTL conditions and statements, attributes and resource actions,
+    spanmetrics dimensions, downstream through same-signal connectors); the samples get a record per
+    literal value carrying them.
+  - **Compatibility.** Parity verified / supported / simulated / unsupported, for the Collector
+    release named on the page (`bump-collector.sh` updates it, a test checks it).
+  - **report.** `--config` is repeatable and takes globs; a manifest with several collectors expands
+    to each. One marker and title, a `####` section per config, one footer. The Action and GitLab
+    `config` inputs take one per line; the settings `config` takes a list for `report` only.
+  - **Versions.** `build --to <release>`; `collector-images.yml` (called by the release) builds and
+    signs `ghcr.io/otelsight/otelsight:otelcol-0.N` for the last six contrib minors, skipping a minor
+    that does not compile. The drift note names the image and the build command. Checked locally:
+    `build --to v0.161.0` passes `examples/basic`.
+  - **Site.** A shorter lede without the cost clause, the hero re-copied from the regenerated demo,
+    a "See the demo" link to `examples/regressions`, the new tier names.

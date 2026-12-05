@@ -8,7 +8,12 @@ description: "otelsight build rebuilds otelsight from your ocb builder manifest,
 
 ```
 otelsight build --manifest <builder-config.yaml> [-o <binary>] [--source <otelsight checkout>] [--keep]
+otelsight build --to <release> [-o <binary>] [--source <otelsight checkout>] [--keep]
 ```
+
+`--to v0.160.0` builds the standard components at another Collector release, without a manifest:
+for a config that runs on an older or newer Collector than otelsight's. It is what the
+[per-minor images](install.md#an-image-per-collector-minor) are built with.
 
 Most production Collectors are custom distributions built with the
 [OpenTelemetry Collector Builder](https://opentelemetry.io/docs/collector/custom-collector/) (`ocb`).

@@ -48,6 +48,7 @@ func errorKind(sig string) string {
 		return "error spans"
 	case fixture.Metrics:
 		return "error data points"
+	case fixture.Logs:
 	}
 	return "error logs"
 }
@@ -172,7 +173,8 @@ func (r *Report) review(quote, bold, arrow string) []Finding {
 		}
 		risks = append(risks, Finding{Severity: Risk, Kind: "synthetic", Text: fmt.Sprintf(
 			"%s: %s %s from otelsight init; replace %s with %s or %s before you trust this diff",
-			b(label), strings.Join(names, ", "), isAre(len(s)), itThem(len(s)), q("otelsight record"), q("otelsight capture"))})
+			b(label), strings.Join(names, ", "), isAre(len(s)), itThem(len(s)), q("otelsight record"), q("otelsight capture"),
+		)})
 	}
 	return slices.Concat(loss, pii, metrics, card, attrs, risks)
 }

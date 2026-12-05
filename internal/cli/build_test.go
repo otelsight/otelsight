@@ -57,6 +57,9 @@ receivers: [{gomod: go.opentelemetry.io/collector/receiver/otlpreceiver v0.167.0
 	otelsight(t, "build", "--manifest", manifest, "--source", src).want(t, 0, "wrote otelsight-otelcol-shop")
 	write(t, filepath.Join(dir, "release.yaml"), "dist: {otelcol_version: 0.150.0}\n")
 	otelsight(t, "build", "--manifest", "release.yaml", "--source", src).want(t, 0, "wrote otelsight-v0.150.0")
+	// --to: the standard components at another release.
+	otelsight(t, "build", "--to", "v0.160.0", "--source", src).want(t, 0, "against Collector v0.160.0 with the standard components",
+		"wrote otelsight-v0.160.0", "set collector_version: v0.160.0")
 
 	boom := errors.New("boom")
 	for _, tc := range []struct {
@@ -65,7 +68,9 @@ receivers: [{gomod: go.opentelemetry.io/collector/receiver/otlpreceiver v0.167.0
 		set  func()
 		want string
 	}{
-		{"no manifest", nil, nil, "--manifest is required"},
+		{"no manifest", nil, nil, "pass --manifest <builder-config.yaml> or --to <release>"},
+		{"both", []string{"--manifest", manifest, "--to", "v0.160.0"}, nil, "pass --manifest"},
+		{"bad release", []string{"--to", "1.0"}, nil, `--to "1.0": want a v0.x.y Collector release`},
 		{"missing", []string{"--manifest", "nope.yaml"}, nil, "nope.yaml"},
 		{"bad", []string{"--manifest", write(t, filepath.Join(dir, "bad.yaml"), "dist: {}\n")}, nil, "bad.yaml: builder manifest"},
 		{"tempdir", []string{"--manifest", manifest}, func() { mkdirTemp = func(string, string) (string, error) { return "", boom } }, "boom"},

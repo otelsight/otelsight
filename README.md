@@ -23,13 +23,11 @@ The pull request comment ([`examples/regressions`](examples/regressions)):
 
 > [!WARNING]
 > **2 fail-on rules triggered**
-> - metrics/red: error records out fell 100.0% (more than 0%)
-> - traces: error records out fell 100.0% (more than 0%)
+> - metrics/red: error data points out fell 100.0% (more than 0%)
+> - traces: error spans out fell 100.0% (more than 0%)
 
 > [!IMPORTANT]
 > **Review before merging**
-> - **Errors lost** in `metrics/red`: error data points 4 → 0
-> - **Errors lost** in `traces`: error spans 3 → 0
 > - **Attributes removed** in `traces`: record `db.operation.name`, `db.system.name`, `error.type`, `server.address`
 
 | Pipeline | Records out | Output size | Series out |
@@ -39,7 +37,7 @@ The pull request comment ([`examples/regressions`](examples/regressions)):
 
 <sub>Simulated: `spanmetrics` on a fake clock. Receivers and exporters are not run: this shows what the pipelines output, not that it is delivered.</sub>
 
-<sub>Fixtures: curated `checkout.otlp.json`.</sub>
+<sub>Fixtures: 73 spans from curated `checkout.otlp.json`.</sub>
 
 The same demo has a second case: `user.id` added to the `spanmetrics` dimensions takes the series
 out from 6 to 124, and the `cardinality` rule fails it. One collapsed block per changed pipeline
@@ -57,7 +55,7 @@ otelsight init --config otel/collector.yaml --ci github   # or --ci gitlab
 ```
 
 `init` writes a snapshot test per pipeline, sample fixtures, an `otelsight.settings.yaml` with
-starter rules (`errors-down>0%`, `series-up>50%`, `cardinality`, `removed`) and the workflow. Commit,
+starter rules (`errors-down>0%`, `series-up>50%`, `cardinality`) and the workflow. Commit,
 open a pull request (3), and the comment appears. The samples are marked synthetic, and the comment
 says so until you replace them with real traffic: `otelsight record` saves a few minutes of OTLP,
 redacted. [Getting started](docs/getting-started.md) walks through it.
@@ -118,8 +116,9 @@ arm64), all signed with Sigstore; [Install](docs/install.md) has every option, m
 how to verify a release.
 
 otelsight v0.1 is built against **Collector v0.166.0** (core and contrib; `pkg/ottl` v1.5.0, pdata
-v1.72.0). `otelsight version` prints both versions; `otelsight upgrade --to <version>` runs your tests
-against another release.
+v1.72.0). `otelsight version` prints both versions. A config on another Collector release: use the
+image for its minor (`ghcr.io/otelsight/otelsight:otelcol-0.160`, the last six minors), or
+`otelsight build --to <version>`; `otelsight upgrade --to <version>` shows what an upgrade changes.
 
 ## Commands
 

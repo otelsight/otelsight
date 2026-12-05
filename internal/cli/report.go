@@ -186,7 +186,7 @@ func reportDiff(cmd *cobra.Command, f reportFlags, common, configs []string) (st
 		doc = fmt.Sprintf("<!-- otelsight-diff -->\n### otelsight diff\n\notelsight diff failed (exit %d):\n\n```text\n%s```\n", code, errb.String())
 	}
 	if f.summary {
-		var err error = summaryErr
+		err := summaryErr
 		if err == nil {
 			doc, err = withSummary(cmd.Context(), doc, reportJSON, f.summaryModel)
 		}

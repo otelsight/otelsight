@@ -55,7 +55,7 @@ func TestDrift(t *testing.T) {
 	Collector = "v0.166.0"
 	for in, want := range map[string]string{
 		"v0.166.0": "", "v0.166.3": "", "junk": "",
-		"v0.160.0": "the config targets Collector v0.160.0 but otelsight runs v0.166.0 components, so results may differ: use a otelsight release built on v0.160, or `otelsight upgrade --to v0.160.0`",
+		"v0.160.0": "the config targets Collector v0.160.0 but otelsight runs v0.166.0 components, so results may differ: run the image ghcr.io/otelsight/otelsight:otelcol-0.160 (published for the last six Collector minors), or build a binary with `otelsight build --to v0.160.0`; `otelsight upgrade --to v0.160.0` shows what the upgrade changes",
 		"v1.166.0": "v1.166",
 	} {
 		got := Drift(in)

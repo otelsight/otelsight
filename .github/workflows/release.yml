@@ -68,3 +68,13 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-checksums: dist/checksums.txt
+
+  collector-images:
+    needs: [release-please, goreleaser]
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    uses: ./.github/workflows/collector-images.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag }}

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -11,8 +12,8 @@ import (
 )
 
 type buildFlags struct {
-	manifest, out, source string
-	keep                  bool
+	manifest, to, out, source string
+	keep                      bool
 }
 
 // chmod sets the output's mode (a seam: the error cannot be provoked as root).
@@ -21,17 +22,19 @@ var chmod = os.Chmod
 func newBuild() *cobra.Command {
 	var f buildFlags
 	cmd := &cobra.Command{
-		Use:   "build --manifest <builder-config.yaml>",
-		Short: "Build otelsight for a custom Collector distribution, from its builder manifest",
+		Use:   "build --manifest <builder-config.yaml> | --to <release>",
+		Short: "Build otelsight for a custom Collector distribution or another Collector release",
 		Long: "Build reads an OpenTelemetry Collector Builder manifest and compiles a otelsight binary with every Collector\n" +
 			"module at the manifest's release and its processors and connectors registered, so tests run the components\n" +
-			"your distribution runs, custom ones included. It needs Go and network access to download modules.\n" +
+			"your distribution runs, custom ones included. With --to it builds the standard components at that release\n" +
+			"instead, for a config that runs on an older or newer Collector. It needs Go and network access to download modules.\n" +
 			"Exit codes: 0 ok, 2 usage, manifest or build error.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return doBuild(cmd, f) },
 	}
 	fl := cmd.Flags()
-	fl.StringVar(&f.manifest, "manifest", "", "builder manifest, as for ocb --config (required)")
+	fl.StringVar(&f.manifest, "manifest", "", "builder manifest, as for ocb --config")
+	fl.StringVar(&f.to, "to", "", "Collector release to build the standard components at, like v0.160.0 (instead of --manifest)")
 	fl.StringVarP(&f.out, "out", "o", "", "binary to write (default: ./otelsight-<dist name or release>)")
 	fl.StringVar(&f.source, "source", "", "otelsight source tree to build from (default: this release from the Go module cache)")
 	fl.BoolVar(&f.keep, "keep", false, "keep the scratch directory and print its path")
@@ -39,16 +42,20 @@ func newBuild() *cobra.Command {
 }
 
 func doBuild(cmd *cobra.Command, f buildFlags) error {
-	if f.manifest == "" {
-		return usage(errors.New("--manifest is required"))
+	if (f.manifest == "") == (f.to == "") {
+		return usage(errors.New("pass --manifest <builder-config.yaml> or --to <release>"))
 	}
-	b, err := os.ReadFile(f.manifest)
-	if err != nil {
-		return usage(err)
-	}
-	m, err := upgrade.ParseManifest(b)
-	if err != nil {
-		return usage(fmt.Errorf("%s: %w", f.manifest, err))
+	m := upgrade.Manifest{Release: f.to}
+	source := "the standard components"
+	if f.manifest != "" {
+		b, err := os.ReadFile(f.manifest)
+		if err != nil {
+			return usage(err)
+		}
+		if m, err = upgrade.ParseManifest(b); err != nil {
+			return usage(fmt.Errorf("%s: %w", f.manifest, err))
+		}
+		source = f.manifest
 	}
 	label := m.Name
 	if label == "" {
@@ -68,8 +75,12 @@ func doBuild(cmd *cobra.Command, f buildFlags) error {
 	} else {
 		defer os.RemoveAll(work)
 	}
-	fmt.Fprintf(stderr, "info: building otelsight against Collector %s with %d processors and connectors from %s (%d receivers, exporters and extensions are replaced in tests)\n",
-		m.Release, len(m.Components), f.manifest, m.Ignored)
+	if f.manifest != "" {
+		fmt.Fprintf(stderr, "info: building otelsight against Collector %s with %d processors and connectors from %s (%d receivers, exporters and extensions are replaced in tests)\n",
+			m.Release, len(m.Components), source, m.Ignored)
+	} else {
+		fmt.Fprintf(stderr, "info: building otelsight against Collector %s with %s\n", m.Release, source)
+	}
 	bin, err := upgrade.Build(cmd.Context(), upgrade.Options{
 		To: m.Release, Source: f.source, Work: work, Run: runCommand, Components: m.Components, Label: label,
 	})
@@ -87,6 +98,6 @@ func doBuild(cmd *cobra.Command, f buildFlags) error {
 	if err := chmod(out, 0o755); err != nil {
 		return usage(err)
 	}
-	fmt.Fprintf(cmd.OutOrStdout(), "wrote %s\nnext: %s run, and set collector_version: %s in the test file\n", out, out, f.manifest)
+	fmt.Fprintf(cmd.OutOrStdout(), "wrote %s\nnext: %s run, and set collector_version: %s in the test file\n", out, out, cmp.Or(f.manifest, m.Release))
 	return nil
 }

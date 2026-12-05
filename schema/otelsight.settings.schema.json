@@ -67,6 +67,13 @@
             "string",
             "number"
           ]
+        },
+        "to": {
+          "description": "Collector release to build the standard components at, like v0.160.0 (instead of --manifest)",
+          "type": [
+            "string",
+            "number"
+          ]
         }
       },
       "type": "object"

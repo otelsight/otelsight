@@ -1,0 +1,101 @@
+# Images per Collector minor: otelsight built at the latest patch of each of the
+# last six opentelemetry-collector-contrib minors, so a config that runs on an
+# older (or newer) Collector is tested with the components it runs. Tags:
+# ghcr.io/otelsight/otelsight:<otelsight version>-otelcol-0.N and :otelcol-0.N,
+# signed keyless like the release images. The release workflow calls it after
+# goreleaser; run it by hand to rebuild a tag. A minor whose modules no longer
+# compile with this otelsight is skipped with a notice, not a failure.
+name: Collector images
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: otelsight release tag to build from
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: otelsight release tag to build from (v0.2.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  minors:
+    runs-on: ubuntu-latest
+    outputs:
+      releases: ${{ steps.list.outputs.releases }}
+    steps:
+      - id: list
+        run: |
+          releases=$(git ls-remote --tags --refs https://github.com/open-telemetry/opentelemetry-collector-contrib 'v0.*' |
+            sed 's#.*refs/tags/##' | grep -E '^v0\.[0-9]+\.[0-9]+$' | sort -V |
+            awk -F. '{ latest[$2] = $0 } END { for (m in latest) print latest[m] }' | sort -V | tail -6 |
+            jq -R . | jq -sc .)
+          echo "releases=$releases" >>"$GITHUB_OUTPUT"
+          echo "Collector releases: $releases"
+
+  image:
+    needs: minors
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # ghcr.io/otelsight/otelsight
+      id-token: write # keyless signing
+    strategy:
+      fail-fast: false
+      matrix:
+        collector: ${{ fromJSON(needs.minors.outputs.releases) }}
+    env:
+      TAG: ${{ inputs.tag }}
+      COLLECTOR: ${{ matrix.collector }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - id: build
+        run: |
+          # The version stamp carries over: the image reports <tag>+<collector release>.
+          go build -ldflags "-X github.com/otelsight/otelsight/internal/version.Version=$TAG" -o "$RUNNER_TEMP/otelsight" ./cmd/otelsight
+          for arch in amd64 arm64; do
+            mkdir -p "dist/linux/$arch"
+            if ! CGO_ENABLED=0 GOOS=linux GOARCH="$arch" "$RUNNER_TEMP/otelsight" build --to "$COLLECTOR" --source . -o "dist/linux/$arch/otelsight"; then
+              echo "::notice::otelsight $TAG does not build at Collector $COLLECTOR: no image for it"
+              echo "skip=true" >>"$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          minor=$(echo "$COLLECTOR" | cut -d. -f1-2)
+          echo "minor=${minor#v}" >>"$GITHUB_OUTPUT"
+      - if: steps.build.outputs.skip != 'true'
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - if: steps.build.outputs.skip != 'true'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - if: steps.build.outputs.skip != 'true'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - if: steps.build.outputs.skip != 'true'
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - if: steps.build.outputs.skip != 'true'
+        env:
+          MINOR: ${{ steps.build.outputs.minor }}
+        run: |
+          image=ghcr.io/otelsight/otelsight
+          docker buildx build --platform linux/amd64,linux/arm64 -f Dockerfile \
+            --label org.opencontainers.image.source=https://github.com/otelsight/otelsight \
+            --label "org.opencontainers.image.version=${TAG#v}-otelcol-$MINOR" \
+            -t "$image:${TAG#v}-otelcol-$MINOR" -t "$image:otelcol-$MINOR" \
+            --metadata-file "$RUNNER_TEMP/meta.json" --push dist
+          digest=$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/meta.json")
+          cosign sign --yes "$image@$digest"
