@@ -98,3 +98,27 @@ jobs:
       - uses: ./.github/actions/setup-go-tools
       - name: otelcol-contrib vs otelsight
         run: make differential
+
+  # The one check the main ruleset requires: it passes only when every other CI job passed.
+  # A job added to this workflow must be added to `needs` here, or it is not enforced.
+  test:
+    if: always()
+    needs:
+      - setup-environment
+      - lint
+      - tidy-vuln
+      - test-race
+      - cover
+      - examples
+      - goreleaser-check
+      - actionlint
+      - differential
+    runs-on: ubuntu-slim
+    steps:
+      - name: Every CI job passed
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS"
+          exit 1

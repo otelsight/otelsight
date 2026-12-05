@@ -1,15 +1,12 @@
-# Dogfooding: every PR runs the example suites with the otelsight built from
-# the PR, diffs the example configs against the PR base on the committed
-# fixtures, and posts or updates one PR comment. Only PRs that can change the
-# comment run it: dependency and docs PRs are covered by CI's make check
-# (examples and goldens), without a comment.
+# Dogfooding: a PR that changes the examples or the Action runs the example suites
+# with the otelsight built from the PR, diffs the example configs against the PR
+# base on the committed fixtures, and posts or updates one PR comment. Code changes
+# are covered by CI (make examples and the goldens), without a comment.
 name: otelsight on the examples
 
 on:
   pull_request:
     paths:
-      - cmd/**
-      - internal/**
       - examples/**
       - action.yml
       - action/**
