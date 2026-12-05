@@ -1,5 +1,5 @@
 # otelsight.io builds from this repository's docs/: ask it to rebuild when they change.
-# Without the SITE_DISPATCH_TOKEN secret the site picks the change up on its daily build.
+# The release GitHub App's token, scoped to otelsight.io, sends the dispatch.
 name: Site
 
 on:
@@ -13,12 +13,15 @@ jobs:
   dispatch:
     runs-on: ubuntu-latest
     steps:
+      - id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: otelsight
+          repositories: otelsight.io
+          permission-contents: write
       - name: Send docs-changed to otelsight/otelsight.io
         env:
-          GH_TOKEN: ${{ secrets.SITE_DISPATCH_TOKEN }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::notice::SITE_DISPATCH_TOKEN is not set: otelsight.io rebuilds on its daily schedule"
-            exit 0
-          fi
-          gh api repos/otelsight/otelsight.io/dispatches -f event_type=docs-changed
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: gh api repos/otelsight/otelsight.io/dispatches -f event_type=docs-changed
