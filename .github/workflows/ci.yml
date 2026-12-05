@@ -9,45 +9,94 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  # One job per check, in parallel; each make target is what `make check` runs locally.
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      # Every step is a make target: `make check` locally runs the same checks.
       - name: Cache the pinned tools
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .tools
-          key: tools-${{ runner.os }}-${{ hashFiles('Makefile') }}
-      - name: Tools
-        run: make install-tools
-      - name: go.mod is tidy
-        run: make tidy-check
-      - name: Lint
-        run: make lint
-      - name: Known vulnerabilities
-        run: make govulncheck
-      - name: Tests (race)
-        run: make test-race
-      - name: Coverage (unit and e2e merged, 90% required)
-        run: make cover
-      - name: Build and example suites
-        run: make examples
-      # actionlint (with shellcheck and pyflakes on run: scripts): the
-      # repository's workflows, then the example ones users copy.
-      - name: actionlint
-        uses: kjanat/actionlint@220b76cfa568e00ed8b3c476898f849a722b88e2 # v1.17.1
-      - name: actionlint (examples)
-        uses: kjanat/actionlint@220b76cfa568e00ed8b3c476898f849a722b88e2 # v1.17.1
+          key: tools-${{ github.job }}-${{ runner.os }}-${{ hashFiles('Makefile') }}
+      - run: make lint
+
+  tidy-vuln:
+    name: Tidy and vulnerabilities
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Cache the pinned tools
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .tools
+          key: tools-${{ github.job }}-${{ runner.os }}-${{ hashFiles('Makefile') }}
+      - run: make tidy-check
+      - run: make govulncheck
+
+  test-race:
+    name: Tests (race)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: make test-race
+
+  cover:
+    name: Coverage (unit and e2e merged, 90% required)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: make cover
+
+  examples:
+    name: Build and example suites
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: make examples
+
+  goreleaser-check:
+    name: goreleaser check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: "~> v2"
+          args: check
+
+  # actionlint (with shellcheck and pyflakes on run: scripts): the
+  # repository's workflows, then the example ones users copy.
+  actionlint:
+    name: actionlint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: kjanat/actionlint@220b76cfa568e00ed8b3c476898f849a722b88e2 # v1.17.1
+      - uses: kjanat/actionlint@220b76cfa568e00ed8b3c476898f849a722b88e2 # v1.17.1
         with:
           files: |
             examples/workflows/otelsight.yml
             examples/workflows/refresh-fixtures.yml
-      - name: goreleaser check
-        run: make goreleaser-check
 
   # The example pipelines in otelcol-contrib, at the release otelsight is
   # built with, must give the same output as otelsight's engine.
