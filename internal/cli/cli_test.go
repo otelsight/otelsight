@@ -367,6 +367,8 @@ func fakeRunner(t *testing.T, headConfig, fail string) upgrade.Runner {
 			return nil, errors.New(fail + " failed")
 		}
 		switch {
+		case name == "go" && len(args) > 0 && args[0] == "list":
+			return []byte(args[len(args)-1] + " v0.150.0 v0.160.0 v0.166.0 v0.167.0"), nil
 		case name == "go" && len(args) > 1 && args[1] == "edit":
 			return []byte(`{"Require":[{"Path":"go.opentelemetry.io/collector/processor/batchprocessor","Version":"v0.166.0"}]}`), nil
 		case name == "go":

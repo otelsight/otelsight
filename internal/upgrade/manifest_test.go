@@ -80,6 +80,12 @@ func TestBuildComponents(t *testing.T) {
 			t.Errorf("generated file lacks %q:\n%s", want, gen)
 		}
 	}
+	// A manifest component whose set go.mod does not name, with no release for it.
+	coreOnly := `{"Require":[{"Path":"go.opentelemetry.io/collector/processor/batchprocessor","Version":"v0.166.0"}]}`
+	f = &fakeGo{modJSON: coreOnly, versions: map[string]string{contrib: "v0.160.0"}}
+	if _, err := Build(t.Context(), Options{To: m.Release, Source: src, Work: t.TempDir(), Run: f.run, Components: m.Components}); !errContains(err, "has no release in v0.167") {
+		t.Errorf("component set without release: %v", err)
+	}
 	// A source tree without internal/engine cannot take the generated file.
 	if _, err := Build(t.Context(), Options{To: m.Release, Source: source(t), Work: t.TempDir(), Run: (&fakeGo{modJSON: goModJSON}).run, Components: m.Components}); !errContains(err, "register components:") {
 		t.Errorf("register: %v", err)

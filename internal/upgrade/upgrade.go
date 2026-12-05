@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/otelsight/otelsight/internal/diff"
@@ -21,11 +22,9 @@ import (
 // Module is otelsight's module path.
 const Module = "github.com/otelsight/otelsight"
 
-// coreModules is the Collector core prefix; contrib is the other module set that moves with it.
-const coreModules = "go.opentelemetry.io/collector"
-
-// collectorModules are the module prefixes whose v0 releases move together.
-var collectorModules = []string{coreModules, "github.com/open-telemetry/opentelemetry-collector-contrib"}
+// collectorModules are the module prefixes whose v0 releases move together: core and contrib.
+// Each is a set released under one version, but either can ship a patch the other lacks.
+var collectorModules = []string{"go.opentelemetry.io/collector", "github.com/open-telemetry/opentelemetry-collector-contrib"}
 
 // Runner runs a command in dir and returns its combined output.
 type Runner func(ctx context.Context, dir, name string, args ...string) ([]byte, error)
@@ -93,17 +92,35 @@ func Build(ctx context.Context, opts Options) (string, error) {
 	if err := json.Unmarshal(out, &mod); err != nil {
 		return "", fmt.Errorf("go mod edit -json: %w", err)
 	}
+	// Each module set's version is looked up once, from the first of its modules asked for.
+	versions := map[string]string{}
+	at := func(path string) (string, error) {
+		set := set(path)
+		if v, ok := versions[set]; ok {
+			return path + "@" + v, nil
+		}
+		v, err := resolve(ctx, opts.Run, dir, path, opts.To)
+		if err != nil {
+			return "", err
+		}
+		versions[set] = v
+		return path + "@" + v, nil
+	}
 	args := []string{"get"}
 	for _, r := range mod.Require {
 		if !r.Indirect && strings.HasPrefix(r.Version, "v0.") && collector(r.Path) {
-			args = append(args, pin(r.Path, opts.To))
+			arg, err := at(r.Path)
+			if err != nil {
+				return "", err
+			}
+			args = append(args, arg)
 		}
 	}
 	if len(args) == 1 {
 		return "", errors.New("go.mod requires no v0 Collector module")
 	}
 	if len(opts.Components) > 0 {
-		mods, err := register(dir, opts.Components, opts.To)
+		mods, err := register(dir, opts.Components, at)
 		if err != nil {
 			return "", err
 		}
@@ -123,24 +140,62 @@ func Build(ctx context.Context, opts Options) (string, error) {
 	return bin, nil
 }
 
-// pin returns the go get argument for a Collector module at a release: contrib at the release
-// itself, core at the release's minor (v0.165), which Go resolves to that minor's newest patch.
-// Contrib can ship a patch release (v0.165.1) that core has no tag for.
-func pin(path, release string) string {
-	if strings.HasPrefix(path, coreModules+"/") {
-		release = release[:strings.LastIndex(release, ".")]
+// resolve returns the version of module's set for the release to: the release itself if the set
+// has it, else the set's highest earlier patch of the same minor. Core and contrib each ship patch
+// releases the other may not have (contrib v0.165.1 runs on core v0.165.0).
+func resolve(ctx context.Context, run Runner, dir, module, to string) (string, error) {
+	out, err := run(ctx, dir, "go", "list", "-m", "-versions", module)
+	if err != nil {
+		return "", err
 	}
-	return path + "@" + release
+	fields := strings.Fields(string(out))
+	if len(fields) > 0 {
+		fields = fields[1:] // the module path
+	}
+	v, ok := pick(fields, to)
+	if !ok {
+		minor := to[:strings.LastIndex(to, ".")]
+		return "", fmt.Errorf("collector release %s: %s has no release in %s", to, set(module), minor)
+	}
+	return v, nil
 }
 
-func collector(path string) bool {
-	for _, p := range collectorModules {
-		if strings.HasPrefix(path, p+"/") {
-			return true
+// pick returns to if versions has it, else the highest version of the same minor with a lower
+// patch. Pre-releases and other minors never match.
+func pick(versions []string, to string) (string, bool) {
+	dot := strings.LastIndex(to, ".")
+	minor, want := to[:dot+1], to[dot+1:]
+	z, err := strconv.Atoi(want)
+	if err != nil {
+		return "", false
+	}
+	best := -1
+	for _, v := range versions {
+		if v == to {
+			return to, true
+		}
+		p, err := strconv.Atoi(strings.TrimPrefix(v, minor))
+		if strings.HasPrefix(v, minor) && err == nil && p < z && p > best {
+			best = p
 		}
 	}
-	return false
+	if best < 0 {
+		return "", false
+	}
+	return minor + strconv.Itoa(best), true
 }
+
+// set returns the Collector module set path belongs to, or "" for any other module.
+func set(path string) string {
+	for _, p := range collectorModules {
+		if strings.HasPrefix(path, p+"/") {
+			return p
+		}
+	}
+	return ""
+}
+
+func collector(path string) bool { return set(path) != "" }
 
 // Entry is one test's output, as written by `otelsight outputs`.
 type Entry struct {

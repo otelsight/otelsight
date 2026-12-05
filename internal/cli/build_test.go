@@ -19,6 +19,8 @@ func fakeBuild(fail string) upgrade.Runner {
 			return nil, errors.New(fail + " failed")
 		}
 		switch {
+		case strings.HasPrefix(call, "go list -m -versions"):
+			return []byte(args[len(args)-1] + " v0.150.0 v0.160.0 v0.166.0 v0.167.0"), nil
 		case strings.HasPrefix(call, "go mod edit"):
 			return []byte(`{"Require":[{"Path":"go.opentelemetry.io/collector/processor/batchprocessor","Version":"v0.166.0"}]}`), nil
 		case strings.HasPrefix(call, "go build") && fail != "no binary":

@@ -33,9 +33,11 @@ const goModJSON = `{"Require":[
 {"Path":"github.com/open-telemetry/opentelemetry-collector-contrib/pkg/x","Version":"v0.166.0","Indirect":true},
 {"Path":"github.com/spf13/cobra","Version":"v1.10.2"}]}`
 
-// fakeGo answers go commands; fail names a step that errors.
+// fakeGo answers go commands; fail names a step that errors. versions holds, per
+// Collector module set, the releases go list -m -versions reports (default below).
 type fakeGo struct {
 	fail, modJSON, download string
+	versions                map[string]string
 	calls                   []string
 }
 
@@ -50,6 +52,13 @@ func (f *fakeGo) run(_ context.Context, _, name string, args ...string) ([]byte,
 		return []byte(f.download), nil
 	case strings.HasPrefix(call, "go mod edit"):
 		return []byte(f.modJSON), nil
+	case strings.HasPrefix(call, "go list -m -versions"):
+		path := args[len(args)-1]
+		v, ok := f.versions[set(path)]
+		if !ok {
+			v = "v0.166.0 v0.167.0"
+		}
+		return []byte(path + " " + v + "\n"), nil
 	}
 	return nil, nil
 }
@@ -63,12 +72,17 @@ func source(t *testing.T) string {
 	return src
 }
 
+const (
+	core    = "go.opentelemetry.io/collector"
+	contrib = "github.com/open-telemetry/opentelemetry-collector-contrib"
+)
+
 func TestBuild(t *testing.T) {
 	ctx := t.Context()
 	src := source(t)
-	f := &fakeGo{modJSON: goModJSON}
+	// A contrib-only patch release: core has no v0.167.1, so core stays at v0.167.0.
+	f := &fakeGo{modJSON: goModJSON, versions: map[string]string{core: "v0.166.0 v0.167.0 v0.168.0", contrib: "v0.167.0 v0.167.1"}}
 	work := t.TempDir()
-	// A contrib-only patch release: core has no v0.167.1 tag, so core goes to the v0.167 minor.
 	bin, err := Build(ctx, Options{To: "v0.167.1", Source: src, Work: work, Run: f.run})
 	if err != nil {
 		t.Fatal(err)
@@ -78,7 +92,8 @@ func TestBuild(t *testing.T) {
 	}
 	calls := strings.Join(f.calls, "\n")
 	for _, want := range []string{
-		"go get go.opentelemetry.io/collector/processor/batchprocessor@v0.167 github.com/open-telemetry/opentelemetry-collector-contrib/processor/filterprocessor@v0.167.1\n",
+		"go list -m -versions go.opentelemetry.io/collector/processor/batchprocessor\n",
+		"go get go.opentelemetry.io/collector/processor/batchprocessor@v0.167.0 github.com/open-telemetry/opentelemetry-collector-contrib/processor/filterprocessor@v0.167.1\n",
 		"go mod tidy\n",
 		"go build -ldflags -X github.com/otelsight/otelsight/internal/version.Collector=v0.167.1 -X github.com/otelsight/otelsight/internal/version.Version=dev+v0.167.1 -o " + bin + " ./cmd/otelsight",
 	} {
@@ -88,6 +103,32 @@ func TestBuild(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(work, "src", "go.mod")); err != nil {
 		t.Errorf("source not copied: %v", err)
+	}
+
+	// A core-only patch release: contrib stays at v0.167.0.
+	f = &fakeGo{modJSON: goModJSON, versions: map[string]string{core: "v0.167.0 v0.167.1", contrib: "v0.167.0"}}
+	if _, err := Build(ctx, Options{To: "v0.167.1", Source: src, Work: t.TempDir(), Run: f.run}); err != nil {
+		t.Fatal(err)
+	}
+	if want := "go get go.opentelemetry.io/collector/processor/batchprocessor@v0.167.1 github.com/open-telemetry/opentelemetry-collector-contrib/processor/filterprocessor@v0.167.0"; !strings.Contains(strings.Join(f.calls, "\n"), want) {
+		t.Errorf("core-only patch: missing %q in\n%s", want, strings.Join(f.calls, "\n"))
+	}
+}
+
+func TestPick(t *testing.T) {
+	versions := []string{"v0.164.0", "v0.165.0", "v0.165.1-rc.1", "v0.165.2", "v0.166.0"}
+	for _, tc := range []struct{ to, want string }{
+		{"v0.165.2", "v0.165.2"}, // the release itself
+		{"v0.165.3", "v0.165.2"}, // the highest earlier patch
+		{"v0.165.1", "v0.165.0"}, // pre-releases never match
+		{"v0.166.0", "v0.166.0"},
+		{"v0.167.0", ""}, // no release in that minor
+		{"v0.163.5", ""},
+		{"v0.165.x", ""}, // not a release
+	} {
+		if got, ok := pick(versions, tc.to); got != tc.want || ok != (tc.want != "") {
+			t.Errorf("pick(%s) = %q, %v; want %q", tc.to, got, ok, tc.want)
+		}
 	}
 }
 
@@ -135,6 +176,7 @@ func TestBuildErrors(t *testing.T) {
 		{"mod edit", goModJSON, "go mod edit", "go mod edit failed"},
 		{"mod json", "nope", "", "go mod edit -json:"},
 		{"no collector", `{"Require":[{"Path":"github.com/spf13/cobra","Version":"v1.10.2"}]}`, "", "requires no v0 Collector module"},
+		{"versions", goModJSON, "go list", "go list failed"},
 		{"get", goModJSON, "go get", "go get failed"},
 		{"tidy", goModJSON, "go mod tidy", "go mod tidy failed"},
 		{"build", goModJSON, "go build", "go build failed"},
@@ -143,6 +185,14 @@ func TestBuildErrors(t *testing.T) {
 		if _, err := Build(ctx, Options{To: "v0.167.0", Source: src, Work: t.TempDir(), Run: f.run}); !errContains(err, tc.err) {
 			t.Errorf("%s: %v", tc.name, err)
 		}
+	} // The release does not exist for core: neither it nor an earlier patch of its minor.
+	f := &fakeGo{modJSON: goModJSON, versions: map[string]string{core: "v0.166.0"}}
+	if _, err := Build(ctx, Options{To: "v0.167.0", Source: src, Work: t.TempDir(), Run: f.run}); !errContains(err, "collector release v0.167.0: go.opentelemetry.io/collector has no release in v0.167") {
+		t.Errorf("no release: %v", err)
+	}
+	// go list reporting no versions at all.
+	if _, err := resolve(ctx, func(context.Context, string, string, ...string) ([]byte, error) { return nil, nil }, "", core+"/x", "v0.167.0"); !errContains(err, "has no release in v0.167") {
+		t.Errorf("empty go list: %v", err)
 	}
 }
 
