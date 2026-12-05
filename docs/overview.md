@@ -46,7 +46,8 @@ released `otelcol-contrib` binary at the same release, with a file receiver and 
 requires otelsight's engine to produce identical output. Components whose output depends on time or
 chance (`spanmetrics`, sampling, `logdedup`, `interval`) are left out of that comparison, and the job
 names them. The [compatibility matrix](compatibility.md) lists every processor and connector as
-verified, runs, simulated or unsupported, and a test keeps it in step with the code.
+parity verified, supported, simulated or unsupported for the Collector release it is built
+with, and a test keeps it in step with the code.
 
 **Estimated.** The cost model prices the output of the fixtures, scaled to your traffic, at the prices
 you give: an estimate of a change, not an invoice. See [diff](diff.md#cost-model).

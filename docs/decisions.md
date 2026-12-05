@@ -226,7 +226,7 @@ Choices made where the spec left room, simplest option first.
     of a change, so they stay in the table and in the rules a team sets. For the same reason
     `init`'s starter rules swap `drop>10%` for `errors-down>0%`. The comment also says where each
     fixture came from (recorded or captured with the day, curated, synthetic), and
-    `docs/compatibility.md` gives each component's status, with **verified** claimed only for what
+    `docs/compatibility.md` gives each component's status, with **parity verified** claimed only (renamed from "verified"; "runs" became "supported") for what
     the differential test runs (a test enforces it). A `passthrough:` setting for custom processors
     was declined: it would make a change to that processor look green, and a false green costs
     more than an exit 2.

@@ -10,6 +10,7 @@ import (
 
 	"github.com/otelsight/otelsight/internal/config"
 	"github.com/otelsight/otelsight/internal/engine"
+	"github.com/otelsight/otelsight/internal/version"
 )
 
 // externals are passthroughs without a factory, so not in the registry.
@@ -17,13 +18,16 @@ var externals = []string{"k8s_attributes", "k8sattributes"}
 
 // TestCompatibilityMatrix keeps docs/compatibility.md honest: every
 // registered processor and connector has a row, every row names a known
-// type, and "verified" is claimed exactly for the types the differential
+// type, and "parity verified" is claimed exactly for the types the differential
 // cases run (a type they run may also be "simulated", when otelsight swaps
 // it for a passthrough).
 func TestCompatibilityMatrix(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join(root, "docs", "compatibility.md"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if want := "Statuses are for Collector **" + version.Collector + "**"; !strings.Contains(string(b), want) {
+		t.Errorf("docs/compatibility.md lacks %q (scripts/bump-collector.sh writes it)", want)
 	}
 	status := map[string]string{} // type -> status, aliases included
 	names := regexp.MustCompile("`([a-z0-9_]+)`")
@@ -50,8 +54,8 @@ func TestCompatibilityMatrix(t *testing.T) {
 		if !slices.Contains(known, n) {
 			t.Errorf("docs/compatibility.md lists %s, which otelsight does not register", n)
 		}
-		if !slices.Contains([]string{"verified", "runs", "simulated"}, s) {
-			t.Errorf("%s: status %q, want verified, runs or simulated", n, s)
+		if !slices.Contains([]string{"parity verified", "supported", "simulated"}, s) {
+			t.Errorf("%s: status %q, want parity verified, supported or simulated", n, s)
 		}
 	}
 	ran := map[string]bool{}
@@ -71,14 +75,14 @@ func TestCompatibilityMatrix(t *testing.T) {
 		if slices.Contains(excluded, n) {
 			continue
 		}
-		if s := status[n]; s != "verified" && s != "simulated" {
-			t.Errorf("%s runs in the differential cases: mark it verified (or simulated), not %q", n, s)
+		if s := status[n]; s != "parity verified" && s != "simulated" {
+			t.Errorf("%s runs in the differential cases: mark it parity verified (or simulated), not %q", n, s)
 		}
 	}
-	// An alias shares its row, so a verified row needs one of its names run.
+	// An alias shares its row, so a parity verified row needs one of its names run.
 	for line := range strings.SplitSeq(string(b), "\n") {
 		cells := strings.Split(line, "|")
-		if len(cells) < 4 || strings.TrimSpace(cells[2]) != "verified" {
+		if len(cells) < 4 || strings.TrimSpace(cells[2]) != "parity verified" {
 			continue
 		}
 		run := false
@@ -86,7 +90,7 @@ func TestCompatibilityMatrix(t *testing.T) {
 			run = run || (ran[m[1]] && !slices.Contains(excluded, m[1]))
 		}
 		if !run {
-			t.Errorf("%s is marked verified, but no differential case runs it", strings.TrimSpace(cells[1]))
+			t.Errorf("%s is marked parity verified, but no differential case runs it", strings.TrimSpace(cells[1]))
 		}
 	}
 }

@@ -25,4 +25,7 @@ go get "${mods[@]}"
 go mod tidy
 sed -i.bak "s/^var Collector = \".*\"$/var Collector = \"$to\"/" internal/version/version.go
 rm internal/version/version.go.bak
+# The compatibility statuses name the release; the differential job re-checks them on the bump PR.
+sed -i.bak "s/^Statuses are for Collector \*\*v[0-9.]*\*\*/Statuses are for Collector **$to**/" docs/compatibility.md
+rm docs/compatibility.md.bak
 echo "bumped ${#mods[@]} modules to $to"
