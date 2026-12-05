@@ -9,7 +9,9 @@ inputs:
   config:
     description: >-
       Path of the Collector config to diff (or Helm values, or a manifest), relative to the
-      repository root. Empty: the one otelsight.settings.yaml names.
+      repository root. Several, one per line, or a glob (deploy/values-*.yaml): one comment with a
+      section per config; a manifest with several OpenTelemetryCollector resources gets one each.
+      Empty: the one otelsight.settings.yaml names.
     required: false
     default: ""
   fixtures:

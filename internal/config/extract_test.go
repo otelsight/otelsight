@@ -144,3 +144,20 @@ collectors:
 		t.Errorf("missing: %v", err)
 	}
 }
+
+func TestNames(t *testing.T) {
+	ops, _ := filepath.Abs("../../examples/operator/collector.yaml")
+	if got := strings.Join(Names(ops), " "); got != ops+"#agent "+ops+"#gateway" {
+		t.Errorf("operator: %s", got)
+	}
+	dir := t.TempDir()
+	bad := filepath.Join(dir, "bad.yaml")
+	if err := os.WriteFile(bad, []byte("a: [\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{ops + "#agent", filepath.Join(dir, "missing.yaml"), bad, "../../examples/basic/collector.yaml"} {
+		if got := Names(p); len(got) != 1 || got[0] != p {
+			t.Errorf("%s: %v", p, got)
+		}
+	}
+}

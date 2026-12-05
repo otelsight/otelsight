@@ -36,6 +36,9 @@ info: settings from /src/shop/otelsight.settings.yaml
   [schema](https://github.com/otelsight/otelsight/blob/main/schema/otelsight.settings.schema.json)
   gives editors completion.
 - **Paths are relative to the settings file**, so otelsight works the same from any folder.
+- **Several configs** (`config: [deploy/values-eu.yaml, deploy/values-us.yaml]` or a glob) are for
+  `otelsight report`, the Action and the GitLab include: one comment, a section per config. Other
+  commands take one and say so.
 - **Order:** a flag on the command line, then the command's section, then the top level, then
   otelsight's default.
 - **Where otelsight looks:** `--settings <file>`, else `$OTELSIGHT_SETTINGS`, else the nearest

@@ -81,10 +81,7 @@ func extract(b []byte, selector string) (candidate, error) {
 	if len(docs) == 1 && selector == "" && plain(docs[0]) {
 		return candidate{}, nil
 	}
-	var found []candidate
-	for _, d := range docs {
-		found = append(found, candidates(d)...)
-	}
+	found, _ := extractAll(b) // decoded above
 	var picked []candidate
 	var names []string
 	for _, c := range found {
@@ -218,4 +215,44 @@ func sortedKeys(m map[string]any) []string {
 	}
 	sort.Strings(keys)
 	return keys
+}
+
+// Names expands a config path to one path per Collector config it holds:
+// path#name for each ConfigMap, OpenTelemetryCollector or kube-stack
+// collector of a file that holds several, else path itself (also when the
+// path has a selector or cannot be read: loading it reports the error).
+func Names(path string) []string {
+	file, selector := Split(path)
+	b, err := os.ReadFile(file)
+	if selector != "" || err != nil {
+		return []string{path}
+	}
+	c, err := extractAll(b)
+	if err != nil || len(c) < 2 {
+		return []string{path}
+	}
+	out := make([]string, len(c))
+	for i, x := range c {
+		out[i] = path + "#" + x.name
+	}
+	return out
+}
+
+// extractAll lists the candidates of every document of a file.
+func extractAll(b []byte) ([]candidate, error) {
+	var found []candidate
+	dec := yaml.NewDecoder(bytes.NewReader(b))
+	for {
+		var d map[string]any
+		err := dec.Decode(&d)
+		if errors.Is(err, io.EOF) {
+			return found, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		if d != nil {
+			found = append(found, candidates(d)...)
+		}
+	}
 }

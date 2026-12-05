@@ -100,8 +100,17 @@ func TestActionScripts(t *testing.T) {
 		t.Errorf("error report:\n%s", r)
 	}
 
+	// Several configs, one per line or a glob: one report, a section each.
+	multi := append(append([]string(nil), env...), "INPUT_CONFIG=collector.yaml\n  collector.no-health*.yaml\n", "INPUT_TEST_FILES=")
+	if o, err := runScript(t, repo, "run.sh", multi...); err != nil {
+		t.Fatalf("run.sh: %v\n%s", err, o)
+	}
+	if r := read(t, filepath.Join(tmp, "otelsight-report.md")); !strings.Contains(r, "\n#### `collector.yaml`\n") || !strings.Contains(r, "\n#### `collector.no-health-filter.yaml`\n") || strings.Count(r, "<!-- otelsight-diff -->") != 1 {
+		t.Errorf("multi report:\n%s", r)
+	}
+
 	// Wrong inputs are refused before otelsight runs, every one at once.
-	wrong := append(append([]string(nil), env...), "INPUT_BASE=", "INPUT_CONFIG=missing.yaml", "INPUT_SETTINGS=nope.yaml",
+	wrong := append(append([]string(nil), env...), "INPUT_BASE=", "INPUT_CONFIG=missing.yaml\n values-*.nothing \n", "INPUT_SETTINGS=nope.yaml",
 		"INPUT_FIXTURES=fixtures/*.nothing", "INPUT_PII_CHECK=yes", "INPUT_SUMMARY=1", "INPUT_COST_PER_GB=$0.30",
 		"INPUT_VOLUME_FACTOR=-2", "INPUT_REDACT_CONFIG=policy.yaml", "INPUT_TEST_FILES=otelsight.yaml\n  gone.yaml\n")
 	o, err := runScript(t, repo, "run.sh", wrong...)
@@ -111,6 +120,7 @@ func TestActionScripts(t *testing.T) {
 	for _, w := range []string{
 		"::error::otelsight: no base ref: set the base input or run on pull_request",
 		"::error::otelsight: config: missing.yaml does not exist",
+		"::error::otelsight: config: no file matches values-*.nothing",
 		"::error::otelsight: settings: nope.yaml does not exist",
 		"::error::otelsight: fixtures: no file matches fixtures/*.nothing",
 		"::error::otelsight: pii-check: want true or false, got yes",

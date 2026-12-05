@@ -93,7 +93,12 @@ func applySettings(cmd *cobra.Command, path string) error {
 			}
 		}
 		vals := values(v)
-		if t := f.Value.Type(); t != "stringSlice" && t != "stringArray" && len(vals) > 1 {
+		single := f.Value.Type() != "stringSlice" && f.Value.Type() != "stringArray"
+		if f.Name == "config" && single && (len(vals) > 1 || strings.ContainsAny(vals[0], "*?[")) {
+			errs = append(errs, fmt.Errorf("config: several configs are for otelsight report (the Action, the GitLab include): pass --config to pick one"))
+			return
+		}
+		if single && len(vals) > 1 {
 			vals = []string{strings.Join(vals, ",")} // a list for a comma-separated flag, like fail-on
 		}
 		for _, s := range vals {

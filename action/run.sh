@@ -25,9 +25,19 @@ fi
 if [[ -n "${INPUT_SETTINGS:-}" ]] && ! exists "$INPUT_SETTINGS"; then
   problem "settings: $INPUT_SETTINGS does not exist (paths are relative to the repository root)"
 fi
-if [[ -n "${INPUT_CONFIG:-}" ]] && ! exists "$INPUT_CONFIG"; then
-  problem "config: $INPUT_CONFIG does not exist (paths are relative to the repository root)"
-fi
+# config: one per line, each a path (maybe with #<name>) or a glob.
+while IFS= read -r file; do
+  file="${file#"${file%%[![:space:]]*}"}"
+  file="${file%"${file##*[![:space:]]}"}"
+  if [[ -z "$file" ]]; then
+    continue
+  fi
+  if [[ "$file" == *[*?[]* ]]; then
+    compgen -G "$file" >/dev/null || problem "config: no file matches $file"
+  elif ! exists "$file"; then
+    problem "config: $file does not exist (paths are relative to the repository root)"
+  fi
+done <<<"${INPUT_CONFIG:-}"
 if [[ -z "${INPUT_CONFIG:-}" && -z "${INPUT_SETTINGS:-}" && ! -e otelsight.settings.yaml ]]; then
   problem "no config: set the config input, or commit an otelsight.settings.yaml (otelsight init --config <collector.yaml> --ci github writes one)"
 fi
@@ -72,7 +82,10 @@ fi
 
 args=(report --base "$INPUT_BASE" -o "$report")
 add() { [[ -n "$2" ]] && args+=("$1" "$2"); }
-add --config "${INPUT_CONFIG:-}"
+while IFS= read -r file; do
+  file="${file#"${file%%[![:space:]]*}"}"
+  add --config "${file%"${file##*[![:space:]]}"}"
+done <<<"${INPUT_CONFIG:-}"
 add --fixtures "${INPUT_FIXTURES:-}"
 add --fail-on "${INPUT_FAIL_ON:-}"
 add --cost-per-gb "${INPUT_COST_PER_GB:-}"

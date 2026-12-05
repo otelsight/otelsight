@@ -108,7 +108,7 @@ func TestGitLabTemplate(t *testing.T) {
 		t.Fatal(err)
 	}
 	values := map[string]string{
-		"config": "collector.yaml", "fixtures": "fixtures/*.otlp.json", "fail-on": "drop>30%",
+		"config": "collector.yaml\n  collector.no-health*.yaml\n", "fixtures": "fixtures/*.otlp.json", "fail-on": "drop>30%",
 		"test-files": "  otelsight.yaml\n\n", "settings": "", "behavior": "update", "comment": "true", "version": "0.1.0", "stage": "test",
 	}
 	env := append(os.Environ(), "PATH="+pathDir+":"+os.Getenv("PATH"), "CI_PROJECT_DIR="+repo, "CI_PROJECT_ID=42",
@@ -135,7 +135,7 @@ func TestGitLabTemplate(t *testing.T) {
 	if len(notes) != 1 || notes[0] != report {
 		t.Fatalf("notes = %d, want the report", len(notes))
 	}
-	for _, w := range []string{"<!-- otelsight-diff -->", "records out fell", ":x: <b>otelsight.yaml</b>", "#### PII"} {
+	for _, w := range []string{"<!-- otelsight-diff -->", "records out fell", ":x: <b>otelsight.yaml</b>", "#### PII", "\n#### `collector.yaml`\n", "\n#### `collector.no-health-filter.yaml`\n"} {
 		if !strings.Contains(report, w) {
 			t.Errorf("report lacks %q", w)
 		}

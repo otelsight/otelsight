@@ -23,7 +23,7 @@ spec:
       description: settings file (default otelsight.settings.yaml found by otelsight)
       default: ""
     config:
-      description: Collector config, Helm values or manifest (default from the settings file)
+      description: Collector config, Helm values or manifest; several, one per line, or a glob give one note with a section each (default from the settings file)
       default: ""
     fixtures:
       description: glob of fixture files (default from the settings file)
@@ -85,7 +85,6 @@ otelsight:
       otelsight version
       [ -n "$OTELSIGHT_SETTINGS_FILE" ] && export OTELSIGHT_SETTINGS="$OTELSIGHT_SETTINGS_FILE"
       set -- report --base "$CI_MERGE_REQUEST_DIFF_BASE_SHA" -o otelsight-report.md
-      [ -n "$OTELSIGHT_CONFIG" ] && set -- "$@" --config "$OTELSIGHT_CONFIG"
       [ -n "$OTELSIGHT_FIXTURES" ] && set -- "$@" --fixtures "$OTELSIGHT_FIXTURES"
       [ -n "$OTELSIGHT_FAIL_ON" ] && set -- "$@" --fail-on "$OTELSIGHT_FAIL_ON"
       [ "$OTELSIGHT_SUMMARY" = "true" ] && set -- "$@" --summary
@@ -93,6 +92,12 @@ otelsight:
       old_ifs="$IFS"
       IFS='
       '
+      set -f # otelsight expands config globs itself
+      for f in $OTELSIGHT_CONFIG; do
+        f="$(echo "$f" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+        [ -n "$f" ] && set -- "$@" --config "$f"
+      done
+      set +f
       for f in $OTELSIGHT_TEST_FILES; do
         f="$(echo "$f" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
         [ -n "$f" ] && set -- "$@" --test-file "$f"

@@ -62,6 +62,22 @@ otelsight run   # with config: rendered.yaml
     test-files: deploy/otel/otelsight.yaml
 ```
 
+Several values files or Operator resources share one comment: list them one per line, or use a
+glob, and the comment gets a section per config under one title. A manifest with several
+`OpenTelemetryCollector` resources (or kube-stack values with several `collectors`) is expanded
+to each of them, so `config: deploy/otel/collectors.yaml` covers the agent and the gateway:
+
+```yaml
+- uses: otelsight/otelsight@v0.1.0
+  with:
+    config: |
+      deploy/otel/values-*.yaml
+      deploy/otel/collectors.yaml
+```
+
+Locally, `otelsight report --base main --config 'deploy/otel/values-*.yaml'` writes the same
+comment. `otelsight diff` compares one config at a time.
+
 Templated values (`{{ .Values... }}` inside the config, or values split over several files)
 need rendering first. `--base` reads the base from git, so the rendered file must exist at both
 refs: a file rendered only in the job is untracked at the base, which then counts as empty, and

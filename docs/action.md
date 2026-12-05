@@ -65,7 +65,7 @@ Every setting can also be an input (below); an input wins over the file.
 
 | input | default | meaning |
 |---|---|---|
-| `config` | from the settings | Collector config, Helm values or a manifest (`file#name` picks one; see [Helm](helm.md)), relative to the repository root |
+| `config` | from the settings | Collector config, Helm values or a manifest (`file#name` picks one; see [Helm](helm.md)), relative to the repository root. Several, one per line, or a glob: one comment with a section each ([several configs](helm.md#in-ci)) |
 | `fixtures` | from the settings | glob of fixture files |
 | `settings` | `otelsight.settings.yaml` at the root | the [settings file](settings.md) with the defaults for every input below |
 | `pipeline` | every logs, traces and metrics pipeline | comma-separated pipelines to compare |

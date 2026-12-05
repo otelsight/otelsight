@@ -38,7 +38,7 @@ also kept as a job artifact (`otelsight-report.md`).
 | `version` | the template's release | otelsight release to download |
 | `stage` | `test` | stage of the job |
 | `settings` | `otelsight.settings.yaml`, found by otelsight | another settings file |
-| `config`, `fixtures`, `fail-on` | from the settings file | the same as the `diff` flags |
+| `config`, `fixtures`, `fail-on` | from the settings file | the same as the `diff` flags; `config` also takes several, one per line, or a glob (one note, a section each) |
 | `test-files` | none | test files to run, one per line |
 | `behavior` | `update` | `update` (one note, edited), `new` (a note per push), `delete-and-new` |
 | `comment` | `true` | `false` keeps the report as an artifact only |

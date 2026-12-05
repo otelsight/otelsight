@@ -25,6 +25,7 @@ func gitExample(t *testing.T) string {
 func TestReport(t *testing.T) {
 	t.Setenv(SettingsEnv, "")
 	raw, _ := filepath.Abs("../../testdata/capture/file-exporter.jsonl")
+	ops, _ := filepath.Abs("../../examples/operator/collector.yaml")
 	dir := gitExample(t)
 	chdir(t, dir)
 	otelsight(t, "report").want(t, 2, "--base is required")
@@ -54,6 +55,16 @@ func TestReport(t *testing.T) {
 	settings := write(t, filepath.Join(t.TempDir(), "s.yaml"), "config: "+filepath.Join(dir, "collector.yaml")+"\n")
 	r = otelsight(t, "report", "--settings", settings, "--base", "HEAD", "--fixtures", raw)
 	r.want(t, 1, "#### PII\n\n> [!CAUTION]", "info: settings from "+settings)
+
+	// Several configs, one report: a file per --config, a glob, each CR of a manifest.
+	write(t, filepath.Join(dir, "ops.yaml"), readFile(t, ops))
+	r = otelsight(t, "report", "--base", "HEAD", "--config", "collector.y*", "--config", filepath.Join(dir, "ops.yaml"), "--fixtures", "fixtures/*.otlp.json", "--pii-check=false")
+	r.want(t, 0, "\n#### `collector.yaml`\n\n**", "\n#### `ops.yaml#gateway`\n", "\n#### `ops.yaml#agent`\n")
+	if strings.Count(r.stdout, "<!-- otelsight-diff -->") != 1 || strings.Count(r.stdout, "This comment is updated") != 1 {
+		t.Errorf("one marker, one footer:\n%s", r.stdout)
+	}
+	otelsight(t, "report", "--base", "HEAD", "--config", "nothing-*.yaml").want(t, 2, `config "nothing-*.yaml" matches no file`)
+	otelsight(t, "report", "--base", "HEAD", "--config", "[").want(t, 2, "syntax error in pattern")
 
 	otelsight(t, "report", "--base", "HEAD", "--config", "collector.yaml", "--fixtures", "fixtures/*.otlp.json", "-o", filepath.Join(dir, "no", "such", "dir", "r.md")).
 		want(t, 2, "no such file or directory")

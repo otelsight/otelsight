@@ -78,3 +78,12 @@ func TestFindSettings(t *testing.T) {
 	getwd = func() (string, error) { return "", errors.New("no cwd") }
 	otelsight(t, "version").want(t, 2, "settings: no cwd")
 }
+
+// A list or glob of configs is for report; diff names one clearly.
+func TestSettingsConfigList(t *testing.T) {
+	dir := t.TempDir()
+	for _, v := range []string{"[a.yaml, b.yaml]", "values-*.yaml"} {
+		s := write(t, filepath.Join(dir, "s.yaml"), "config: "+v+"\n")
+		otelsight(t, "diff", "--settings", s, "--base", "HEAD").want(t, 2, "several configs are for otelsight report")
+	}
+}

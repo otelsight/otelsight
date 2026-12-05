@@ -226,11 +226,22 @@
       "type": "object"
     },
     "config": {
-      "description": "Collector config, Helm values or a manifest (required)",
-      "type": [
-        "string",
-        "number"
-      ]
+      "anyOf": [
+        {
+          "type": [
+            "string",
+            "number"
+          ]
+        },
+        {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      ],
+      "description": "Collector config, Helm values or a manifest; a list or a glob for otelsight report (the Action, the GitLab include), whose comment gets a section per config"
     },
     "cost-per-gb": {
       "description": "price of one GB of OTLP output, enables the cost model",
@@ -983,11 +994,22 @@
           ]
         },
         "config": {
-          "description": "head Collector config (default: the settings file's)",
-          "type": [
-            "string",
-            "number"
-          ]
+          "anyOf": [
+            {
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          ],
+          "description": "Collector config, Helm values or a manifest; a list or a glob for otelsight report (the Action, the GitLab include), whose comment gets a section per config"
         },
         "cost-per-gb": {
           "description": "price of one GB of OTLP output, enables the cost model",
