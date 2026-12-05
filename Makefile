@@ -30,7 +30,7 @@ SPELL_FILES = $$(git ls-files '*.go' '*.md' '*.yml' '*.yaml')
 EXAMPLES := basic connectors helm kube-stack operator
 
 .PHONY: help all check install-tools fmt tidy tidy-check vet lint misspell misspell-correction modernize \
-	govulncheck test test-race test-twice cover build examples differential actionlint goreleaser-check clean
+	ci-tools govulncheck test test-race test-twice cover build examples differential actionlint goreleaser-check clean
 
 help: ## list the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "  %-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -42,6 +42,8 @@ check: tidy-check lint govulncheck test-race cover examples ## what CI runs on e
 # Tools.
 
 install-tools: $(GOLANGCI_LINT) $(GORELEASER) $(ACTIONLINT) $(MISSPELL) $(GOVULNCHECK) ## install the pinned tools in .tools/
+
+ci-tools: $(GOLANGCI_LINT) $(MISSPELL) $(GOVULNCHECK) ## the tools CI's jobs use (goreleaser and actionlint run as Actions there)
 
 $(TOOLS_BIN):
 	mkdir -p $@

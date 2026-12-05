@@ -1,0 +1,43 @@
+name: Setup Go and tools
+description: >-
+  Go from go.mod, with the module cache, the build cache and the pinned make tools restored
+  (as opentelemetry-collector-contrib's setup-go-tools). The setup-environment job in ci.yml
+  warms them; the other jobs restore them.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: go.mod
+        # The caches are split below: modules are the same on every runner, compiled
+        # packages are per OS and architecture.
+        cache: false
+
+    - id: paths
+      shell: bash
+      run: |
+        echo "gomodcache=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+        echo "gocache=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+
+    - id: gomodcache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.paths.outputs.gomodcache }}
+        key: gomodcache-${{ hashFiles('go.sum') }}
+        restore-keys: gomodcache-
+
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.paths.outputs.gocache }}
+        key: gocache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.sum') }}
+        restore-keys: gocache-${{ runner.os }}-${{ runner.arch }}-
+
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .tools
+        key: tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Makefile') }}
+
+    - if: steps.gomodcache.outputs.cache-hit != 'true'
+      shell: bash
+      run: go mod download
