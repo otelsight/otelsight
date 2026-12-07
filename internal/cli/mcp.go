@@ -148,6 +148,7 @@ func (t mcpTool) schema() map[string]any {
 // args turns tool arguments into the command line, checking each one's type.
 func (t mcpTool) args(in map[string]any) ([]string, error) {
 	out := append([]string{t.command}, t.fixed...)
+	var positional []string
 	known := map[string]mcpParam{}
 	for _, p := range t.params {
 		known[p.name] = p
@@ -192,7 +193,7 @@ func (t mcpTool) args(in map[string]any) ([]string, error) {
 				return nil, fmt.Errorf("%s must be a string", p.name)
 			}
 			if p.kind == "positional" {
-				out = append(out, s)
+				positional = append(positional, s)
 			} else {
 				out = append(out, p.flag, s)
 			}
@@ -202,6 +203,10 @@ func (t mcpTool) args(in map[string]any) ([]string, error) {
 		if _, ok := known[k]; !ok {
 			return nil, fmt.Errorf("unknown argument %q", k)
 		}
+	}
+	if len(positional) > 0 {
+		// After --, a value that starts with a dash is a file, never a flag.
+		out = append(append(out, "--"), positional...)
 	}
 	return out, nil
 }

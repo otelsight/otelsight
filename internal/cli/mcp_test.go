@@ -55,7 +55,12 @@ func TestMCPArgs(t *testing.T) {
 		t.Errorf("got %q, want %q", strings.Join(got, " "), want)
 	}
 	got, _ = tool(t, "otelsight_run").args(map[string]any{"test_file": "t.yaml", "run": "x"})
-	if want := "run --format json t.yaml --run x"; strings.Join(got, " ") != want {
+	if want := "run --format json --run x -- t.yaml"; strings.Join(got, " ") != want {
+		t.Errorf("got %q, want %q", strings.Join(got, " "), want)
+	}
+	// A test file is a file, never a flag.
+	got, _ = tool(t, "otelsight_run").args(map[string]any{"test_file": "--update"})
+	if want := "run --format json -- --update"; strings.Join(got, " ") != want {
 		t.Errorf("got %q, want %q", strings.Join(got, " "), want)
 	}
 	got, _ = tool(t, "otelsight_init").args(map[string]any{"config": "c.yaml", "force": true})
@@ -103,5 +108,17 @@ func TestMCPCall(t *testing.T) {
 	r = tool(t, "otelsight_coverage").call(ctx, map[string]any{"config": filepath.Join(dir, "missing.yaml")})
 	if !r.IsError || !strings.Contains(r.Text, "--- stderr ---") || !strings.HasSuffix(r.Text, "exit code 2: usage, config or setup error") {
 		t.Errorf("missing config: %+v", r)
+	}
+
+	// A test file that looks like a flag does not update the goldens.
+	t.Chdir(dir)
+	golden := filepath.Join(dir, "golden", "app-logs.json")
+	write(t, golden, "stale\n")
+	r = tool(t, "otelsight_run").call(ctx, map[string]any{"test_file": "--update"})
+	if !r.IsError || !strings.Contains(r.Text, "--update") || !strings.HasSuffix(r.Text, "exit code 2: usage, config or setup error") {
+		t.Errorf("flag as test file: %+v", r)
+	}
+	if readFile(t, golden) != "stale\n" {
+		t.Error("golden rewritten")
 	}
 }
