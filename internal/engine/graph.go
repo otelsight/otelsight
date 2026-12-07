@@ -235,6 +235,7 @@ func (b *builder) connector(id component.ID, pid pipeline.ID, in fixture.Signal)
 		return nil, fmt.Errorf("connector %s: %w", id, err)
 	}
 	downstream := map[fixture.Signal]map[pipeline.ID]any{}
+	var unsupported []fixture.Signal
 	for _, name := range b.cfg.PipelineNames() {
 		p, _ := b.cfg.Pipeline(name)
 		if !slices.Contains(p.Receivers, id) {
@@ -244,6 +245,12 @@ func (b *builder) connector(id component.ID, pid pipeline.ID, in fixture.Signal)
 		if err != nil {
 			return nil, err
 		}
+		// Like the Collector, skip a pipeline whose signal the connector
+		// cannot reach from this one: it is fed from another signal.
+		if !connects(f, in, out) {
+			unsupported = append(unsupported, out)
+			continue
+		}
 		h, err := b.head(p.ID, out)
 		if err != nil {
 			return nil, err
@@ -252,6 +259,9 @@ func (b *builder) connector(id component.ID, pid pipeline.ID, in fixture.Signal)
 			downstream[out] = map[pipeline.ID]any{}
 		}
 		downstream[out][p.ID] = h
+	}
+	if len(downstream) == 0 && len(unsupported) > 0 {
+		return nil, fmt.Errorf("connector %s from %s to %s: %w", id, in, unsupported[0], pipeline.ErrSignalNotSupported)
 	}
 	if len(downstream) == 0 {
 		return nil, fmt.Errorf("connector %s is an exporter of pipeline %s but no pipeline lists it as a receiver", id, pid)
@@ -318,6 +328,33 @@ func router(sig fixture.Signal, pipes map[pipeline.ID]any) any {
 		}
 		return connector.NewMetricsRouter(m)
 	}
+}
+
+// connects reports whether connector factory f has a pair from signal in to
+// signal out, by the same stability levels the Collector checks.
+func connects(f connector.Factory, in, out fixture.Signal) bool {
+	var l component.StabilityLevel
+	switch in + "/" + out {
+	case "logs/logs":
+		l = f.LogsToLogsStability()
+	case "logs/traces":
+		l = f.LogsToTracesStability()
+	case "logs/metrics":
+		l = f.LogsToMetricsStability()
+	case "traces/logs":
+		l = f.TracesToLogsStability()
+	case "traces/traces":
+		l = f.TracesToTracesStability()
+	case "traces/metrics":
+		l = f.TracesToMetricsStability()
+	case "metrics/logs":
+		l = f.MetricsToLogsStability()
+	case "metrics/traces":
+		l = f.MetricsToTracesStability()
+	default:
+		l = f.MetricsToMetricsStability()
+	}
+	return l != component.StabilityLevelUndefined
 }
 
 func createConnector(ctx context.Context, f connector.Factory, set connector.Settings, cfg component.Config, in, out fixture.Signal, next any) (component.Component, error) {

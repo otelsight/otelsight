@@ -366,3 +366,48 @@ func TestProbabilisticSamplerIsDeterministic(t *testing.T) {
 		first = got
 	}
 }
+
+// One connector between pipelines of several signals: like the Collector,
+// each pipeline gets the pairs the connector supports, and only an exporter
+// with no supported receiver fails.
+func TestConnectorSharedAcrossSignals(t *testing.T) {
+	ctx := t.Context()
+	yaml := `
+connectors:
+  forward: {}
+  count: {}
+service:
+  pipelines:
+    traces/a:
+      exporters: [forward, count]
+    logs/a:
+      exporters: [forward, count]
+    traces/b:
+      receivers: [forward]
+    logs/b:
+      receivers: [forward, count]
+    metrics/b:
+      receivers: [count]
+`
+	cfg := load(t, yaml)
+	for _, tc := range []struct {
+		entry string
+		sinks []string
+	}{
+		{"traces/a", []string{"metrics/b", "traces/a", "traces/b"}},
+		{"logs/a", []string{"logs/a", "logs/b", "metrics/b"}},
+	} {
+		g, err := Build(ctx, cfg, tc.entry, Default())
+		if err != nil {
+			t.Fatalf("%s: %v", tc.entry, err)
+		}
+		var got []string
+		for id := range g.sinks {
+			got = append(got, id.String())
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, tc.sinks) {
+			t.Errorf("%s: pipelines %v, want %v", tc.entry, got, tc.sinks)
+		}
+	}
+}
