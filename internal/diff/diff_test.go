@@ -304,8 +304,14 @@ func TestViolations(t *testing.T) {
 			AttrsAdded: map[string][]string{"resource": {"b"}}, Changed: 2, Cardinality: []KeyCount{{Key: "user.id", Warn: true}},
 		},
 		{Name: "fromzero", Status: StatusChanged, Head: Side{Records: 3}},
-		{Name: "gone", Status: StatusRemoved, Base: Side{Records: 10}},
-		{Name: "new", Status: StatusAdded, Head: Side{Records: 10, Bytes: 10, Cost: 1}},
+		{
+			Name: "gone", Status: StatusRemoved, Base: Side{Records: 10},
+			AttrsRemoved: map[string][]string{"record": {"a"}},
+		},
+		{
+			Name: "new", Status: StatusAdded, Head: Side{Records: 10, Bytes: 10, Cost: 1},
+			AttrsAdded: map[string][]string{"record": {"b"}}, Cardinality: []KeyCount{{Key: "user.id", Warn: true}},
+		},
 		{Name: "skip", Status: StatusSkipped},
 	}}
 	got := strings.Join(rep.Violations(rules), "\n")
@@ -324,10 +330,40 @@ func TestViolations(t *testing.T) {
 		"up: 2 records changed",
 		"fromzero: records out grew from zero (more than 10%)",
 		"gone: pipeline removed",
+		"new: cardinality warning on user.id",
 		"new: pipeline added",
 	}, "\n")
 	if got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// TestOneSidedRules: a pipeline that exists on one side only has every key
+// added (or removed): the attribute rules leave it to added and removed. A
+// new pipeline's cardinality counts from zero: it fails the rule, and the
+// review says why.
+func TestOneSidedRules(t *testing.T) {
+	head := doc(t, logRecords(70, 70, ""))
+	rules, _ := ParseRules("cardinality,attrs-added,attrs-removed")
+	for name, want := range map[string]string{
+		"logs/new":  "logs/new: cardinality warning on user.id",
+		"logs/gone": "",
+	} {
+		p := Docs(name, 70, nil, head, Cost{})
+		if name == "logs/gone" {
+			p = Docs(name, 70, head, nil, Cost{})
+		}
+		if len(p.AttrsAdded)+len(p.AttrsRemoved) == 0 {
+			t.Fatalf("%s: no attributes: %+v", name, p)
+		}
+		rep := &Report{Pipelines: []Pipeline{p}}
+		if v := strings.Join(rep.Violations(rules), "\n"); v != want {
+			t.Errorf("%s: %q, want %q", name, v, want)
+		}
+	}
+	rep := &Report{Pipelines: []Pipeline{Docs("logs/new", 70, nil, head, Cost{})}}
+	if got := rep.Markdown(); !strings.Contains(got, "**High cardinality** in `logs/new`: `user.id` (record) went from 0 to 70 distinct values") {
+		t.Errorf("no cardinality finding for a new pipeline:\n%s", got)
 	}
 }
 

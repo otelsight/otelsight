@@ -132,10 +132,16 @@ func (r *Report) Violations(rules []Rule) []string {
 	return c.Failed
 }
 
+// oneSided reports whether a pipeline exists on one side only: it has nothing
+// to compare with, so its measures and attribute keys did not change.
+func oneSided(p Pipeline) bool {
+	return p.Status == StatusAdded || p.Status == StatusRemoved
+}
+
 // moved checks a measure: up for growth, down for a fall. Pipelines that
 // exist on one side only are left to the added and removed rules.
 func moved(rule Rule, p Pipeline, base, head float64, what string, up bool) string {
-	if p.Status == StatusAdded || p.Status == StatusRemoved || p.Status == StatusSkipped {
+	if oneSided(p) || p.Status == StatusSkipped {
 		return ""
 	}
 	verb, sign := "grew", 1.0
@@ -182,15 +188,15 @@ func check(rule Rule, p Pipeline) string {
 	case "series-down":
 		return moved(rule, p, float64(p.Base.Series), float64(p.Head.Series), "metric series out", false)
 	case "cardinality":
-		if w := p.Warnings(); len(w) > 0 {
+		if w := p.Warnings(); len(w) > 0 { // a new pipeline counts from zero
 			return "cardinality warning on " + strings.Join(w, ", ")
 		}
 	case "attrs-removed":
-		if len(p.AttrsRemoved) > 0 {
+		if len(p.AttrsRemoved) > 0 && !oneSided(p) {
 			return "attributes removed: " + attrList(p.AttrsRemoved)
 		}
 	case "attrs-added":
-		if len(p.AttrsAdded) > 0 {
+		if len(p.AttrsAdded) > 0 && !oneSided(p) {
 			return "attributes added: " + attrList(p.AttrsAdded)
 		}
 	case "changed":

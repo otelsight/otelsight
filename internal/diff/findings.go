@@ -106,6 +106,12 @@ func (r *Report) review(quote, bold, arrow string) []Finding {
 		for _, u := range p.Unmatched {
 			add(&risks, Risk, "unmatched", p, "%s in %s: %s %s matches none of %s", b("Condition not exercised"), name, q(u.Component), q(u.Condition), plural(u.Of, "record", "records"))
 		}
+		// A new pipeline has no base: a key with many values is still a risk.
+		for _, k := range p.Cardinality {
+			if k.Warn {
+				add(&card, Observed, "cardinality", p, "%s in %s: %s (%s) went from %d to %d distinct values", b("High cardinality"), name, q(k.Key), k.Level, k.Base, k.Head)
+			}
+		}
 		switch p.Status {
 		case StatusRemoved:
 			add(&loss, Observed, "removed", p, "%s: %s no longer exports its %s", b("Pipeline removed"), name, plural(p.Base.Records, "record", "records"))
@@ -142,11 +148,6 @@ func (r *Report) review(quote, bold, arrow string) []Finding {
 				add(&metrics, Observed, "metric-unit", p, "%s in %s: %s from %s to %s", b("Unit changed"), name, q(m.Name), q(m.Base), q(m.Head))
 			default:
 				add(&metrics, Observed, "metric-removed", p, "%s in %s: %s", b("Metric removed"), name, q(m.Name))
-			}
-		}
-		for _, k := range p.Cardinality {
-			if k.Warn {
-				add(&card, Observed, "cardinality", p, "%s in %s: %s (%s) went from %d to %d distinct values", b("High cardinality"), name, q(k.Key), k.Level, k.Base, k.Head)
 			}
 		}
 		if len(p.AttrsRemoved) > 0 {

@@ -215,14 +215,16 @@ A comma-separated list. `diff` exits 1 when any rule triggers and lists each vio
 | `cost-down>$N` | monthly cost fell by more than $N |
 | `series-up>N%` | metric series out grew more than N% (metrics pipelines) |
 | `series-down>N%` | metric series out fell more than N% |
-| `cardinality` | any cardinality warning |
+| `cardinality` | any cardinality warning: a key's distinct values grew more than 2x to more than 50, new pipelines included |
 | `attrs-added` | an attribute key appeared |
 | `attrs-removed` | an attribute key disappeared |
 | `changed` | a record's content changed |
 | `added` | a pipeline exists only in head |
 | `removed` | a pipeline exists only in base |
 
-The measure rules skip pipelines that exist on one side only; use `added` and `removed` for those.
+The measure rules, `attrs-added` and `attrs-removed` skip pipelines that exist on one side only; use
+`added` and `removed` for those. `cardinality` still checks a new pipeline, counting from zero: a
+key with more than 50 values in it triggers.
 The down rules catch the quiet failure (a filter that suddenly drops most data); the up rules catch
 the expensive one. `errors-down` is the sharpest of them: dropping health checks is a choice,
 dropping the failed requests is almost never one. `otelsight init` starts with
