@@ -90,11 +90,11 @@ func TestReadFile(t *testing.T) {
 	}
 }
 
-func write(t *testing.T, dir, name, content string) string {
-	t.Helper()
+func write(tb testing.TB, dir, name, content string) string {
+	tb.Helper()
 	p := filepath.Join(dir, name)
 	if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	return p
 }
@@ -469,6 +469,7 @@ func TestNullEntries(t *testing.T) {
 		{`{"resourceLogs":[{"scopeLogs":[{"logRecords":[{},null]}]}]}`, "resourceLogs[0].scopeLogs[0].logRecords[1] is null"},
 		{`{"resourceSpans":[{"resource":{"attributes":[null]}}]}`, "resourceSpans[0].resource.attributes[0] is null"},
 		{`{"resourceLogs":[{"resource":null}]}`, ""},
+		{`{"resourceLogs":[{"scopeLogs":[{"logRecords":[{"body":{"stringValue":"nullable"}}]}]}]}`, ""},
 	} {
 		p := filepath.Join(dir, strconv.Itoa(i)+".json")
 		if err := os.WriteFile(p, []byte(tc.in), 0o644); err != nil {

@@ -120,9 +120,12 @@ func ReadFile(path string) ([]Payload, error) {
 			return nil, fmt.Errorf("fixture %s: object %d: %w", path, i+1, err)
 		}
 		// pdata reads a null as an empty object; the tree walks need objects.
-		tree, _ := decodeTree(pl.JSON) // it just decoded
-		if at := firstNull(tree, ""); at != "" {
-			return nil, fmt.Errorf("fixture %s: object %d: %s is null", path, i+1, at)
+		// A null is spelled null: most fixtures have none, and skip the walk.
+		if bytes.Contains(pl.JSON, []byte("null")) {
+			tree, _ := decodeTree(pl.JSON) // it just decoded
+			if at := firstNull(tree, ""); at != "" {
+				return nil, fmt.Errorf("fixture %s: object %d: %s is null", path, i+1, at)
+			}
 		}
 	}
 	return p, nil
