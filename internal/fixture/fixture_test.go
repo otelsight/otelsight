@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -456,5 +457,26 @@ func TestAgeAndMetricType(t *testing.T) {
 	}
 	if (Record{}).MetricType() != "" || (Record{Metric: map[string]any{"name": "m", "gauge": map[string]any{}}}).MetricType() != "gauge" {
 		t.Error("metric type")
+	}
+}
+
+// pdata reads null as an empty object, but otelsight's tree walks would
+// panic on it: a null in a list is an error that says where it is.
+func TestNullEntries(t *testing.T) {
+	dir := t.TempDir()
+	for i, tc := range []struct{ in, want string }{
+		{`{"resourceLogs":[null]}`, "object 1: resourceLogs[0] is null"},
+		{`{"resourceLogs":[{"scopeLogs":[{"logRecords":[{},null]}]}]}`, "resourceLogs[0].scopeLogs[0].logRecords[1] is null"},
+		{`{"resourceSpans":[{"resource":{"attributes":[null]}}]}`, "resourceSpans[0].resource.attributes[0] is null"},
+		{`{"resourceLogs":[{"resource":null}]}`, ""},
+	} {
+		p := filepath.Join(dir, strconv.Itoa(i)+".json")
+		if err := os.WriteFile(p, []byte(tc.in), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		_, err := ReadFile(p)
+		if tc.want == "" && err != nil || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+			t.Errorf("%s: err %v, want %q", tc.in, err, tc.want)
+		}
 	}
 }

@@ -311,6 +311,9 @@ func TestLint(t *testing.T) {
 	raw := "../../testdata/capture/file-exporter.jsonl"
 	otelsight(t, "lint", "--fixtures", raw).want(t, 1, "[pii]:", "default:sensitive-key", "default:ipv4")
 	otelsight(t, "lint", "--fixtures", raw, "--no-pii", "--config", cfg).want(t, 0)
+	// A null in a list is a fixture error, not a panic.
+	null := write(t, filepath.Join(dir, "null.otlp.json"), `{"resourceLogs":[null]}`)
+	otelsight(t, "lint", "--fixtures", null).want(t, 2, "resourceLogs[0] is null")
 	policy := write(t, filepath.Join(dir, "policy.yaml"), "default_rules: false\nrules: [\"regex:orders\"]\n")
 	otelsight(t, "lint", "--fixtures", raw, "--redact-config", policy).want(t, 1, "regex:orders")
 	otelsight(t, "lint", "--config", cfg, "--fixtures", fx, "--format", "json").want(t, 0, "[]")

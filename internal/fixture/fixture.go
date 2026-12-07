@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"sort"
 )
 
 // Signal is a telemetry signal otelsight can replay.
@@ -118,8 +119,46 @@ func ReadFile(path string) ([]Payload, error) {
 		if _, err := Decode(pl.Signal, pl.JSON); err != nil {
 			return nil, fmt.Errorf("fixture %s: object %d: %w", path, i+1, err)
 		}
+		// pdata reads a null as an empty object; the tree walks need objects.
+		tree, _ := decodeTree(pl.JSON) // it just decoded
+		if at := firstNull(tree, ""); at != "" {
+			return nil, fmt.Errorf("fixture %s: object %d: %s is null", path, i+1, at)
+		}
 	}
 	return p, nil
+}
+
+// firstNull returns the path of the first null in a list under v, map keys
+// in order, or "" when there is none. No OTLP list holds a null.
+func firstNull(v any, path string) string {
+	switch v := v.(type) {
+	case map[string]any:
+		keys := make([]string, 0, len(v))
+		for k := range v {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			p := k
+			if path != "" {
+				p = path + "." + k
+			}
+			if at := firstNull(v[k], p); at != "" {
+				return at
+			}
+		}
+	case []any:
+		for i, e := range v {
+			p := fmt.Sprintf("%s[%d]", path, i)
+			if e == nil {
+				return p
+			}
+			if at := firstNull(e, p); at != "" {
+				return at
+			}
+		}
+	}
+	return ""
 }
 
 // ReadDoc reads a fixture file into one tree.
