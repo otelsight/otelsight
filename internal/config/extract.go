@@ -172,8 +172,8 @@ func candidates(d map[string]any) []candidate {
 	return out
 }
 
-// withChartDefaults adds the chart's default processors a values file did
-// not define.
+// withChartDefaults adds the chart's default processors and debug exporter
+// a values file did not define.
 func withChartDefaults(cfg map[string]any) map[string]any {
 	procs, _ := cfg["processors"].(map[string]any)
 	if procs == nil {
@@ -185,6 +185,15 @@ func withChartDefaults(cfg map[string]any) map[string]any {
 		}
 	}
 	cfg["processors"] = procs
+	// The chart defines the debug exporter: a values file can name it alone.
+	exps, _ := cfg["exporters"].(map[string]any)
+	if exps == nil {
+		exps = map[string]any{}
+	}
+	if _, ok := exps["debug"]; !ok {
+		exps["debug"] = map[string]any{}
+	}
+	cfg["exporters"] = exps
 	// The chart's default logs, metrics and traces pipelines merge under the
 	// ones of the same name: a pipeline that names no receivers keeps the
 	// chart's.

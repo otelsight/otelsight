@@ -148,7 +148,29 @@ func parse(raw map[string]any) (*Collector, error) {
 		}
 		c.Pipelines[id] = p
 	}
+	if err := c.defined(); err != nil {
+		return nil, err
+	}
 	return c, nil
+}
+
+// defined checks that every exporter a pipeline references is configured,
+// as an exporter or a connector, like the Collector: a typo in a connector
+// name must not leave the pipelines behind it unbuilt. Receivers are not
+// checked: the Helm charts and their presets define receivers a values
+// file only names, and otelsight feeds fixtures in their place.
+func (c *Collector) defined() error {
+	for _, name := range c.PipelineNames() {
+		p, _ := c.Pipeline(name)
+		for _, id := range p.Exporters {
+			_, isExp := c.Exporters[id]
+			_, isConn := c.Connectors[id]
+			if !isExp && !isConn {
+				return fmt.Errorf("pipeline %s: references exporter %q which is not configured", name, id)
+			}
+		}
+	}
+	return nil
 }
 
 func components(raw map[string]any, section string) (map[component.ID]map[string]any, error) {

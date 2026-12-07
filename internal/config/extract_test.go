@@ -99,6 +99,11 @@ metadata: {name: svc}
 	if procs["batch"].(map[string]any)["timeout"] != "1s" || procs["memory_limiter"] == nil {
 		t.Errorf("processors = %v", procs)
 	}
+	// The chart's debug exporter is defined: a pipeline can export to it.
+	d, _ := extract([]byte("config:\n  service: {pipelines: {logs: {exporters: [debug]}}}"), "")
+	if _, err := parse(d.config); err != nil {
+		t.Errorf("debug exporter: %v", err)
+	}
 }
 
 func TestLoadExtracted(t *testing.T) {

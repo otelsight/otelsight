@@ -114,6 +114,7 @@ func TestLoadErrors(t *testing.T) {
 		{"pipeline is a list", "service:\n  pipelines:\n    logs: [batch]\n", "pipeline logs: want a map", nil},
 		{"section is a list", "processors: [batch]\nservice: {pipelines: {}}\n", "processors: want a map", nil},
 		{"component is a scalar", "processors:\n  batch: 5\nservice: {pipelines: {}}\n", "processors batch: want a map", nil},
+		{"undefined exporter", "service:\n  pipelines:\n    logs:\n      exporters: [otlp]\n", `pipeline logs: references exporter "otlp" which is not configured`, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := filepath.Join(dir, "missing.yaml")

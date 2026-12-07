@@ -210,6 +210,8 @@ connectors:
   count: {}
 processors:
   batch: {}
+exporters:
+  otlp: {}
 service:
   pipelines:
     logs/in:
