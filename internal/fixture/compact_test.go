@@ -253,3 +253,34 @@ logs:
 		t.Errorf("a and d do not share their resource:\n%s", got)
 	}
 }
+
+// A span whose parent is another span of the fixture is in that span's trace.
+func TestCompactSpanParents(t *testing.T) {
+	d, err := ParseCompact([]byte(`
+spans:
+  - {name: root, span_id: 0102030405060708}
+  - {name: child, span_id: 1112131415161718, parent_span_id: 0102030405060708}
+  - {name: grandchild, parent_span_id: 1112131415161718}
+  - {name: outside, parent_span_id: 2122232425262728}
+  - {name: own, trace_id: 0102030405060708090a0b0c0d0e0f10, parent_span_id: 0102030405060708}
+  - {name: a, span_id: 3132333435363738, parent_span_id: 4142434445464748}
+  - {name: b, span_id: 4142434445464748, parent_span_id: 3132333435363738}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	trace := map[string]pcommon.TraceID{}
+	spans := d.Traces.ResourceSpans().At(0).ScopeSpans().At(0).Spans()
+	for i := range spans.Len() {
+		trace[spans.At(i).Name()] = spans.At(i).TraceID()
+	}
+	if trace["child"] != trace["root"] || trace["grandchild"] != trace["root"] {
+		t.Errorf("not one trace: %v", trace)
+	}
+	if trace["outside"] == trace["root"] || trace["a"] == trace["b"] {
+		t.Errorf("unrelated spans share a trace: %v", trace)
+	}
+	if trace["own"].String() != "0102030405060708090a0b0c0d0e0f10" {
+		t.Errorf("explicit trace_id: %v", trace["own"])
+	}
+}

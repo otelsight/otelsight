@@ -57,7 +57,8 @@ data:
 
 ```yaml
 spans:
-  - { name: POST /pay, kind: server, status: error, duration: 120ms, attributes: { http.route: /pay } }
+  - { name: POST /pay, kind: server, status: error, duration: 120ms, span_id: 0102030405060708,
+      attributes: { http.route: /pay } }
   - { name: SELECT, kind: client, parent_span_id: 0102030405060708, events: [ { name: retry } ] }
 metrics:
   - { name: up, value: 1, attributes: { job: api } }                          # gauge by default
@@ -68,9 +69,11 @@ metrics:
 ```
 
 A metric's `attributes` go on every point (a point's own win). Left out fields are derived, so the
-same file always gives the same data: record `i` is at `2025-01-01T00:00:00Z` plus `i` seconds (`time` / `start` take RFC 3339), spans last 1ms, and trace and
-span IDs are hashes of the record's position. Attribute values keep their YAML types (quote `"1.2"`
-to keep a string). Unknown keys fail, and the [schema](#editor-support) completes them.
+same file always gives the same data: record `i` is at `2025-01-01T00:00:00Z` plus `i` seconds
+(`time` / `start` take RFC 3339), spans last 1ms, and trace and span IDs are hashes of the record's
+position; a span whose `parent_span_id` is another span's joins that span's trace. Attribute values
+keep their YAML types (quote `"1.2"` to keep a string). Unknown keys fail, and the
+[schema](#editor-support) completes them.
 
 ## Conditions
 

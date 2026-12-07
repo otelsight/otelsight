@@ -322,6 +322,7 @@ func (*builder) log(i int, l CompactLog, lr plog.LogRecord) error {
 func (b *builder) spans() (Data, error) {
 	td := ptrace.NewTraces()
 	byRes := map[string]ptrace.ScopeSpans{}
+	traces := spanTraces(b.c.Spans)
 	for i := range b.c.Spans {
 		s := &b.c.Spans[i]
 		res, key := b.resource(s.Resource)
@@ -337,14 +338,62 @@ func (b *builder) spans() (Data, error) {
 			}
 			byRes[key] = ss
 		}
-		if err := span(i, *s, ss.Spans().AppendEmpty()); err != nil {
+		if err := span(i, *s, traces[i], ss.Spans().AppendEmpty()); err != nil {
 			return Data{}, fmt.Errorf("spans[%d]: %w", i, err)
 		}
 	}
 	return Data{Signal: Traces, Traces: td}, nil
 }
 
-func span(i int, s CompactSpan, sp ptrace.Span) error {
+// spanTraces gives each span without a trace_id the trace of its parent,
+// when the parent is a span of the fixture, up the chain: a parent_span_id
+// links spans into one trace. A span whose parents leave the fixture ends at
+// the last one in it; a span in a cycle of parents keeps a trace of its own.
+// Empty: the span's own.
+func spanTraces(spans []CompactSpan) []string {
+	byID := map[pcommon.SpanID]int{}
+	for i := range spans {
+		if id, err := spanID(spans[i].SpanID, fmt.Sprintf("span/%d", i)); err == nil {
+			byID[id] = i
+		}
+	}
+	parent := func(i int) (int, bool) {
+		if spans[i].ParentSpanID == "" {
+			return 0, false
+		}
+		pid, err := spanID(spans[i].ParentSpanID, "")
+		p, ok := byID[pid]
+		return p, err == nil && ok
+	}
+	out := make([]string, len(spans))
+	for i := range spans {
+		seen := map[int]bool{i: true}
+		at, cycle := i, false
+		for spans[at].TraceID == "" {
+			p, ok := parent(at)
+			if !ok {
+				break
+			}
+			if seen[p] {
+				cycle = true
+				break
+			}
+			seen[p] = true
+			at = p
+		}
+		switch {
+		case at == i || cycle:
+		case spans[at].TraceID != "":
+			out[i] = spans[at].TraceID
+		default:
+			id, _ := traceID("", fmt.Sprintf("span/%d", at))
+			out[i] = id.String()
+		}
+	}
+	return out
+}
+
+func span(i int, s CompactSpan, inherited string, sp ptrace.Span) error {
 	sp.SetName(s.Name)
 	kind, ok := spanKinds[strings.ToLower(s.Kind)]
 	if !ok {
@@ -369,6 +418,9 @@ func span(i int, s CompactSpan, sp ptrace.Span) error {
 	}
 	sp.SetStartTimestamp(start)
 	sp.SetEndTimestamp(start + pcommon.Timestamp(d.Nanoseconds()))
+	if s.TraceID == "" {
+		s.TraceID = inherited
+	}
 	tid, err := traceID(s.TraceID, fmt.Sprintf("span/%d", i))
 	if err != nil {
 		return err
