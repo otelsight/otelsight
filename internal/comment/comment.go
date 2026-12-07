@@ -12,6 +12,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 )
 
 // Behaviors: how an existing comment is replaced.
@@ -40,6 +41,7 @@ type Platform interface {
 	Delete(ctx context.Context, c Comment) error
 	Hide(ctx context.Context, c Comment) error
 	CanHide() bool
+	Limit() int // the longest comment the platform takes, in characters
 }
 
 // Marker is the first line of a report, when it is an HTML comment: the
@@ -58,6 +60,10 @@ func Post(ctx context.Context, p Platform, body, behavior string, log io.Writer)
 	marker, err := Marker(body)
 	if err != nil {
 		return err
+	}
+	body, cut := fit(body, p.Limit())
+	if cut {
+		fmt.Fprintf(log, "cut the report to %d characters, the platform's limit\n", p.Limit())
 	}
 	switch behavior {
 	case Update, New, DeleteAndNew:
@@ -109,6 +115,42 @@ func Post(ctx context.Context, p Platform, body, behavior string, log io.Writer)
 	}
 	fmt.Fprintln(log, "posted a comment")
 	return nil
+}
+
+const cutNote = "\n> [!NOTE]\n> The report is longer than a comment can be (%d characters): it is cut here. " +
+	"The full report is the file otelsight comment posted.\n"
+
+// fit cuts body to at most limit characters on a line boundary, closes the
+// code fence and the <details> blocks left open, and adds a note. The
+// marker line stays first, so the comment is still found. A body that fits
+// is returned as is.
+func fit(body string, limit int) (string, bool) {
+	if utf8.RuneCountInString(body) <= limit {
+		return body, false
+	}
+	note := fmt.Sprintf(cutNote, limit)
+	var b strings.Builder
+	n, fence, details := 0, false, 0
+	for _, line := range strings.SplitAfter(body, "\n") {
+		nextFence := fence != strings.HasPrefix(strings.TrimSpace(line), "```")
+		nextDetails := details + strings.Count(line, "<details") - strings.Count(line, "</details>")
+		size := utf8.RuneCountInString(line)
+		if n+size+utf8.RuneCountInString(closers(nextFence, nextDetails)+note) > limit {
+			break
+		}
+		b.WriteString(line)
+		n, fence, details = n+size, nextFence, nextDetails
+	}
+	return b.String() + closers(fence, details) + note, true
+}
+
+// closers closes an open code fence and open <details> blocks.
+func closers(fence bool, details int) string {
+	s := ""
+	if fence {
+		s = "```\n"
+	}
+	return s + strings.Repeat("\n</details>\n", max(details, 0))
 }
 
 // client calls a JSON REST API with one auth header.

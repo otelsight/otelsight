@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"unicode/utf8"
 )
 
 // fake is an in-memory GitHub issue comments API, GitHub GraphQL and GitLab
@@ -256,5 +257,51 @@ func TestAPIMessage(t *testing.T) {
 func TestMarker(t *testing.T) {
 	if m, err := Marker("<!-- otelsight-upgrade -->\n### x"); err != nil || m != "<!-- otelsight-upgrade -->" {
 		t.Errorf("Marker = %q, %v", m, err)
+	}
+}
+
+// A report longer than the limit is cut on a line, with its fence and
+// <details> closed and a note; one that fits is left alone.
+func TestFit(t *testing.T) {
+	if got, cut := fit(report, 200); cut || got != report {
+		t.Errorf("fit(short) = %q, %v", got, cut)
+	}
+	long := "<!-- otelsight-diff -->\n### otelsight diff\n\n<details><summary>tests</summary>\n\n```text\n" +
+		strings.Repeat("résumé line\n", 100) + "```\n\n</details>\n"
+	got, cut := fit(long, 400)
+	switch {
+	case !cut:
+		t.Fatal("not cut")
+	case utf8.RuneCountInString(got) > 400:
+		t.Errorf("%d characters, want at most 400", utf8.RuneCountInString(got))
+	case !utf8.ValidString(got):
+		t.Error("cut inside a character")
+	case !strings.HasPrefix(got, "<!-- otelsight-diff -->\n"):
+		t.Error("marker lost")
+	case strings.Count(got, "```")%2 != 0:
+		t.Errorf("code fence left open:\n%s", got)
+	case strings.Count(got, "<details>") != strings.Count(got, "</details>"):
+		t.Errorf("<details> left open:\n%s", got)
+	case !strings.HasSuffix(got, "is cut here. The full report is the file otelsight comment posted.\n"):
+		t.Errorf("no note:\n%s", got)
+	}
+}
+
+// GitHub refuses a comment over 65,536 characters: the report is cut to fit.
+func TestGitHubLimit(t *testing.T) {
+	f := &fake{token: "s3cret"}
+	srv := httptest.NewServer(f.handler(t))
+	defer srv.Close()
+	var log bytes.Buffer
+	body := report + strings.Repeat("x\n", 35000)
+	if err := Post(t.Context(), NewGitHub(srv.Client(), srv.URL+"/", "", "o/r", 7, "s3cret"), body, Update, &log); err != nil {
+		t.Fatal(err)
+	}
+	posted, _ := f.comments[0]["body"].(string)
+	if n := utf8.RuneCountInString(posted); n > 65536 || !strings.Contains(posted, "is cut here") {
+		t.Errorf("posted %d characters", n)
+	}
+	if !strings.Contains(log.String(), "cut the report to 65536 characters") {
+		t.Errorf("log = %q", log.String())
 	}
 }

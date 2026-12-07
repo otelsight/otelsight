@@ -14,7 +14,8 @@ description: "The otelsight GitHub Action tests OpenTelemetry Collector config c
 3. writes the report with `otelsight report`: the diff of `config` between the PR base and head on
    `fixtures`, a collapsed result block per file of `test-files`, and the PII scan;
 4. posts it with `otelsight comment github`. With the default `behavior: update` it edits the comment
-   that starts with `<!-- otelsight-diff -->`, so a PR never gets a second one;
+   that starts with `<!-- otelsight-diff -->`, so a PR never gets a second one. A report longer
+   than GitHub's 65,536 characters is cut, with a note; the `report` output has all of it;
 5. fails the step if a `fail-on` rule triggered or a test failed (after commenting).
 
 The same two commands run in any CI; on GitLab, see [GitLab](gitlab.md).

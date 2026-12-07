@@ -29,7 +29,8 @@ triggers or a test fails.
 
 The job runs on `merge_request_event` pipelines, fetches the whole history (`GIT_DEPTH: 0`, for
 `git show` of the base config) and diffs against `$CI_MERGE_REQUEST_DIFF_BASE_SHA`. The report is
-also kept as a job artifact (`otelsight-report.md`).
+also kept as a job artifact (`otelsight-report.md`), whole even when the note is cut to GitLab's
+limit of 1,000,000 characters.
 
 ## Inputs
 

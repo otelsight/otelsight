@@ -70,6 +70,9 @@ func (g *GitLab) Delete(ctx context.Context, c Comment) error {
 // CanHide is false: GitLab cannot minimize a note.
 func (*GitLab) CanHide() bool { return false }
 
+// Limit is the longest comment GitLab takes, in characters.
+func (*GitLab) Limit() int { return 1000000 }
+
 // Hide is not supported on GitLab; Post never calls it there.
 func (*GitLab) Hide(context.Context, Comment) error {
 	return fmt.Errorf("gitlab cannot hide notes")
