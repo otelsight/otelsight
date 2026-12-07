@@ -65,8 +65,9 @@ Redaction runs **before** anything is written: raw payloads stay in memory, and 
 counts and bytes only. What is applied:
 
 - **Built-in rules** (unless `--no-default-redact`): values of keys like `password`, `secret`,
-  `token`, `authorization`, `cookie`, `api_key`; emails; bearer tokens and JWTs; card numbers (Luhn
-  checked, so order IDs stay); URL query values (`?user=[REDACTED]`, the shape stays); IPv4 and IPv6.
+  `authorization`, `cookie`, `api_key` and keys ending in `token` (not token counts); emails; bearer
+  tokens and JWTs; card numbers (Luhn checked, so order IDs stay); URL query values
+  (`?user=[REDACTED]`, the shape stays); IPv4 and IPv6.
 - **Your rules**: `--redact key:user.email`, `--redact regex:<pattern>`, and `--redact hash:user.id`
   for values whose cardinality you want to keep.
 - **Keyed hashes**: hash rules are HMAC-SHA256 keyed by `$OTELSIGHT_HASH_KEY`. Without the key they

@@ -31,8 +31,9 @@ messages do not say which signal they hold.
     and cardinality survive;
   - `regex:<pattern>` replaces matches inside string values and bodies with `"[REDACTED]"`.
 - Default redaction runs after your rules unless `--no-default-redact`: the values of keys like
-  `password`, `secret`, `token`, `authorization`, `cookie` and `api_key`; emails, bearer tokens and
-  JWTs, card numbers (Luhn checked), URL query values, IPv4 and IPv6 addresses.
+  `password`, `secret`, `authorization`, `cookie` and `api_key`, and keys ending in `token` (not
+  token counts like `gen_ai.usage.input_tokens`); emails, bearer tokens and JWTs, card numbers
+  (Luhn checked), URL query values, IPv4 and IPv6 addresses.
 - `--keep-keys` / `--keep-keys-from` keep only attributes whose key matches a pattern (`k8s.*`).
 - `--redact-config` reads rules, `default_rules` and `keep_keys` from a team policy file. All the
   details: [personal data](getting-real-telemetry.md#personal-data).

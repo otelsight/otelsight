@@ -58,7 +58,7 @@ func ParseRule(s string) (Rule, error) {
 // and IPv6 addresses.
 func DefaultRules() []Rule {
 	return []Rule{
-		{Name: "default:sensitive-key", KeyRe: regexp.MustCompile(`(?i)(password|secret|token|authorization|cookie|api[_.-]?key)`)},
+		{Name: "default:sensitive-key", KeyRe: regexp.MustCompile(`(?i)(password|secret|token$|authorization|cookie|api[_.-]?key)`)},
 		{Name: "default:email", Re: regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)},
 		{Name: "default:bearer", Re: regexp.MustCompile(`(?i)bearer\s+[A-Za-z0-9\-._~+/]+=*`)},
 		{Name: "default:jwt", Re: regexp.MustCompile(`\beyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+`)},

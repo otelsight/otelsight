@@ -314,3 +314,18 @@ func TestSpanText(t *testing.T) {
 		t.Errorf("names lost their text:\n%s", b)
 	}
 }
+
+// Keys ending in token hold secrets; token counts and types do not.
+func TestSensitiveKey(t *testing.T) {
+	re := DefaultRules()[0].KeyRe
+	for _, k := range []string{"password", "db.password", "token", "access_token", "X-Auth-Token", "csrftoken", "http.request.header.authorization", "api_key"} {
+		if !re.MatchString(k) {
+			t.Errorf("%s: not redacted", k)
+		}
+	}
+	for _, k := range []string{"gen_ai.usage.input_tokens", "gen_ai.usage.output_tokens", "gen_ai.request.max_tokens", "gen_ai.token.type", "llm.token_count.prompt"} {
+		if re.MatchString(k) {
+			t.Errorf("%s: redacted", k)
+		}
+	}
+}
