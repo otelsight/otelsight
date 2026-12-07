@@ -205,3 +205,27 @@ func TestReadFileCompact(t *testing.T) {
 		t.Error("IsCompact")
 	}
 }
+
+// A metric's attributes go on every point; a point's own win.
+func TestCompactMetricAttributes(t *testing.T) {
+	got := compactJSON(t, `
+metrics:
+  - name: requests
+    type: sum
+    attributes: {job: api, route: /}
+    points: [{value: 1}, {value: 2, attributes: {route: /checkout}}]
+  - name: latency
+    type: histogram
+    attributes: {job: api}
+    points: [{count: 1, bounds: [], buckets: [1]}]
+`)
+	for _, s := range []string{
+		`{"attributes":[{"key":"job","value":{"stringValue":"api"}},{"key":"route","value":{"stringValue":"/"}}]`,
+		`{"attributes":[{"key":"job","value":{"stringValue":"api"}},{"key":"route","value":{"stringValue":"/checkout"}}]`,
+		`"name":"latency","histogram":{"dataPoints":[{"attributes":[{"key":"job","value":{"stringValue":"api"}}]`,
+	} {
+		if !strings.Contains(got, s) {
+			t.Errorf("missing %s in\n%s", s, got)
+		}
+	}
+}

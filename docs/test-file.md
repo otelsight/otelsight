@@ -67,8 +67,8 @@ metrics:
     points: [ { count: 3, sum: 0.6, bounds: [0.1, 0.5], buckets: [1, 1, 1] } ]
 ```
 
-Left out fields are derived, so the same file always gives the same data: record `i` is at
-`2025-01-01T00:00:00Z` plus `i` seconds (`time` / `start` take RFC 3339), spans last 1ms, and trace and
+A metric's `attributes` go on every point (a point's own win). Left out fields are derived, so the
+same file always gives the same data: record `i` is at `2025-01-01T00:00:00Z` plus `i` seconds (`time` / `start` take RFC 3339), spans last 1ms, and trace and
 span IDs are hashes of the record's position. Attribute values keep their YAML types (quote `"1.2"`
 to keep a string). Unknown keys fail, and the [schema](#editor-support) completes them.
 

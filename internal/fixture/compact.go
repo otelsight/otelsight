@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -91,7 +92,7 @@ type CompactMetric struct {
 	Temporality string         `yaml:"temporality"` // cumulative (default) or delta, for sum and histogram
 	Monotonic   *bool          `yaml:"monotonic"`   // sum only, default true
 	Value       any            `yaml:"value"`       // shorthand for one point
-	Attributes  map[string]any `yaml:"attributes"`  // of that point
+	Attributes  map[string]any `yaml:"attributes"`  // of every point
 	Points      []CompactPoint `yaml:"points"`
 	Resource    map[string]any `yaml:"resource"`
 }
@@ -415,9 +416,17 @@ func metric(c CompactMetric, m pmetric.Metric) error {
 	m.SetName(c.Name)
 	m.SetUnit(c.Unit)
 	m.SetDescription(c.Description)
-	points := c.Points
+	points := slices.Clone(c.Points)
 	if c.Value != nil || len(points) == 0 {
-		points = append([]CompactPoint{{Value: c.Value, Attributes: c.Attributes}}, points...)
+		points = append([]CompactPoint{{Value: c.Value}}, points...)
+	}
+	// The metric's attributes go on every point; a point's own win.
+	if len(c.Attributes) > 0 {
+		for i := range points {
+			attrs := maps.Clone(c.Attributes)
+			maps.Copy(attrs, points[i].Attributes)
+			points[i].Attributes = attrs
+		}
 	}
 	temp, err := temporality(c.Temporality)
 	if err != nil {
