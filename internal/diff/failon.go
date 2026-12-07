@@ -98,8 +98,8 @@ func ParseRules(s string) ([]Rule, error) {
 				return nil, fmt.Errorf("--fail-on %q: want %s>N%% (or >$N for cost rules)", part, name)
 			}
 			n, err := strconv.ParseFloat(num, 64)
-			if err != nil || n < 0 {
-				return nil, fmt.Errorf("--fail-on %q: %q is not a non-negative number", part, num)
+			if err != nil || !(n >= 0) || math.IsInf(n, 0) {
+				return nil, fmt.Errorf("--fail-on %q: %q is not a finite, non-negative number", part, num)
 			}
 			r.Threshold, r.Dollars = n, dollars
 		}

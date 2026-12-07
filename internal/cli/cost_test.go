@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -57,9 +58,33 @@ func TestExporterPrices(t *testing.T) {
 		{"a=series:1/many:0.5", `series: tier "many:0.5"`},
 		{"a=series:1/-5:0.5", `tier "-5:0.5"`},
 		{"a=cpu:1", `unknown part "cpu"`},
+		{"a=NaN", `a: "NaN"`},
+		{"a=ingest:Inf", "ingest"},
+		{"a=storage:1,retention:Infd", `retention "Infd"`},
+		{"a=series:1/Inf:0.5", `tier "Inf:0.5"`},
 	} {
 		if _, err := exporterPrices([]string{tc.in}); err == nil || !strings.Contains(err.Error(), tc.err) {
 			t.Errorf("%s: %v, want %q", tc.in, err, tc.err)
 		}
+	}
+}
+
+// Prices and volumes are finite and non-negative: NaN or Inf would break
+// every cost and the JSON report, and a negative one turn the model off.
+func TestDiffBadNumbers(t *testing.T) {
+	dir := example(t)
+	common := []string{
+		"diff", "--config", filepath.Join(dir, "collector.yaml"), "--base-config", filepath.Join(dir, "collector.yaml"),
+		"--fixtures", filepath.Join(dir, "fixtures", "*.otlp.json"), "--format", "json",
+	}
+	for _, tc := range [][]string{
+		{"--cost-per-gb", "Inf"},
+		{"--cost-per-gb", "NaN"},
+		{"--cost-per-gb", "-1"},
+		{"--volume-factor", "NaN"},
+		{"--volume-factor", "-2"},
+		{"--volume-factor", "Inf"},
+	} {
+		otelsight(t, append(append([]string{}, common...), tc...)...).want(t, 2, tc[0], "want a finite, non-negative number")
 	}
 }

@@ -282,7 +282,7 @@ func TestParseRules(t *testing.T) {
 	if got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
-	for _, bad := range []string{"bogus", "drop>30", "drop>x%", "drop>-1%", "nope>1%", "drop>$5", "cardinality>1%", "cost-up", "cost-up>$x"} {
+	for _, bad := range []string{"bogus", "drop>30", "drop>x%", "drop>-1%", "nope>1%", "drop>$5", "cardinality>1%", "cost-up", "cost-up>$x", "drop>NaN%", "drop>Inf%", "cost-up>$Inf"} {
 		if _, err := ParseRules(bad); err == nil {
 			t.Errorf("ParseRules(%q) accepted", bad)
 		}
@@ -434,8 +434,13 @@ func TestMarkdown(t *testing.T) {
 	if (&Report{Title: "otelsight upgrade"}).Marker() != "<!-- otelsight-upgrade -->" {
 		t.Error("marker")
 	}
-	if !strings.Contains(rep.JSON(), `"pipeline": "logs/app"`) || !strings.Contains(rep.JSON(), `"failed_rules"`) {
-		t.Error("json")
+	if js, err := rep.JSON(); err != nil || !strings.Contains(js, `"pipeline": "logs/app"`) || !strings.Contains(js, `"failed_rules"`) {
+		t.Errorf("json: %v", err)
+	}
+	// A value JSON cannot hold is an error, not an empty report.
+	nan := &Report{Pipelines: []Pipeline{{Name: "logs/app", Head: Side{Cost: math.NaN()}}}}
+	if js, err := nan.JSON(); err == nil || js != "" {
+		t.Errorf("NaN cost: %q %v", js, err)
 	}
 }
 

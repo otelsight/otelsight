@@ -91,7 +91,10 @@ func TestReviewRisks(t *testing.T) {
 	if strings.Join(texts, "\n") != strings.Join(want, "\n") {
 		t.Errorf("got:\n%s", strings.Join(texts, "\n"))
 	}
-	js := r.JSON()
+	js, err := r.JSON()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !strings.Contains(js, `"severity": "risk"`) || !strings.Contains(js, `"kind": "unmatched"`) || !strings.Contains(js, `"unmatched_conditions"`) {
 		t.Errorf("json:\n%s", js)
 	}

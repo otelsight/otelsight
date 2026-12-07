@@ -67,6 +67,14 @@ func doDiff(cmd *cobra.Command, f diffFlags) error {
 	case f.format != "text" && f.format != "markdown" && f.format != "json":
 		return usage(fmt.Errorf("--format %q: want text, markdown or json", f.format))
 	}
+	for _, n := range []struct {
+		flag string
+		v    float64
+	}{{"--cost-per-gb", f.costPerGB}, {"--volume-factor", f.volumeFactor}} {
+		if !nonNegative(n.v) {
+			return usage(fmt.Errorf("%s %v: want a finite, non-negative number", n.flag, n.v))
+		}
+	}
 	rules, err := diff.ParseRules(f.failOn)
 	if err != nil {
 		return usage(err)
@@ -143,8 +151,15 @@ func doDiff(cmd *cobra.Command, f diffFlags) error {
 // also writes the JSON report there.
 func report(cmd *cobra.Command, rep *diff.Report, format string, rules []diff.Rule, jsonOut string) error {
 	failedRules := rep.Apply(rules)
+	var js string
+	if jsonOut != "" || format == "json" {
+		var err error
+		if js, err = rep.JSON(); err != nil {
+			return usage(err)
+		}
+	}
 	if jsonOut != "" {
-		if err := os.WriteFile(jsonOut, []byte(rep.JSON()), 0o600); err != nil {
+		if err := os.WriteFile(jsonOut, []byte(js), 0o600); err != nil {
 			return usage(err)
 		}
 	}
@@ -153,7 +168,7 @@ func report(cmd *cobra.Command, rep *diff.Report, format string, rules []diff.Ru
 	case "markdown":
 		fmt.Fprint(out, rep.Markdown())
 	case "json":
-		fmt.Fprint(out, rep.JSON())
+		fmt.Fprint(out, js)
 	default:
 		fmt.Fprint(out, rep.Text())
 	}

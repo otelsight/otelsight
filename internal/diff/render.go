@@ -68,11 +68,15 @@ func sign(v float64) string {
 }
 
 // JSON renders the report as indented JSON, with the findings in plain text.
-func (r *Report) JSON() string {
+// It fails on a value JSON cannot hold, like a NaN cost.
+func (r *Report) JSON() (string, error) {
 	out := *r
 	out.Findings = r.review("", "", "->")
-	b, _ := json.MarshalIndent(out, "", "  ") // the report only holds plain values
-	return string(b) + "\n"
+	b, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		return "", fmt.Errorf("json report: %w", err)
+	}
+	return string(b) + "\n", nil
 }
 
 // Text renders the report for a terminal.

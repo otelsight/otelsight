@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -179,10 +180,14 @@ func parseRate(s string, limit func(string) (float64, error)) (diff.Rate, error)
 	return append(r, diff.Tier{Price: price}), nil
 }
 
+// nonNegative reports whether v is a finite number of at least 0: NaN and
+// infinities, which strconv accepts, are not prices, counts or durations.
+func nonNegative(v float64) bool { return v >= 0 && !math.IsInf(v, 0) }
+
 // money parses a non-negative price, with an optional $.
 func money(s string) (float64, error) {
 	v, err := strconv.ParseFloat(strings.TrimPrefix(strings.TrimSpace(s), "$"), 64)
-	if err != nil || v < 0 {
+	if err != nil || !nonNegative(v) {
 		return 0, fmt.Errorf("price %q: want a number, like 0.30", s)
 	}
 	return v, nil
@@ -198,7 +203,7 @@ func count(s string) (float64, error) {
 		}
 	}
 	v, err := strconv.ParseFloat(t, 64)
-	if err != nil || v <= 0 {
+	if err != nil || !nonNegative(v) || v == 0 {
 		return 0, fmt.Errorf("count %q: want a positive number, like 10k or 1M", s)
 	}
 	return v * mult, nil
@@ -207,7 +212,7 @@ func count(s string) (float64, error) {
 // retention parses how long storage keeps data, in hours: 30d, 720h, 1h30m.
 func retention(s string) (float64, error) {
 	if d, ok := strings.CutSuffix(s, "d"); ok {
-		if v, err := strconv.ParseFloat(d, 64); err == nil && v > 0 {
+		if v, err := strconv.ParseFloat(d, 64); err == nil && nonNegative(v) && v > 0 {
 			return v * 24, nil
 		}
 	}
