@@ -109,3 +109,32 @@ func TestSettingsEmptyValues(t *testing.T) {
 			want(t, 2, "--config and --fixtures are required")
 	}
 }
+
+// Files the settings file names for comment and diff are the settings
+// file's, wherever otelsight runs.
+func TestSettingsRelativePaths(t *testing.T) {
+	t.Setenv(SettingsEnv, "")
+	for _, k := range []string{"GITHUB_TOKEN", "GH_TOKEN", "GITHUB_REPOSITORY", "GITHUB_EVENT_PATH"} {
+		t.Setenv(k, "")
+	}
+	dir := example(t)
+	if err := os.Mkdir(filepath.Join(dir, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(dir, SettingsFile), "comment: {path: report.md}\n"+
+		"diff: {json-out: out.json, base-config: collector.yaml, fixtures: fixtures/*.otlp.json}\n")
+	write(t, filepath.Join(dir, "report.md"), "<!-- otelsight-diff -->\n")
+	sub := filepath.Join(dir, "deep", "er")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	chdir(t, sub)
+	otelsight(t, "comment", "github").want(t, 2, "set $GITHUB_TOKEN")
+	otelsight(t, "diff", "--config", filepath.Join(dir, "collector.yaml")).want(t, 0)
+	if _, err := os.Stat(filepath.Join(dir, "out.json")); err != nil {
+		t.Errorf("--json-out not next to the settings file: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(sub, "out.json")); err == nil {
+		t.Error("--json-out written in the working directory")
+	}
+}
