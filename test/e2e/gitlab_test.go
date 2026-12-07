@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -130,6 +131,25 @@ func TestGitLabTemplate(t *testing.T) {
 		t.Errorf("job output:\n%s", out)
 	}
 	report := read(t, filepath.Join(repo, "otelsight-report.md"))
+
+	// Without GITLAB_TOKEN the job fails in the project itself (a setup
+	// error), and skips the note for a fork's merge request, where the parent's
+	// variables are missing: the exit code is then the report's.
+	for _, tc := range []struct {
+		source, want string
+		code         int
+	}{
+		{"42", "set $GITLAB_TOKEN", 2},
+		{"77", "merge request from a fork, no GITLAB_TOKEN", 1},
+	} {
+		cmd = exec.Command("sh", "-c", tpl.Script)
+		cmd.Dir = repo
+		cmd.Env = append(slices.Clip(env), "GITLAB_TOKEN=", "CI_MERGE_REQUEST_PROJECT_ID=42", "CI_MERGE_REQUEST_SOURCE_PROJECT_ID="+tc.source)
+		out, err = cmd.CombinedOutput()
+		if ee, ok := errors.AsType[*exec.ExitError](err); !ok || ee.ExitCode() != tc.code || !strings.Contains(string(out), tc.want) {
+			t.Errorf("job without a token, source project %s: %v, want exit %d and %q\n%s", tc.source, err, tc.code, tc.want, out)
+		}
+	}
 	mu.Lock()
 	defer mu.Unlock()
 	if len(notes) != 1 || notes[0] != report {

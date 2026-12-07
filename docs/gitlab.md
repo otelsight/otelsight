@@ -73,4 +73,5 @@ otelsight comment gitlab --path otelsight-report.md
 
 - GitLab cannot hide a note, so there is no `hide-and-new`.
 - Fork merge requests run in the fork's project by default, without the parent's variables: the
-  job then has no `GITLAB_TOKEN`, and the report stays in the artifact.
+  job then has no `GITLAB_TOKEN`, skips the note and keeps the report in the artifact. In the
+  project itself, a missing `GITLAB_TOKEN` fails the job.

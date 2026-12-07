@@ -106,7 +106,12 @@ otelsight:
       rc=0
       otelsight "$@" || rc=$?
       [ "$rc" -ge 2 ] && exit "$rc"
-      if [ "$OTELSIGHT_COMMENT" = "true" ]; then
+      if [ "$OTELSIGHT_COMMENT" = "true" ] && [ -z "${GITLAB_TOKEN:-}" ] &&
+        [ "${CI_MERGE_REQUEST_SOURCE_PROJECT_ID:-}" != "${CI_MERGE_REQUEST_PROJECT_ID:-}" ]; then
+        # A fork's merge request runs without the parent's variables; in the
+        # project itself a missing token is a setup error and fails the job.
+        echo "otelsight: merge request from a fork, no GITLAB_TOKEN: no note, the report is in the job artifact"
+      elif [ "$OTELSIGHT_COMMENT" = "true" ]; then
         otelsight comment gitlab --path otelsight-report.md --behavior "$OTELSIGHT_BEHAVIOR"
       fi
       exit "$rc"
