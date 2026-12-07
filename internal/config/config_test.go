@@ -208,6 +208,12 @@ func TestParseTestFileErrors(t *testing.T) {
 		{"count bad min", test("    expect:\n      count: {min: x}\n"), "count.min must be an int"},
 		{"count unknown", test("    expect:\n      count: {least: 1}\n"), `unknown key "least" in count (allowed: min, max)`},
 		{"count empty", test("    expect:\n      count: {}\n"), "count needs min and/or max"},
+		{"expect empty", test("    expect: {}\n"), `test "t": expect checks nothing: set count, all, any or none`},
+		{"expect empty lists", test("    expect: {all: [], none: []}\n"), `test "t": expect checks nothing`},
+		{"expect empty with snapshot", test("    snapshot: s\n    expect: {}\n"), `test "t": expect checks nothing`},
+		{"count negative", test("    expect:\n      count: -1\n"), "line 7: count must be 0 or more"},
+		{"count max negative", test("    expect:\n      count: {max: -2}\n"), "count.max must be 0 or more"},
+		{"count min over max", test("    expect:\n      count: {min: 5, max: 2}\n"), "count min 5 is more than max 2"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := ParseTestFile([]byte(tc.in)); !errContains(err, tc.err) {

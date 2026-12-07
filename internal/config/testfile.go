@@ -78,6 +78,9 @@ func (c *Count) UnmarshalYAML(n *yaml.Node) error {
 		if err := n.Decode(&v); err != nil {
 			return fmt.Errorf("line %d: count is an int or {min, max}", n.Line)
 		}
+		if v < 0 {
+			return fmt.Errorf("line %d: count must be 0 or more", n.Line)
+		}
 		c.Min, c.Max = &v, &v
 		return nil
 	}
@@ -90,6 +93,9 @@ func (c *Count) UnmarshalYAML(n *yaml.Node) error {
 		if err := v.Decode(&x); err != nil {
 			return fmt.Errorf("line %d: count.%s must be an int", v.Line, k.Value)
 		}
+		if x < 0 {
+			return fmt.Errorf("line %d: count.%s must be 0 or more", v.Line, k.Value)
+		}
 		switch k.Value {
 		case "min":
 			c.Min = &x
@@ -101,6 +107,9 @@ func (c *Count) UnmarshalYAML(n *yaml.Node) error {
 	}
 	if c.Min == nil && c.Max == nil {
 		return fmt.Errorf("line %d: count needs min and/or max", n.Line)
+	}
+	if c.Min != nil && c.Max != nil && *c.Min > *c.Max {
+		return fmt.Errorf("line %d: count min %d is more than max %d: no output can pass", n.Line, *c.Min, *c.Max)
 	}
 	return nil
 }
@@ -228,6 +237,8 @@ func (f *File) validate() error {
 			return fmt.Errorf("test %q: set input or data, not both", t.Name)
 		case t.Expect == nil && t.Snapshot == "":
 			return fmt.Errorf("test %q: needs expect and/or snapshot", t.Name)
+		case t.Expect != nil && t.Expect.Count == nil && len(t.Expect.All)+len(t.Expect.Any)+len(t.Expect.None) == 0:
+			return fmt.Errorf("test %q: expect checks nothing: set count, all, any or none", t.Name)
 		}
 	}
 	return nil
