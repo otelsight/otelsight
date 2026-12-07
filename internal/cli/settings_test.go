@@ -99,3 +99,13 @@ func TestSettingsCommandSection(t *testing.T) {
 	s := write(t, filepath.Join(t.TempDir(), "s.yaml"), "run: {run: ^drops}\n")
 	otelsight(t, "run", "--settings", s, pf).want(t, 0, "2 passed")
 }
+
+// An empty value or list in the settings file sets nothing, like a missing key.
+func TestSettingsEmptyValues(t *testing.T) {
+	dir := example(t)
+	for _, v := range []string{"config: []", "config:", "fail-on:", "diff: {config: [], pipeline: []}"} {
+		s := write(t, filepath.Join(t.TempDir(), "s.yaml"), v+"\n")
+		otelsight(t, "diff", "--settings", s, "--fixtures", filepath.Join(dir, "fixtures", "*.otlp.json")).
+			want(t, 2, "--config and --fixtures are required")
+	}
+}

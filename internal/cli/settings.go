@@ -112,6 +112,9 @@ func applySettings(cmd *cobra.Command, path string) error {
 			}
 		}
 		vals := values(v)
+		if len(vals) == 0 {
+			return // an empty value or list sets nothing, like a missing key
+		}
 		single := f.Value.Type() != "stringSlice" && f.Value.Type() != "stringArray"
 		if f.Name == "config" && single && (len(vals) > 1 || strings.ContainsAny(vals[0], "*?[")) {
 			errs = append(errs, fmt.Errorf("config: several configs are for otelsight report (the Action, the GitLab include): pass --config to pick one"))
@@ -135,8 +138,12 @@ func applySettings(cmd *cobra.Command, path string) error {
 	return nil
 }
 
-// values renders a YAML value as flag arguments: a list gives one per item.
+// values renders a YAML value as flag arguments: a list gives one per item,
+// an empty value none.
 func values(v any) []string {
+	if v == nil {
+		return nil
+	}
 	if l, ok := v.([]any); ok {
 		out := make([]string, len(l))
 		for i, x := range l {
