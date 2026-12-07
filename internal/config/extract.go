@@ -86,7 +86,10 @@ func extract(b []byte, selector string) (candidate, error) {
 	if len(docs) == 1 && selector == "" && plain(docs[0]) {
 		return candidate{}, nil
 	}
-	found, _ := extractAll(b) // decoded above
+	found, err := extractAll(b)
+	if err != nil {
+		return candidate{}, err
+	}
 	var picked []candidate
 	var names []string
 	for _, c := range found {
@@ -118,7 +121,7 @@ func plain(d map[string]any) bool {
 	if isConfig(d) {
 		return true
 	}
-	if d["kind"] != nil || len(candidates(d)) > 0 {
+	if cs, err := candidates(d); d["kind"] != nil || err != nil || len(cs) > 0 {
 		return false
 	}
 	for _, k := range []string{"service", "receivers", "processors", "exporters", "connectors", "extensions"} {
@@ -139,7 +142,7 @@ func isConfig(d map[string]any) bool {
 	return ok
 }
 
-func candidates(d map[string]any) []candidate {
+func candidates(d map[string]any) ([]candidate, error) {
 	meta, _ := d["metadata"].(map[string]any)
 	name, _ := meta["name"].(string)
 	ns, _ := meta["namespace"].(string)
@@ -154,23 +157,25 @@ func candidates(d map[string]any) []candidate {
 				out = append(out, candidate{name: name, base: name, ns: ns, key: key, kind: KindConfigMap, source: fmt.Sprintf("ConfigMap %s, key %s", name, key), config: cfg})
 			}
 		}
-		return out
+		return out, nil
 	case "OpenTelemetryCollector":
 		spec, _ := d["spec"].(map[string]any)
 		cfg, _ := spec["config"].(map[string]any)
 		if text, ok := spec["config"].(string); ok { // v1alpha1: the config as a string
-			_ = yaml.Unmarshal([]byte(text), &cfg)
+			if err := yaml.Unmarshal([]byte(text), &cfg); err != nil {
+				return nil, fmt.Errorf("OpenTelemetryCollector %s: spec.config: %w", name, err)
+			}
 		}
 		if cfg != nil && isConfig(cfg) {
-			return []candidate{{name: name, base: name, ns: ns, kind: KindOperator, source: "OpenTelemetryCollector " + name, config: cfg}}
+			return []candidate{{name: name, base: name, ns: ns, kind: KindOperator, source: "OpenTelemetryCollector " + name, config: cfg}}, nil
 		}
-		return nil
+		return nil, nil
 	}
 	if alt, ok := d["alternateConfig"].(map[string]any); ok && isConfig(alt) {
-		return []candidate{{name: "alternateConfig", base: "alternateConfig", kind: KindHelmAlt, source: "Helm values alternateConfig", config: alt}}
+		return []candidate{{name: "alternateConfig", base: "alternateConfig", kind: KindHelmAlt, source: "Helm values alternateConfig", config: alt}}, nil
 	}
 	if cfg, ok := d["config"].(map[string]any); ok && isConfig(cfg) {
-		return []candidate{{name: "config", base: "config", kind: KindHelmConfig, source: "Helm values config, with the chart's default memory_limiter and batch", config: withChartDefaults(cfg)}}
+		return []candidate{{name: "config", base: "config", kind: KindHelmConfig, source: "Helm values config, with the chart's default memory_limiter and batch", config: withChartDefaults(cfg)}}, nil
 	}
 	collectors, _ := d["collectors"].(map[string]any)
 	var out []candidate
@@ -180,7 +185,7 @@ func candidates(d map[string]any) []candidate {
 			out = append(out, candidate{name: key, base: key, kind: KindHelmCollector, source: "Helm values collectors." + key + ".config", config: cfg})
 		}
 	}
-	return out
+	return out, nil
 }
 
 // withChartDefaults adds the chart's default processors and debug exporter
@@ -272,7 +277,11 @@ func extractAll(b []byte) ([]candidate, error) {
 			return nil, err
 		}
 		if d != nil {
-			found = append(found, candidates(d)...)
+			cs, err := candidates(d)
+			if err != nil {
+				return nil, err
+			}
+			found = append(found, cs...)
 		}
 	}
 }

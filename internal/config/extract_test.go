@@ -106,6 +106,8 @@ metadata: {name: svc}
 		{"mode: deployment", "", "", "no Collector config found"},
 		{"", "", "", "no Collector config found"},
 		{"a: [", "", "", "yaml"},
+		// A v1alpha1 config string that is not YAML is an error, not "no config".
+		{"kind: OpenTelemetryCollector\nmetadata: {name: bad}\nspec:\n  config: |\n    receivers: {otlp: {}\n", "", "", "OpenTelemetryCollector bad: spec.config: yaml"},
 	} {
 		c, err := extract([]byte(tc.in), tc.sel)
 		switch {
