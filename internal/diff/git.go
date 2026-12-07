@@ -96,6 +96,19 @@ func BaseConfig(ctx context.Context, ref, path string) (string, func(), error) {
 	return name, cleanup, nil
 }
 
+// isUntracked reports whether the file at p, rel in the repository at root,
+// exists in the working tree but not in the git index.
+var isUntracked = func(ctx context.Context, root, rel, p string) (bool, error) {
+	if _, err := os.Stat(p); err != nil {
+		return false, nil
+	}
+	out, err := git(ctx, root, "--literal-pathspecs", "ls-files", "-z", "--", rel)
+	if err != nil {
+		return false, err
+	}
+	return len(out) == 0, nil
+}
+
 // errMissing: the path does not exist at the ref.
 var errMissing = errors.New("does not exist at the ref")
 
@@ -143,8 +156,9 @@ type baseFiles struct {
 }
 
 // includes rewrites each ${file:...} reference to a repository file into a
-// copy of that file at the ref, recursively. Files outside the repository are
-// not versioned: they stay as they are, the same on both sides.
+// copy of that file at the ref, recursively. Files outside the repository and
+// files git does not track (an ignored secret) are not versioned: they stay as
+// they are, the same on both sides.
 func (b baseFiles) includes(content []byte, depth int) ([]byte, error) {
 	if depth > maxIncludeDepth {
 		return nil, fmt.Errorf("includes nest more than %d deep", maxIncludeDepth)
@@ -171,6 +185,15 @@ func (b baseFiles) includes(content []byte, depth int) ([]byte, error) {
 			continue
 		}
 		data, err := showAt(b.ctx, b.root, b.ref, filepath.ToSlash(rel))
+		if errors.Is(err, errMissing) {
+			untracked, trackErr := isUntracked(b.ctx, b.root, filepath.ToSlash(rel), p)
+			if trackErr != nil {
+				return nil, fmt.Errorf("include %s: %w", ref, trackErr)
+			}
+			if untracked {
+				continue
+			}
+		}
 		if err != nil {
 			return nil, fmt.Errorf("include %s: %w", ref, err)
 		}

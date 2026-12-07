@@ -49,8 +49,9 @@ added. A pipeline that exists in one version only is reported as added or remove
 Everything the base reads comes from that ref too: a symlinked config is followed as the ref had it,
 and repository files it includes with `${file:path}` (relative to the working directory, as the
 Collector reads them) are taken at the ref, so a change to an included file shows in the diff. Files
-outside the repository are read as they are. `--base` needs `git` on the PATH; without it, pass the
-base as a file with `--base-config`.
+outside the repository, and files git does not track (an ignored secret), are read as they are, the
+same on both sides. `--base` needs `git` on the PATH; without it, pass the base as a file with
+`--base-config`.
 
 `--pipeline` is repeatable; the default is every logs, traces and metrics pipeline in either config.
 

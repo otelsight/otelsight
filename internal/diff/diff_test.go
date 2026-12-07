@@ -544,6 +544,18 @@ func TestBaseConfig(t *testing.T) {
 	}
 }
 
+// TestIsUntracked: a git error is returned, not read as untracked.
+func TestIsUntracked(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "x.yaml", "x: 1\n")
+	if _, err := isUntracked(t.Context(), dir, "x.yaml", filepath.Join(dir, "x.yaml")); !errContains(err, "git --literal-pathspecs ls-files") {
+		t.Errorf("outside a repository: %v", err)
+	}
+	if untracked, err := isUntracked(t.Context(), dir, "none.yaml", filepath.Join(dir, "none.yaml")); untracked || err != nil {
+		t.Errorf("missing file: %v, %v", untracked, err)
+	}
+}
+
 // TestBaseConfigAtRef: the base side follows symlinks and includes as the
 // ref had them, not as the checkout has them.
 func TestBaseConfigAtRef(t *testing.T) {
@@ -564,6 +576,14 @@ func TestBaseConfigAtRef(t *testing.T) {
 	write(t, repo, "uses-missing.yaml", "m: ${file:never.yaml}\n")
 	write(t, repo, "loop1.yaml", "l: ${file:loop2.yaml}\n")
 	write(t, repo, "loop2.yaml", "l: ${file:loop1.yaml}\n")
+	// An ignored secret is never at any ref: it is read from the working tree.
+	write(t, repo, ".gitignore", "secrets/\n")
+	if err := os.MkdirAll(filepath.Join(repo, "secrets"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, repo, "secrets/token", "token: from-the-working-tree\n")
+	write(t, repo, "uses-secret.yaml", "s: ${file:secrets/token}\n")
+	write(t, repo, "uses-added.yaml", "a: ${file:added.yaml}\n")
 	for name, target := range map[string]string{"collector.yaml": "a.yaml", "chain.yaml": "collector.yaml", "out.yaml": "../x.yaml", "self.yaml": "self.yaml"} {
 		if err := os.Symlink(target, filepath.Join(repo, name)); err != nil {
 			t.Fatal(err)
@@ -584,6 +604,9 @@ func TestBaseConfigAtRef(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(repo, "gone")); err != nil {
 		t.Fatal(err)
 	}
+	// Tracked now but not at the ref: still an error.
+	write(t, repo, "added.yaml", "added: head\n")
+	gitRun(t, repo, "add", "added.yaml")
 
 	read := func(name string) string {
 		t.Helper()
@@ -619,6 +642,9 @@ func TestBaseConfigAtRef(t *testing.T) {
 	if !strings.Contains(got, "n: inner: ${file:") {
 		t.Errorf("nested include not rewritten:\n%s", got)
 	}
+	if got := read("uses-secret.yaml"); got != "s: token: from-the-working-tree\n" {
+		t.Errorf("untracked include = %q, want the working tree's file", got)
+	}
 	if got := read("uses-gone.yaml"); got != "g: x: base\n" {
 		t.Errorf("include in a directory gone from head = %q", got)
 	}
@@ -626,6 +652,7 @@ func TestBaseConfigAtRef(t *testing.T) {
 		"out.yaml":          "out.yaml at HEAD is a symlink out of the repository (../x.yaml)",
 		"self.yaml":         "more than 40 symlinks",
 		"uses-missing.yaml": "include never.yaml: never.yaml does not exist at the ref HEAD",
+		"uses-added.yaml":   "include added.yaml: added.yaml does not exist at the ref HEAD",
 		"loop1.yaml":        "includes nest more than 10 deep",
 		"module.yaml":       "git show HEAD:module.yaml",
 	} {
