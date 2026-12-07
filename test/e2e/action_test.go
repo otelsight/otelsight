@@ -1,15 +1,19 @@
 package e2e
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
+
+	"go.yaml.in/yaml/v4"
 )
 
 func runScript(t *testing.T, dir, script string, env ...string) (string, error) {
@@ -329,5 +333,53 @@ func runtimeArch() string {
 		return "amd64"
 	default:
 		return "arm64"
+	}
+}
+
+// A pull request from a fork gets a read-only token: the comment step skips
+// with a notice instead of failing the job, as the GitLab include does.
+func TestActionForkComment(t *testing.T) {
+	type step struct {
+		Name string            `yaml:"name"`
+		Env  map[string]string `yaml:"env"`
+		Run  string            `yaml:"run"`
+	}
+	var action struct {
+		Runs struct {
+			Steps []step `yaml:"steps"`
+		} `yaml:"runs"`
+	}
+	if err := yaml.Unmarshal([]byte(read(t, filepath.Join(root, "action.yml"))), &action); err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(action.Runs.Steps, func(s step) bool { return s.Name == "Comment on the pull request" })
+	if i < 0 {
+		t.Fatal("no comment step")
+	}
+	comment := action.Runs.Steps[i]
+	if fork := comment.Env["FORK"]; !strings.Contains(fork, "github.event.pull_request.head.repo.full_name != github.repository") {
+		t.Errorf("FORK = %q, want the fork test", fork)
+	}
+	stub := filepath.Join(t.TempDir(), "otelsight")
+	if err := os.WriteFile(stub, []byte("#!/bin/sh\necho posted \"$@\"\nexit 3\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		fork, want string
+		code       int
+	}{
+		{"true", "::notice::otelsight: pull request from a fork", 0},
+		{"false", "posted comment github --path r.md --pr 7 --behavior update", 3},
+	} {
+		cmd := exec.Command("bash", "-c", comment.Run)
+		cmd.Env = append(os.Environ(), "FORK="+tc.fork, "OTELSIGHT="+stub, "REPORT=r.md", "PR=7", "BEHAVIOR=update")
+		out, err := cmd.CombinedOutput()
+		code := 0
+		if exit, ok := errors.AsType[*exec.ExitError](err); ok {
+			code = exit.ExitCode()
+		}
+		if code != tc.code || !strings.Contains(string(out), tc.want) {
+			t.Errorf("FORK=%s: exit %d, want %d; output %q, want %q", tc.fork, code, tc.code, out, tc.want)
+		}
 	}
 }
