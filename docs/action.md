@@ -82,7 +82,7 @@ Every setting can also be an input (below); an input wins over the file.
 | `summary-model` | the newest the key can use | the Claude model for the summary |
 | `anthropic-api-key` | none | Claude API key for the summary, from a secret |
 | `redact-config` | none | a redaction policy file whose rules the PII scan also applies |
-| `version` | `latest` | otelsight release to download |
+| `version` | the action's release | otelsight release to download, or `latest` for the newest |
 | `verify-provenance` | `true` | check the archive's SHA-256 against the release's `checksums.txt` (always) and its build provenance attestation with `gh attestation verify`; `false` keeps the checksum only |
 | `binary` | none | a otelsight binary to use instead (for example built in the same job) |
 | `comment` | `true` | post a PR comment |

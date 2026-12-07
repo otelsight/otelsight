@@ -187,6 +187,18 @@ func TestReleaseVersion(t *testing.T) {
 	if got := loadGitLabTemplate(t).Inputs["version"].Default; got != want {
 		t.Errorf("GitLab include version default %v, want %s", got, want)
 	}
+	// The Action pinned by tag or SHA downloads its own release, not the latest.
+	var action struct {
+		Inputs map[string]struct {
+			Default string `yaml:"default"`
+		} `yaml:"inputs"`
+	}
+	if err := yaml.Unmarshal([]byte(read(t, filepath.Join(root, "action.yml"))), &action); err != nil {
+		t.Fatal(err)
+	}
+	if got := action.Inputs["version"].Default; got != "v"+want {
+		t.Errorf("action version default %s, want v%s", got, want)
+	}
 	var config struct {
 		Packages map[string]struct {
 			ExtraFiles []struct {
@@ -225,7 +237,9 @@ func TestReleaseVersion(t *testing.T) {
 			t.Errorf("%s: no line release-please bumps", f.Path)
 		}
 	}
-	if !files["ci/gitlab/otelsight.yml"] {
-		t.Error("release-please extra-files misses ci/gitlab/otelsight.yml")
+	for _, f := range []string{"ci/gitlab/otelsight.yml", "action.yml"} {
+		if !files[f] {
+			t.Errorf("release-please extra-files misses %s", f)
+		}
 	}
 }
