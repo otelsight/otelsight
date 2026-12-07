@@ -80,6 +80,10 @@ func applySettings(cmd *cobra.Command, path string) error {
 		return fmt.Errorf("settings %s: %w", path, err)
 	}
 	section, _ := raw[cmd.Name()].(map[string]any)
+	sections := map[string]bool{}
+	for _, c := range cmd.Root().Commands() {
+		sections[c.Name()] = true
+	}
 	dir := filepath.Dir(path)
 	var errs []error
 	cmd.Flags().VisitAll(func(f *pflag.Flag) {
@@ -88,6 +92,11 @@ func applySettings(cmd *cobra.Command, path string) error {
 		}
 		v, ok := section[f.Name]
 		if !ok {
+			// A top-level key that names a command is its section, never a
+			// value: run: holds the run command's flags, not --run.
+			if sections[f.Name] {
+				return
+			}
 			if v, ok = raw[f.Name]; !ok {
 				return
 			}

@@ -87,3 +87,15 @@ func TestSettingsConfigList(t *testing.T) {
 		otelsight(t, "diff", "--settings", s, "--base", "HEAD").want(t, 2, "several configs are for otelsight report")
 	}
 }
+
+// A command section is not a top-level value of the flag with its name.
+func TestSettingsCommandSection(t *testing.T) {
+	dir := example(t)
+	pf := filepath.Join(dir, "otelsight.yaml")
+	for _, v := range []string{"run: {verbose: true}", "run:"} {
+		s := write(t, filepath.Join(t.TempDir(), "s.yaml"), v+"\n")
+		otelsight(t, "run", "--settings", s, pf).want(t, 0, "9 passed")
+	}
+	s := write(t, filepath.Join(t.TempDir(), "s.yaml"), "run: {run: ^drops}\n")
+	otelsight(t, "run", "--settings", s, pf).want(t, 0, "2 passed")
+}
