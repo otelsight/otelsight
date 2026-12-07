@@ -26,20 +26,20 @@ func errContains(err error, want string) bool {
 	return err != nil && strings.Contains(err.Error(), want)
 }
 
-func write(t *testing.T, dir, name, content string) string {
-	t.Helper()
+func write(tb testing.TB, dir, name, content string) string {
+	tb.Helper()
 	p := filepath.Join(dir, name)
 	if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	return p
 }
 
-func load(t *testing.T, yaml string) *config.Collector {
-	t.Helper()
-	c, err := config.Load(t.Context(), write(t, t.TempDir(), "c.yaml", yaml), nil)
+func load(tb testing.TB, yaml string) *config.Collector {
+	tb.Helper()
+	c, err := config.Load(tb.Context(), write(tb, tb.TempDir(), "c.yaml", yaml), nil)
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	return c
 }
@@ -53,11 +53,11 @@ func logRecords(n, distinct int, extra string) string {
 	return `{"resourceLogs":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"checkout"}}]},"scopeLogs":[{"scope":{"name":"s"},"logRecords":[` + strings.Join(recs, ",") + `]}]}]}`
 }
 
-func named(t *testing.T, name, js string) fixture.Named {
-	t.Helper()
+func named(tb testing.TB, name, js string) fixture.Named {
+	tb.Helper()
 	ps, err := fixture.Parse([]byte(js))
 	if err != nil {
-		t.Fatal(err)
+		tb.Fatal(err)
 	}
 	return fixture.Named{Name: name, Signal: ps[0].Signal, Payloads: ps}
 }

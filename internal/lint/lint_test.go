@@ -419,3 +419,22 @@ service:
 		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+func TestConditionTexts(t *testing.T) {
+	c := load(t, cfg)
+	got := ConditionTexts(c, "logs")
+	want := [][2]string{
+		{"transform", `resource.attributes["service.name"] == "checkout"`},
+		{"transform", `scope.attributes["team"] == "a"`},
+		{"transform", `attributes["url.path"] == "/p1"`},
+		{"filter/new", `attributes["http.method"] == "GET"`},
+		{"transform/parse", `ParseJSON(body)["a"] == 1`},
+		{"filter/all", `IsMatch(attributes["url.path"], "^/")`},
+	}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Errorf("got %q\nwant %q", got, want)
+	}
+	if ConditionTexts(c, "logs/missing") != nil {
+		t.Error("a missing pipeline has conditions")
+	}
+}

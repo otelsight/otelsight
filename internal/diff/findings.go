@@ -341,10 +341,15 @@ func conditions(ctx context.Context, c *config.Collector, name string, fixtures 
 
 // unmatched lists head's conditions that base lacks (by processor and text)
 // and no fixture record matches: the change the fixtures do not exercise.
+// Which conditions are new is read from the configs; only head runs, and
+// only when it has one, to count what the new conditions match.
 func unmatched(ctx context.Context, base, head *config.Collector, name string, fixtures []fixture.Named, opts Options) []Unmatched {
 	had := map[string]bool{}
-	for _, k := range conditions(ctx, base, name, fixtures, opts) {
-		had[k.component+"\x00"+k.text] = true
+	for _, k := range lint.ConditionTexts(base, name) {
+		had[k[0]+"\x00"+k[1]] = true
+	}
+	if !slices.ContainsFunc(lint.ConditionTexts(head, name), func(k [2]string) bool { return !had[k[0]+"\x00"+k[1]] }) {
+		return nil
 	}
 	var out []Unmatched
 	for _, k := range conditions(ctx, head, name, fixtures, opts) {
