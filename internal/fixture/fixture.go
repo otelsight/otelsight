@@ -80,9 +80,14 @@ func Parse(data []byte) ([]Payload, error) {
 		} else if err != nil {
 			return nil, fmt.Errorf("object %d: %w", n, err)
 		}
-		var obj map[string]any
-		if err := json.Unmarshal(raw, &obj); err != nil {
+		// The signal is in the top-level keys: leave the values undecoded.
+		var top map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &top); err != nil {
 			return nil, fmt.Errorf("object %d: %w", n, err)
+		}
+		obj := make(map[string]any, len(top))
+		for k := range top {
+			obj[k] = nil
 		}
 		sig, err := Detect(obj)
 		if err != nil {
