@@ -97,3 +97,19 @@ func TestReportPIIScan(t *testing.T) {
 		t.Errorf("a scan that cannot run reported as PII:\n%s", r.stdout)
 	}
 }
+
+// report runs diff, so the settings file's diff section reaches it as it
+// reaches otelsight diff: above the top level, below report's own section.
+func TestReportDiffSection(t *testing.T) {
+	t.Setenv(SettingsEnv, "")
+	dir := gitExample(t)
+	chdir(t, dir)
+	write(t, filepath.Join(dir, "collector.yaml"), readFile(t, filepath.Join(dir, "collector.filter-broad.yaml")))
+	head := "config: collector.yaml\nfixtures: fixtures/*.otlp.json\nfail-on: drop>99%\n"
+	settings := write(t, filepath.Join(dir, "s.yaml"), head+"diff:\n  fail-on: drop>30%\n")
+	otelsight(t, "diff", "--settings", settings, "--base", "HEAD").want(t, 1, "records out fell")
+	otelsight(t, "report", "--settings", settings, "--base", "HEAD", "--pii-check=false").want(t, 1, "records out fell")
+
+	write(t, settings, head+"diff:\n  fail-on: drop>30%\nreport:\n  fail-on: drop>99%\n")
+	otelsight(t, "report", "--settings", settings, "--base", "HEAD", "--pii-check=false").want(t, 0)
+}

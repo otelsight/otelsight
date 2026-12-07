@@ -40,7 +40,9 @@ info: settings from /src/shop/otelsight.settings.yaml
   `otelsight report`, the Action and the GitLab include: one comment, a section per config. Other
   commands take one and say so.
 - **Order:** a flag on the command line, then the command's section, then the top level, then
-  otelsight's default.
+  otelsight's default. `otelsight report` (the Action, the GitLab include) runs `otelsight diff`, so
+  the diff flags it passes on read the `diff` section after the `report` one: both commands get the
+  same rules and prices.
 - **Where otelsight looks:** `--settings <file>`, else `$OTELSIGHT_SETTINGS`, else the nearest
   `otelsight.settings.yaml` from the working directory up to the repository root.
 

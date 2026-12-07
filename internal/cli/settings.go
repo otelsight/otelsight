@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -66,7 +67,9 @@ func findSettings(explicit string) (string, error) {
 
 // applySettings sets every flag of cmd that the command line left unset
 // from the settings file: the command's own section first, then the top
-// level. Unknown keys fail, so a typo never goes unnoticed.
+// level. report runs diff, so the flags it passes on to diff also read the
+// diff section, between its own and the top level. Unknown keys fail, so a
+// typo never goes unnoticed.
 func applySettings(cmd *cobra.Command, path string) error {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -80,6 +83,10 @@ func applySettings(cmd *cobra.Command, path string) error {
 		return fmt.Errorf("settings %s: %w", path, err)
 	}
 	section, _ := raw[cmd.Name()].(map[string]any)
+	var diffSection map[string]any
+	if cmd.Name() == "report" {
+		diffSection, _ = raw["diff"].(map[string]any)
+	}
 	sections := map[string]bool{}
 	for _, c := range cmd.Root().Commands() {
 		sections[c.Name()] = true
@@ -91,6 +98,9 @@ func applySettings(cmd *cobra.Command, path string) error {
 			return
 		}
 		v, ok := section[f.Name]
+		if !ok && (f.Name == "config" || slices.Contains(reportForward, f.Name)) {
+			v, ok = diffSection[f.Name]
+		}
 		if !ok {
 			// A top-level key that names a command is its section, never a
 			// value: run: holds the run command's flags, not --run.
