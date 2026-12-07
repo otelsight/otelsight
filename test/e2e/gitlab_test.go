@@ -153,3 +153,59 @@ func gitIn(t *testing.T, dir string, args ...string) string {
 	}
 	return string(out)
 }
+
+// TestReleaseVersion: the GitLab include downloads its own release, and every
+// line release-please bumps (marked x-release-please-version, or between
+// x-release-please-start-version and x-release-please-end) names the current
+// release, so the include and the snippets that pin it never go stale.
+func TestReleaseVersion(t *testing.T) {
+	var manifest map[string]string
+	if err := json.Unmarshal([]byte(read(t, filepath.Join(root, ".release-please-manifest.json"))), &manifest); err != nil {
+		t.Fatal(err)
+	}
+	want := manifest["."]
+	if got := loadGitLabTemplate(t).Inputs["version"].Default; got != want {
+		t.Errorf("GitLab include version default %v, want %s", got, want)
+	}
+	var config struct {
+		Packages map[string]struct {
+			ExtraFiles []struct {
+				Type string `json:"type"`
+				Path string `json:"path"`
+			} `json:"extra-files"`
+		} `json:"packages"`
+	}
+	if err := json.Unmarshal([]byte(read(t, filepath.Join(root, "release-please-config.json"))), &config); err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]bool{}
+	for _, f := range config.Packages["."].ExtraFiles {
+		files[f.Path] = true
+		marked, in := 0, false
+		for i, line := range strings.Split(read(t, filepath.Join(root, f.Path)), "\n") {
+			switch {
+			case strings.Contains(line, "x-release-please-start-version"):
+				in = true
+				continue
+			case strings.Contains(line, "x-release-please-end"):
+				in = false
+				continue
+			case !in && !strings.Contains(line, "x-release-please-version"):
+				continue
+			}
+			if !regexp.MustCompile(`\d+\.\d+\.\d+`).MatchString(line) {
+				continue // a line in a block without a version
+			}
+			marked++
+			if !strings.Contains(line, want) {
+				t.Errorf("%s:%d: %q, want %s", f.Path, i+1, line, want)
+			}
+		}
+		if marked == 0 {
+			t.Errorf("%s: no line release-please bumps", f.Path)
+		}
+	}
+	if !files["ci/gitlab/otelsight.yml"] {
+		t.Error("release-please extra-files misses ci/gitlab/otelsight.yml")
+	}
+}

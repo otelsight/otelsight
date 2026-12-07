@@ -3,7 +3,7 @@
 # up to date. Include it from your .gitlab-ci.yml:
 #
 #   include:
-#     - remote: https://raw.githubusercontent.com/otelsight/otelsight/v0.1.0/ci/gitlab/otelsight.yml
+#     - remote: https://raw.githubusercontent.com/otelsight/otelsight/v0.1.2/ci/gitlab/otelsight.yml # x-release-please-version
 #       inputs:
 #         test-files: otel/otelsight.yaml
 #
@@ -15,7 +15,7 @@ spec:
   inputs:
     version:
       description: otelsight release to download (the job skips the download when otelsight is on PATH)
-      default: "0.1.0"
+      default: "0.1.2" # x-release-please-version
     stage:
       description: stage of the otelsight job
       default: test

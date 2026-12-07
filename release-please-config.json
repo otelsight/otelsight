@@ -8,7 +8,12 @@
   "packages": {
     ".": {
       "package-name": "otelsight",
-      "changelog-path": "CHANGELOG.md"
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": [
+        { "type": "generic", "path": "ci/gitlab/otelsight.yml" },
+        { "type": "generic", "path": "examples/workflows/.gitlab-ci.yml" },
+        { "type": "generic", "path": "README.md" }
+      ]
     }
   }
 }
