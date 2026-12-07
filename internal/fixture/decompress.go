@@ -21,6 +21,8 @@ var MaxDecompressed int64 = 1 << 30
 var (
 	gzipMagic = []byte{0x1f, 0x8b}
 	zstdMagic = []byte{0x28, 0xb5, 0x2f, 0xfd}
+	// utf8BOM starts text that some editors (on Windows) save as UTF-8.
+	utf8BOM = []byte{0xef, 0xbb, 0xbf}
 )
 
 // unwrap returns the JSON text of a fixture file. It accepts:
@@ -30,6 +32,7 @@ var (
 //   - the file exporter's `format: json` with `compression: zstd`: one
 //     length prefixed (4 bytes, big endian), zstd compressed message each.
 func unwrap(data []byte) ([]byte, error) {
+	data = bytes.TrimPrefix(data, utf8BOM) // a text editor's byte order mark is not JSON
 	switch {
 	case bytes.HasPrefix(data, gzipMagic):
 		r, err := gzip.NewReader(bytes.NewReader(data))

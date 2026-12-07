@@ -480,3 +480,17 @@ func TestNullEntries(t *testing.T) {
 		}
 	}
 }
+
+// Editors on Windows save UTF-8 with a byte order mark: it is not part of
+// the fixture.
+func TestReadFileBOM(t *testing.T) {
+	dir := t.TempDir()
+	for name, content := range map[string]string{
+		"bom.json": "\xef\xbb\xbf" + tracesLine,
+		"bom.yaml": "\xef\xbb\xbfspans:\n  - name: GET\n",
+	} {
+		if ps, err := ReadFile(write(t, dir, name, content)); err != nil || ps[0].Signal != Traces {
+			t.Errorf("%s: %v %v", name, ps, err)
+		}
+	}
+}
