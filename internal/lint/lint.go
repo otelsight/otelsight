@@ -7,7 +7,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -114,9 +116,25 @@ func lintPipeline(ctx context.Context, cfg *config.Collector, p config.Pipeline,
 		}
 		total := len(doc.Records())
 		present := presentKeys(doc)
+		// A transform runs its statements in order: a condition may read what
+		// an earlier one set, so its output counts too. A filter drops what
+		// its conditions match, so only its input does.
+		var after *fixture.Doc
+		if slices.ContainsFunc(conds, func(c condition) bool { return !c.filter }) {
+			a, afterErr := run(ctx, cfg, p, p.Processors[:i+1], sig, in, opts)
+			if afterErr != nil {
+				return nil, afterErr
+			}
+			after = &a
+		}
 		for _, c := range conds {
-			out = append(out, checkCondition(ctx, name, id, c, doc, total)...)
-			out = append(out, unknownAttributes(name, id, c.text, present)...)
+			known := present
+			var then *fixture.Doc
+			if !c.filter && after != nil {
+				known, then = mergeKeys(present, presentKeys(*after)), after
+			}
+			out = append(out, checkCondition(ctx, name, id, c, doc, then, total)...)
+			out = append(out, unknownAttributes(name, id, c.text, known)...)
 		}
 	}
 	doc, err := run(ctx, cfg, p, p.Processors, sig, in, opts)
@@ -231,7 +249,10 @@ func whereClause(st string) string {
 	return ""
 }
 
-func checkCondition(ctx context.Context, pipe string, id component.ID, c condition, doc fixture.Doc, total int) []Finding {
+// checkCondition evaluates c on the records that reach the processor and,
+// when then is set, on what the processor outputs: a condition that matches
+// in either is alive.
+func checkCondition(ctx context.Context, pipe string, id component.ID, c condition, doc fixture.Doc, then *fixture.Doc, total int) []Finding {
 	if total == 0 {
 		return nil
 	}
@@ -239,15 +260,22 @@ func checkCondition(ctx context.Context, pipe string, id component.ID, c conditi
 	if err != nil {
 		return []Finding{{Rule: "ottl-unparsed", Severity: Warning, Pipeline: pipe, Component: id.String(), Message: fmt.Sprintf("otelsight could not evaluate %q: %v", c.text, errors.Unwrap(err))}}
 	}
-	m, err := comp.Matches(ctx, doc)
+	count := func(d fixture.Doc) (int, error) {
+		m, matchErr := comp.Matches(ctx, d)
+		n := 0
+		for _, ok := range m {
+			if ok {
+				n++
+			}
+		}
+		return n, matchErr
+	}
+	n, err := count(doc)
+	if err == nil && n == 0 && then != nil {
+		n, err = count(*then)
+	}
 	if err != nil {
 		return []Finding{{Rule: "ottl-unparsed", Severity: Warning, Pipeline: pipe, Component: id.String(), Message: err.Error()}}
-	}
-	n := 0
-	for _, ok := range m {
-		if ok {
-			n++
-		}
 	}
 	switch {
 	case n == 0:
@@ -321,6 +349,20 @@ func presentKeys(doc fixture.Doc) map[fixture.Level]map[string]bool {
 			for k := range r.Attrs(l) {
 				m[k] = true
 			}
+		}
+	}
+	return out
+}
+
+// mergeKeys returns the keys present in a or b, level by level.
+func mergeKeys(a, b map[fixture.Level]map[string]bool) map[fixture.Level]map[string]bool {
+	out := map[fixture.Level]map[string]bool{}
+	for _, m := range []map[fixture.Level]map[string]bool{a, b} {
+		for l, keys := range m {
+			if out[l] == nil {
+				out[l] = map[string]bool{}
+			}
+			maps.Copy(out[l], keys)
 		}
 	}
 	return out

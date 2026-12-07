@@ -200,10 +200,10 @@ func TestHelpers(t *testing.T) {
 		t.Errorf("attributes conditions: %v", got)
 	}
 	d, _ := fixture.NewDoc(fixture.Logs, []byte(logs(1)))
-	if got := checkCondition(t.Context(), "logs", component.MustNewID("filter"), condition{text: "attributes[ == 1"}, d, 1); len(got) != 1 || got[0].Rule != "ottl-unparsed" {
+	if got := checkCondition(t.Context(), "logs", component.MustNewID("filter"), condition{text: "attributes[ == 1"}, d, nil, 1); len(got) != 1 || got[0].Rule != "ottl-unparsed" {
 		t.Errorf("unparsable condition: %v", got)
 	}
-	if got := checkCondition(t.Context(), "logs", component.MustNewID("filter"), condition{text: "true"}, fixture.Empty(fixture.Logs), 0); got != nil {
+	if got := checkCondition(t.Context(), "logs", component.MustNewID("filter"), condition{text: "true"}, fixture.Empty(fixture.Logs), nil, 0); got != nil {
 		t.Errorf("no records: %v", got)
 	}
 }
@@ -384,5 +384,38 @@ func TestRenameHint(t *testing.T) {
 	}
 	if olds := renamedFrom["server.address"]; strings.Join(olds, ",") != "net.host.name,net.peer.name" {
 		t.Errorf("renamedFrom sorted: %v", olds)
+	}
+}
+
+// A where clause may read what an earlier statement of the same transform set.
+func TestChainedStatements(t *testing.T) {
+	c := load(t, `
+processors:
+  transform:
+    log_statements:
+      - context: log
+        statements:
+          - 'set(attributes["a"], "x")'
+          - 'set(attributes["b"], "y") where attributes["a"] == "x"'
+          - 'set(attributes["c"], "z") where attributes["nope"] == "q"'
+service:
+  pipelines:
+    logs:
+      processors: [transform]
+`)
+	fs, err := Run(t.Context(), c, []fixture.Named{named(t, logs(3))}, Options{Registry: engine.Default(), MaxDistinct: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, f := range fs {
+		got = append(got, f.Rule+": "+f.Message)
+	}
+	want := []string{
+		`ottl-never-matches: "attributes[\"nope\"] == \"q\"" matches none of the 3 records that reach it`,
+		`unknown-attribute: record attribute "nope" is in no fixture record`,
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
