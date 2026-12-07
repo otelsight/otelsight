@@ -22,7 +22,7 @@ repo="${OTELSIGHT_REPO:-otelsight/otelsight}"
 dir=$(mktemp -d "$RUNNER_TEMP/otelsight-bin.XXXXXX")
 tag=()
 if [[ "${INPUT_VERSION:-latest}" != "latest" ]]; then
-  tag=("$INPUT_VERSION")
+  tag=("v${INPUT_VERSION#v}") # with or without the v, like the GitLab include
 fi
 gh release download "${tag[@]}" --repo "$repo" --dir "$dir" --clobber \
   --pattern "otelsight_*_${os}_${arch}.tar.gz" --pattern checksums.txt

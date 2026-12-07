@@ -54,7 +54,7 @@ func TestActionScripts(t *testing.T) {
 
 	env = append(env, "OTELSIGHT="+bin, "INPUT_CONFIG=collector.yaml", "INPUT_FIXTURES=fixtures/mixed.otlp.json",
 		"INPUT_PIPELINE=logs/app, traces", "INPUT_BASE=HEAD", "INPUT_FAIL_ON=drop>30%,cost-down>$1", "INPUT_COST_PER_GB=0.30", "INPUT_VOLUME_FACTOR=1000000",
-		"INPUT_TEST_FILES=otelsight.yaml\n\n  otelsight.yaml\n")
+		"INPUT_TEST_FILES=otelsight.yaml\n\n  otelsight.yaml \r\n")
 	if o, err := runScript(t, repo, "run.sh", env...); err != nil {
 		t.Fatalf("run.sh: %v\n%s", err, o)
 	}
@@ -298,6 +298,14 @@ func TestInstallScript(t *testing.T) {
 	}
 	if calls, _ := os.ReadFile(log); !strings.Contains(string(calls), "release download v9.9.9") {
 		t.Errorf("version not passed:\n%s", calls)
+	}
+	// The GitLab include takes the version without its v: so does the Action.
+	_ = os.Remove(log)
+	if o, _, err := install("INPUT_VERSION=9.9.9"); err != nil {
+		t.Fatalf("version without v: %v %s", err, o)
+	}
+	if calls, _ := os.ReadFile(log); !strings.Contains(string(calls), "release download v9.9.9") {
+		t.Errorf("version without v not tagged:\n%s", calls)
 	}
 
 	if o, _, err := install("GH_ATTEST_RC=1"); err == nil {

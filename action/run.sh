@@ -63,6 +63,7 @@ if [[ -n "${INPUT_REDACT_CONFIG:-}" ]] && ! exists "$INPUT_REDACT_CONFIG"; then
 fi
 while IFS= read -r file; do
   file="${file#"${file%%[![:space:]]*}"}"
+  file="${file%"${file##*[![:space:]]}"}"
   if [[ -n "$file" ]] && ! exists "$file"; then
     problem "test-files: $file does not exist"
   fi
@@ -99,7 +100,8 @@ for p in "${pipelines[@]}"; do
   add --pipeline "${p// /}"
 done
 while IFS= read -r file; do
-  add --test-file "${file#"${file%%[![:space:]]*}"}"
+  file="${file#"${file%%[![:space:]]*}"}"
+  add --test-file "${file%"${file##*[![:space:]]}"}"
 done <<<"${INPUT_TEST_FILES:-}"
 if [[ "${INPUT_PII_CHECK:-true}" != "true" ]]; then
   args+=(--pii-check=false)
