@@ -19,7 +19,7 @@ before it).
 |---|---|---|
 | `pii` | error | a fixture value the redaction rules would still redact: personal or secret data. **On by default**; `--no-pii` turns it off, `--redact-config` adds the team's rules. Documentation values (`example.com`, `192.0.2.0/24`) pass, for fixtures that test redaction |
 | `unsupported-processor` | error | a processor otelsight cannot build |
-| `ottl-never-matches` | warning | a condition or `where` clause that matches no record reaching it |
+| `ottl-never-matches` | warning | a condition or `where` clause that matches no record reaching it (in a transform, nor what its earlier statements set) |
 | `ottl-always-matches` | warning | a filter condition that matches every record: the filter drops everything |
 | `unknown-attribute` | warning | a condition reads an attribute no fixture has. For a renamed semantic convention attribute it names the fix: when the condition reads `http.method` and the fixtures carry `http.request.method`, use that; when it reads the new name and the services still send the old one, it says so |
 | `fixture-processed` | warning | every fixture record already holds a value one of the pipeline's processors writes (an `attributes` or `resource` insert or upsert, a transform `set` of a literal): the fixtures were likely recorded after the processors, so the tests would not see what they do. Record what enters the processors; see [getting real telemetry](getting-real-telemetry.md) |

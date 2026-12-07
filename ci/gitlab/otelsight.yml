@@ -84,7 +84,9 @@ otelsight:
       fi
       otelsight version
       [ -n "$OTELSIGHT_SETTINGS_FILE" ] && export OTELSIGHT_SETTINGS="$OTELSIGHT_SETTINGS_FILE"
-      set -- report --base "$CI_MERGE_REQUEST_DIFF_BASE_SHA" -o otelsight-report.md
+      # A merged-results pipeline checks out the MR merged into the target's
+      # tip: diff against that tip, not the merge-base.
+      set -- report --base "${CI_MERGE_REQUEST_TARGET_BRANCH_SHA:-$CI_MERGE_REQUEST_DIFF_BASE_SHA}" -o otelsight-report.md
       [ -n "$OTELSIGHT_FIXTURES" ] && set -- "$@" --fixtures "$OTELSIGHT_FIXTURES"
       [ -n "$OTELSIGHT_FAIL_ON" ] && set -- "$@" --fail-on "$OTELSIGHT_FAIL_ON"
       [ "$OTELSIGHT_SUMMARY" = "true" ] && set -- "$@" --summary

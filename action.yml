@@ -173,7 +173,14 @@ runs:
         PR: ${{ github.event.pull_request.number }}
         REPORT: ${{ steps.run.outputs.report }}
         BEHAVIOR: ${{ inputs.behavior }}
-      run: '"$OTELSIGHT" comment github --path "$REPORT" --pr "$PR" --behavior "$BEHAVIOR"'
+        # A fork's pull_request run gets a read-only token that cannot comment.
+        FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+      run: |
+        if [[ "$FORK" == "true" ]]; then
+          echo "::notice::otelsight: pull request from a fork, whose token cannot comment: the report is in the job summary"
+          exit 0
+        fi
+        "$OTELSIGHT" comment github --path "$REPORT" --pr "$PR" --behavior "$BEHAVIOR"
 
     - name: Fail on rules or tests
       if: ${{ steps.run.outputs.failed == 'true' }}

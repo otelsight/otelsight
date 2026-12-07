@@ -126,8 +126,8 @@ Pin the action by commit SHA, like every action in a workflow you care about
 checked against the release checksums and its signed provenance before it runs; see
 [SECURITY.md](https://github.com/otelsight/otelsight/blob/main/SECURITY.md) to verify releases by hand.
 
-Pull requests from forks get a read-only token, so the comment step fails there; the report is still
-in the job summary. A full example: [`examples/workflows/otelsight.yml`](https://github.com/otelsight/otelsight/blob/main/examples/workflows/otelsight.yml).
+Pull requests from forks get a read-only token, so the comment step skips there with a notice; the
+report is still in the job summary. A full example: [`examples/workflows/otelsight.yml`](https://github.com/otelsight/otelsight/blob/main/examples/workflows/otelsight.yml).
 
 This repository dogfoods the action: [`.github/workflows/otelsight-pr.yml`](https://github.com/otelsight/otelsight/blob/main/.github/workflows/otelsight-pr.yml)
 builds otelsight from each PR, runs both example suites and diffs `examples/basic` against the PR base.

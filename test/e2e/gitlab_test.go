@@ -160,6 +160,25 @@ func TestGitLabTemplate(t *testing.T) {
 			t.Errorf("report lacks %q", w)
 		}
 	}
+
+	// A merged-results pipeline checks out the merge of the MR into the
+	// target's tip: the change the target branch made since the merge-base
+	// is not the MR's. Here the target made it and the MR changes nothing.
+	gitIn(t, repo, "commit", "-q", "-am", "target")
+	target := strings.TrimSpace(gitIn(t, repo, "rev-parse", "HEAD"))
+	cmd = exec.Command("sh", "-c", tpl.Script)
+	cmd.Dir = repo
+	cmd.Env = append(slices.Clip(env), "OTELSIGHT_COMMENT=false", "CI_MERGE_REQUEST_TARGET_BRANCH_SHA="+target)
+	// The changed config still fails the test file (exit 1); only the diff
+	// is checked here.
+	if out, err = cmd.CombinedOutput(); err != nil {
+		if ee, ok := errors.AsType[*exec.ExitError](err); !ok || ee.ExitCode() != 1 {
+			t.Fatalf("merged-results job: %v, want exit 0 or 1\n%s", err, out)
+		}
+	}
+	if r := read(t, filepath.Join(repo, "otelsight-report.md")); strings.Contains(r, "records out fell") {
+		t.Errorf("merged-results job diffed against the merge-base:\n%s", r)
+	}
 }
 
 func gitIn(t *testing.T, dir string, args ...string) string {
