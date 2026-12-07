@@ -18,7 +18,8 @@ already keep in git:
 
 No helm, kubectl or cluster is needed. When a file holds several configs (several collectors in
 one values file, several manifests), pick one with `#<name>`: the collector key, or the resource's
-`metadata.name`. otelsight prints where it found the config:
+`metadata.name`. When a name repeats (two config keys in one ConfigMap, one name in two namespaces),
+it takes the key or the namespace: `#otel/relay`, `#staging/otel`; the error lists them. otelsight prints where it found the config:
 
 ```
 $ otelsight run

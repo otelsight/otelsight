@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -24,7 +26,10 @@ func chartProcessors() map[string]any {
 
 // candidate is one Collector config found in a file.
 type candidate struct {
-	name   string // the selector that picks it: a resource or collector name
+	name   string // the selector that picks it: a resource or collector name, qualified when it repeats
+	base   string // the resource or collector name, also a selector when it is unique
+	ns     string // the resource's metadata.namespace
+	key    string // the ConfigMap key
 	kind   string // one of the Kind constants
 	source string // where it came from, for the info line
 	config map[string]any
@@ -86,18 +91,23 @@ func extract(b []byte, selector string) (candidate, error) {
 	var names []string
 	for _, c := range found {
 		names = append(names, c.name)
-		if selector == "" || c.name == selector {
+		if selector == "" || c.name == selector || c.base == selector {
 			picked = append(picked, c)
 		}
 	}
 	sort.Strings(names)
+	var pickedNames []string
+	for _, c := range picked {
+		pickedNames = append(pickedNames, c.name)
+	}
+	sort.Strings(pickedNames)
 	switch {
 	case len(found) == 0:
 		return candidate{}, errors.New("no Collector config found: want a config with service::pipelines, a ConfigMap or OpenTelemetryCollector manifest, or Helm values (config, alternateConfig, collectors)")
 	case len(picked) == 0:
 		return candidate{}, fmt.Errorf("no Collector config named %q (have %s)", selector, strings.Join(names, ", "))
 	case len(picked) > 1:
-		return candidate{}, fmt.Errorf("%d Collector configs (%s): pick one with <file>#<name>", len(picked), strings.Join(names, ", "))
+		return candidate{}, fmt.Errorf("%d Collector configs (%s): pick one with <file>#<name>", len(picked), strings.Join(pickedNames, ", "))
 	}
 	return picked[0], nil
 }
@@ -132,6 +142,7 @@ func isConfig(d map[string]any) bool {
 func candidates(d map[string]any) []candidate {
 	meta, _ := d["metadata"].(map[string]any)
 	name, _ := meta["name"].(string)
+	ns, _ := meta["namespace"].(string)
 	switch d["kind"] {
 	case "ConfigMap":
 		data, _ := d["data"].(map[string]any)
@@ -140,7 +151,7 @@ func candidates(d map[string]any) []candidate {
 			text, _ := data[key].(string)
 			var cfg map[string]any
 			if yaml.Unmarshal([]byte(text), &cfg) == nil && cfg != nil && isConfig(cfg) {
-				out = append(out, candidate{name: name, kind: KindConfigMap, source: fmt.Sprintf("ConfigMap %s, key %s", name, key), config: cfg})
+				out = append(out, candidate{name: name, base: name, ns: ns, key: key, kind: KindConfigMap, source: fmt.Sprintf("ConfigMap %s, key %s", name, key), config: cfg})
 			}
 		}
 		return out
@@ -151,22 +162,22 @@ func candidates(d map[string]any) []candidate {
 			_ = yaml.Unmarshal([]byte(text), &cfg)
 		}
 		if cfg != nil && isConfig(cfg) {
-			return []candidate{{name: name, kind: KindOperator, source: "OpenTelemetryCollector " + name, config: cfg}}
+			return []candidate{{name: name, base: name, ns: ns, kind: KindOperator, source: "OpenTelemetryCollector " + name, config: cfg}}
 		}
 		return nil
 	}
 	if alt, ok := d["alternateConfig"].(map[string]any); ok && isConfig(alt) {
-		return []candidate{{name: "alternateConfig", kind: KindHelmAlt, source: "Helm values alternateConfig", config: alt}}
+		return []candidate{{name: "alternateConfig", base: "alternateConfig", kind: KindHelmAlt, source: "Helm values alternateConfig", config: alt}}
 	}
 	if cfg, ok := d["config"].(map[string]any); ok && isConfig(cfg) {
-		return []candidate{{name: "config", kind: KindHelmConfig, source: "Helm values config, with the chart's default memory_limiter and batch", config: withChartDefaults(cfg)}}
+		return []candidate{{name: "config", base: "config", kind: KindHelmConfig, source: "Helm values config, with the chart's default memory_limiter and batch", config: withChartDefaults(cfg)}}
 	}
 	collectors, _ := d["collectors"].(map[string]any)
 	var out []candidate
 	for _, key := range sortedKeys(collectors) {
 		c, _ := collectors[key].(map[string]any)
 		if cfg, ok := c["config"].(map[string]any); ok && isConfig(cfg) {
-			out = append(out, candidate{name: key, kind: KindHelmCollector, source: "Helm values collectors." + key + ".config", config: cfg})
+			out = append(out, candidate{name: key, base: key, kind: KindHelmCollector, source: "Helm values collectors." + key + ".config", config: cfg})
 		}
 	}
 	return out
@@ -255,7 +266,7 @@ func extractAll(b []byte) ([]candidate, error) {
 		var d map[string]any
 		err := dec.Decode(&d)
 		if errors.Is(err, io.EOF) {
-			return found, nil
+			return qualify(found), nil
 		}
 		if err != nil {
 			return nil, err
@@ -264,4 +275,56 @@ func extractAll(b []byte) ([]candidate, error) {
 			found = append(found, candidates(d)...)
 		}
 	}
+}
+
+// qualify gives the configs that share a name a selector each: the first of
+// name/key, namespace/name and namespace/name/key that tells them apart from
+// each other and from the other configs. Configs no form tells apart (the
+// same resource twice) keep the name, and picking them stays an error.
+func qualify(found []candidate) []candidate {
+	group := map[string][]int{}
+	for i, c := range found {
+		group[c.name] = append(group[c.name], i)
+	}
+	forms := []func(c candidate) string{
+		func(c candidate) string { return join(c.base, c.key) },
+		func(c candidate) string { return join(c.ns, c.base) },
+		func(c candidate) string { return join(c.ns, c.base, c.key) },
+	}
+	for _, name := range slices.Sorted(maps.Keys(group)) {
+		idx := group[name]
+		if len(idx) < 2 {
+			continue
+		}
+		for _, form := range forms {
+			seen := map[string]bool{}
+			ok := true
+			for _, i := range idx {
+				n := form(found[i])
+				if seen[n] || (n != name && len(group[n]) > 0) {
+					ok = false
+					break
+				}
+				seen[n] = true
+			}
+			if ok {
+				for _, i := range idx {
+					found[i].name = form(found[i])
+				}
+				break
+			}
+		}
+	}
+	return found
+}
+
+// join joins the parts of a selector that are set with a slash.
+func join(parts ...string) string {
+	var set []string
+	for _, p := range parts {
+		if p != "" {
+			set = append(set, p)
+		}
+	}
+	return strings.Join(set, "/")
 }

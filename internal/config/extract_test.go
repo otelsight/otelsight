@@ -27,6 +27,36 @@ func TestSplit(t *testing.T) {
 	}
 }
 
+// collisions holds configs that share a name: two keys of one ConfigMap,
+// one ConfigMap name in two namespaces.
+var collisions = `
+kind: ConfigMap
+metadata: {name: otel}
+data:
+  relay: |
+    ` + pipes + `
+  extra: |
+    ` + pipes + `
+---
+kind: ConfigMap
+metadata: {name: gw, namespace: a}
+data:
+  relay: |
+    ` + pipes + `
+---
+kind: ConfigMap
+metadata: {name: gw, namespace: b}
+data:
+  relay: |
+    ` + pipes + `
+---
+kind: OpenTelemetryCollector
+metadata: {name: solo, namespace: a}
+spec:
+  config:
+    ` + pipes + `
+`
+
 func TestExtract(t *testing.T) {
 	manifests := `
 apiVersion: v1
@@ -86,6 +116,31 @@ metadata: {name: svc}
 		case err != nil || c.source != tc.source || (tc.source != "" && (c.config == nil || c.kind == KindPlain)):
 			t.Errorf("%q#%s: %+v %v", tc.in, tc.sel, c, err)
 		}
+	}
+	// Configs that share a name take their key or namespace to tell them apart.
+	for sel, want := range map[string]string{
+		"otel/relay": "ConfigMap otel, key relay",
+		"otel/extra": "ConfigMap otel, key extra",
+		"a/gw":       "ConfigMap gw, key relay",
+		"b/gw":       "ConfigMap gw, key relay",
+		"solo":       "OpenTelemetryCollector solo",
+	} {
+		if c, err := extract([]byte(collisions), sel); err != nil || c.source != want {
+			t.Errorf("#%s: %+v %v, want %q", sel, c, err, want)
+		}
+	}
+	for sel, want := range map[string]string{
+		"otel": "2 Collector configs (otel/extra, otel/relay): pick one with <file>#<name>",
+		"gw":   "2 Collector configs (a/gw, b/gw): pick one with <file>#<name>",
+	} {
+		if _, err := extract([]byte(collisions), sel); err == nil || err.Error() != want {
+			t.Errorf("#%s: %v, want %q", sel, err, want)
+		}
+	}
+	// The same resource twice: nothing tells them apart.
+	dup := "kind: ConfigMap\nmetadata: {name: dup}\ndata: {relay: '" + pipes + "'}\n"
+	if _, err := extract([]byte(dup+"---\n"+dup), "dup"); err == nil || err.Error() != "2 Collector configs (dup, dup): pick one with <file>#<name>" {
+		t.Errorf("duplicate: %v", err)
 	}
 	// The chart's default receivers fill in a default pipeline that names none.
 	c0, _ := extract([]byte("config:\n  service: {pipelines: {logs: {processors: [batch]}, traces: {receivers: [otlp]}, logs/x: {}}}"), "")
@@ -156,6 +211,13 @@ func TestNames(t *testing.T) {
 		t.Errorf("operator: %s", got)
 	}
 	dir := t.TempDir()
+	both := filepath.Join(dir, "both.yaml")
+	if err := os.WriteFile(both, []byte(collisions), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(Names(both), " "); got != both+"#otel/extra "+both+"#otel/relay "+both+"#a/gw "+both+"#b/gw "+both+"#solo" {
+		t.Errorf("collisions: %s", got)
+	}
 	bad := filepath.Join(dir, "bad.yaml")
 	if err := os.WriteFile(bad, []byte("a: [\n"), 0o644); err != nil {
 		t.Fatal(err)
