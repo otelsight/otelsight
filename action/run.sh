@@ -21,6 +21,8 @@ exists() { [[ -e "${1%%#*}" ]]; } # a Helm values path may carry #<selector>
 
 if [[ -z "${INPUT_BASE:-}" ]]; then
   problem "no base ref: set the base input or run on pull_request"
+elif ! git rev-parse --verify --quiet --end-of-options "${INPUT_BASE}^{commit}" >/dev/null; then
+  problem "base: $INPUT_BASE is not a commit in this checkout: check out with fetch-depth: 0 (actions/checkout), so the base is there"
 fi
 if [[ -n "${INPUT_SETTINGS:-}" ]] && ! exists "$INPUT_SETTINGS"; then
   problem "settings: $INPUT_SETTINGS does not exist (paths are relative to the repository root)"

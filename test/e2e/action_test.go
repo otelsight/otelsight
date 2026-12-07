@@ -137,6 +137,12 @@ func TestActionScripts(t *testing.T) {
 	if strings.Contains(o, "test-files: otelsight.yaml") || !strings.Contains(read(t, filepath.Join(tmp, "summary")), "### otelsight: the Action inputs need fixing") {
 		t.Errorf("an existing test file was refused, or the summary lacks the problems:\n%s", o)
 	}
+	// A base commit the checkout lacks (actions/checkout fetches one commit by
+	// default): say how to get it, not git's own error.
+	shallow := append(append([]string(nil), env...), "INPUT_BASE=0123456789abcdef0123456789abcdef01234567")
+	if o, err := runScript(t, repo, "run.sh", shallow...); err == nil || !strings.Contains(o, "::error::otelsight: base: 0123456789abcdef0123456789abcdef01234567 is not a commit in this checkout: check out with fetch-depth: 0") {
+		t.Errorf("run.sh with a base not in the checkout: %v\n%s", err, o)
+	}
 	// No config input and no settings file: point at init. A summary without a key only warns.
 	none := append(append([]string(nil), env...), "INPUT_CONFIG=", "INPUT_SUMMARY=true", "ANTHROPIC_API_KEY=")
 	if o, err := runScript(t, repo, "run.sh", none...); err == nil || !strings.Contains(o, "no config: set the config input, or commit an otelsight.settings.yaml (otelsight init") ||
