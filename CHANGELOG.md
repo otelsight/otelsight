@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.4](https://github.com/otelsight/otelsight/compare/v0.1.3...v0.1.4) (2026-12-07)
+
+
+### Performance Improvements
+
+* **diff:** read which conditions are new from the configs instead of replaying base ([#49](https://github.com/otelsight/otelsight/issues/49)) ([cbe1959](https://github.com/otelsight/otelsight/commit/cbe195950ee602d90a95685bab923c2d976bb109))
+* **fixture:** walk a fixture for null entries only when it has one ([#50](https://github.com/otelsight/otelsight/issues/50)) ([157cd4e](https://github.com/otelsight/otelsight/commit/157cd4ec854fe8ac5541fd73e0c5e96e9c1ba2d7))
+
 ## [0.1.3](https://github.com/otelsight/otelsight/compare/v0.1.2...v0.1.3) (2026-12-07)
 
 
