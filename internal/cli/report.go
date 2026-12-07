@@ -124,14 +124,21 @@ func doReport(cmd *cobra.Command, f reportFlags) error {
 	}
 
 	if f.pii {
-		args := append(append([]string{"lint"}, common...), forwarded(cmd, "fixtures", "redact-config")...)
+		// The scan of the fixtures only: the settings file's config and lint
+		// flags are for a full lint, not for this.
+		args := append(append([]string{"lint", "--config=", "--no-pii=false", "--strict=false", "--format=text"}, common...),
+			forwarded(cmd, "fixtures", "redact-config")...)
 		text, rc := combined(cmd.Context(), args)
-		if rc == ExitOK {
+		switch rc {
+		case ExitOK:
 			b.WriteString("\n#### PII\n\n:white_check_mark: No personal or secret data found in the fixtures.\n")
-		} else {
+		case ExitFailed:
 			failedAny = true
 			b.WriteString("\n#### PII\n\n> [!CAUTION]\n> The fixtures hold values that look like personal or secret data. Redact them with `otelsight capture`, " +
 				"or use documentation values (example.com, 192.0.2.0/24) for test data.\n\n```text\n" + text + "\n```\n")
+		default:
+			failedAny = true
+			fmt.Fprintf(&b, "\n#### PII\n\n> [!WARNING]\n> The PII scan could not run (exit %d).\n\n```text\n%s\n```\n", rc, text)
 		}
 	}
 

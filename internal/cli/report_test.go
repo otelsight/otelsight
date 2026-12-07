@@ -78,3 +78,22 @@ func readFile(t *testing.T, path string) string {
 	}
 	return string(b)
 }
+
+// The PII scan reads only the fixtures: the settings file's configs are for
+// the diff, and a scan that cannot run is not reported as PII.
+func TestReportPIIScan(t *testing.T) {
+	t.Setenv(SettingsEnv, "")
+	dir := gitExample(t)
+	chdir(t, dir)
+	settings := write(t, filepath.Join(t.TempDir(), "s.yaml"), "config: ["+filepath.Join(dir, "collector.yaml")+", "+
+		filepath.Join(dir, "collector.no-health-filter.yaml")+"]\nfixtures: "+filepath.Join(dir, "fixtures", "*.otlp.json")+"\n")
+	r := otelsight(t, "report", "--settings", settings, "--base", "HEAD")
+	r.want(t, 0, "#### PII\n\n:white_check_mark:")
+
+	r = otelsight(t, "report", "--base", "HEAD", "--config", "collector.yaml", "--fixtures", "fixtures/*.otlp.json",
+		"--redact-config", filepath.Join(dir, "missing.yaml"))
+	r.want(t, 1, "#### PII\n\n> [!WARNING]\n> The PII scan could not run", "missing.yaml")
+	if strings.Contains(r.stdout, "[!CAUTION]") {
+		t.Errorf("a scan that cannot run reported as PII:\n%s", r.stdout)
+	}
+}
