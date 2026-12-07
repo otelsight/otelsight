@@ -110,6 +110,10 @@ func TestLoadErrors(t *testing.T) {
 		{"bad exporter id", "exporters:\n  'bad type': {}\nservice: {pipelines: {}}\n", `exporters "bad type"`, nil},
 		{"bad pipeline id", "service:\n  pipelines:\n    nosignal: {}\n", `pipeline "nosignal"`, nil},
 		{"bad processor ref", "service:\n  pipelines:\n    logs:\n      processors: ['bad type']\n", "pipeline logs processors", nil},
+		{"pipeline list is a string", "service:\n  pipelines:\n    logs:\n      processors: batch\n", "pipeline logs processors: want a list", nil},
+		{"pipeline is a list", "service:\n  pipelines:\n    logs: [batch]\n", "pipeline logs: want a map", nil},
+		{"section is a list", "processors: [batch]\nservice: {pipelines: {}}\n", "processors: want a map", nil},
+		{"component is a scalar", "processors:\n  batch: 5\nservice: {pipelines: {}}\n", "processors batch: want a map", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := filepath.Join(dir, "missing.yaml")

@@ -136,7 +136,10 @@ func parse(raw map[string]any) (*Collector, error) {
 		if err = id.UnmarshalText([]byte(name)); err != nil {
 			return nil, fmt.Errorf("pipeline %q: %w", name, err)
 		}
-		body, _ := v.(map[string]any)
+		body, ok := v.(map[string]any)
+		if !ok && v != nil {
+			return nil, fmt.Errorf("pipeline %s: want a map of receivers, processors and exporters", name)
+		}
 		p := Pipeline{ID: id}
 		for key, dst := range map[string]*[]component.ID{"receivers": &p.Receivers, "processors": &p.Processors, "exporters": &p.Exporters} {
 			if *dst, err = ids(body[key]); err != nil {
@@ -150,20 +153,29 @@ func parse(raw map[string]any) (*Collector, error) {
 
 func components(raw map[string]any, section string) (map[component.ID]map[string]any, error) {
 	out := map[component.ID]map[string]any{}
-	m, _ := raw[section].(map[string]any)
+	m, ok := raw[section].(map[string]any)
+	if !ok && raw[section] != nil {
+		return nil, fmt.Errorf("%s: want a map of component IDs", section)
+	}
 	for name, v := range m {
 		var id component.ID
 		if err := id.UnmarshalText([]byte(name)); err != nil {
 			return nil, fmt.Errorf("%s %q: %w", section, name, err)
 		}
-		cfg, _ := v.(map[string]any)
+		cfg, ok := v.(map[string]any)
+		if !ok && v != nil {
+			return nil, fmt.Errorf("%s %s: want a map of settings", section, name)
+		}
 		out[id] = cfg
 	}
 	return out, nil
 }
 
 func ids(v any) ([]component.ID, error) {
-	l, _ := v.([]any)
+	l, ok := v.([]any)
+	if !ok && v != nil {
+		return nil, errors.New("want a list of component IDs")
+	}
 	out := make([]component.ID, 0, len(l))
 	for _, e := range l {
 		s := fmt.Sprint(e)
