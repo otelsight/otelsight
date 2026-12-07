@@ -229,3 +229,27 @@ metrics:
 		}
 	}
 }
+
+// Resources that differ only in a value's type are different resources.
+func TestCompactResourceTypes(t *testing.T) {
+	got := compactJSON(t, `
+logs:
+  - {body: a, resource: {n: 1}}
+  - {body: b, resource: {n: 1.0}}
+  - {body: c, resource: {n: "1"}}
+  - {body: d, resource: {n: 1}}
+  - {body: e, resource: {l: [1]}}
+  - {body: f, resource: {l: [1.0]}}
+`)
+	if n := strings.Count(got, `"resource":`); n != 5 {
+		t.Errorf("resources = %d, want 5:\n%s", n, got)
+	}
+	for _, s := range []string{`"intValue":"1"`, `"doubleValue":1`, `"stringValue":"1"`} {
+		if !strings.Contains(got, s) {
+			t.Errorf("missing %s in\n%s", s, got)
+		}
+	}
+	if !strings.Contains(got, `"stringValue":"a"}},{"timeUnixNano":"1735689603000000000","body":{"stringValue":"d"}`) {
+		t.Errorf("a and d do not share their resource:\n%s", got)
+	}
+}

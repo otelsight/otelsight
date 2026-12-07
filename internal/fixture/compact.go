@@ -179,7 +179,27 @@ func (b *builder) resource(over map[string]any) (map[string]any, string) {
 	m := map[string]any{}
 	maps.Copy(m, b.c.Resource)
 	maps.Copy(m, over)
-	return m, canonical(m)
+	return m, canonical(typed(m))
+}
+
+// typed tags each value with its Go type, so 1 and 1.0, an int and a double
+// attribute, give different resource keys.
+func typed(x any) any {
+	switch t := x.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(t))
+		for k, v := range t {
+			out[k] = typed(v)
+		}
+		return out
+	case []any:
+		out := make([]any, len(t))
+		for i, v := range t {
+			out[i] = typed(v)
+		}
+		return out
+	}
+	return fmt.Sprintf("%T:%v", x, x)
 }
 
 func (b *builder) scope(s pcommon.InstrumentationScope) error {
