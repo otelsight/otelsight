@@ -78,6 +78,24 @@ func Covers(ctx context.Context, cfg *config.Collector, fixtures []fixture.Named
 	return out, nil
 }
 
+// ConditionTexts lists the record level OTTL conditions coverage evaluates
+// in pipeline name, as {component, condition} pairs in processor order,
+// without running anything. Nil when cfg lacks the pipeline.
+func ConditionTexts(cfg *config.Collector, name string) [][2]string {
+	p, err := cfg.Pipeline(name)
+	if err != nil {
+		return nil
+	}
+	sig := fixture.Signal(p.ID.Signal().String())
+	var out [][2]string
+	for _, id := range p.Processors {
+		for _, c := range conditions(id, cfg.Processors[id], sig) {
+			out = append(out, [2]string{id.String(), c.text})
+		}
+	}
+	return out
+}
+
 func cover(ctx context.Context, cfg *config.Collector, p config.Pipeline, sig fixture.Signal, in []fixture.Named, opts Options) (Coverage, error) {
 	name := p.ID.String()
 	c := Coverage{Pipeline: name, Fixtures: len(in)}
