@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/otelsight/otelsight/internal/config"
+	"github.com/otelsight/otelsight/internal/diff"
 )
 
 type reportFlags struct {
@@ -120,7 +121,7 @@ func doReport(cmd *cobra.Command, f reportFlags) error {
 			icon = ":x:"
 			failedAny = true
 		}
-		fmt.Fprintf(&b, "\n<details><summary>%s <b>%s</b>: %s</summary>\n\n```text\n%s\n```\n\n</details>\n", icon, file, lastLine(text), text)
+		fmt.Fprintf(&b, "\n<details><summary>%s <b>%s</b>: %s</summary>\n\n%s\n</details>\n", icon, file, lastLine(text), diff.Fenced("text", text))
 	}
 
 	if f.pii {
@@ -135,10 +136,10 @@ func doReport(cmd *cobra.Command, f reportFlags) error {
 		case ExitFailed:
 			failedAny = true
 			b.WriteString("\n#### PII\n\n> [!CAUTION]\n> The fixtures hold values that look like personal or secret data. Redact them with `otelsight capture`, " +
-				"or use documentation values (example.com, 192.0.2.0/24) for test data.\n\n```text\n" + text + "\n```\n")
+				"or use documentation values (example.com, 192.0.2.0/24) for test data.\n\n" + diff.Fenced("text", text))
 		default:
 			failedAny = true
-			fmt.Fprintf(&b, "\n#### PII\n\n> [!WARNING]\n> The PII scan could not run (exit %d).\n\n```text\n%s\n```\n", rc, text)
+			fmt.Fprintf(&b, "\n#### PII\n\n> [!WARNING]\n> The PII scan could not run (exit %d).\n\n%s", rc, diff.Fenced("text", text))
 		}
 	}
 
@@ -190,7 +191,7 @@ func reportDiff(cmd *cobra.Command, f reportFlags, common, configs []string) (st
 		doc = out.String() // a failed run lists the triggered rules itself
 	default:
 		// Execute ends every error with a newline.
-		doc = fmt.Sprintf("<!-- otelsight-diff -->\n### otelsight diff\n\notelsight diff failed (exit %d):\n\n```text\n%s```\n", code, errb.String())
+		doc = fmt.Sprintf("<!-- otelsight-diff -->\n### otelsight diff\n\notelsight diff failed (exit %d):\n\n%s", code, diff.Fenced("text", errb.String()))
 	}
 	if f.summary {
 		err := summaryErr

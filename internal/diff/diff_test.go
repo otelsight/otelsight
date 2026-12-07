@@ -1125,3 +1125,18 @@ func TestProvenanceLine(t *testing.T) {
 		t.Errorf("some synthetic:\n%s", rep.Text())
 	}
 }
+
+// TestFenced: the fence is longer than any run of backticks in the text, so
+// the text cannot end the block.
+func TestFenced(t *testing.T) {
+	for _, tc := range []struct{ text, want string }{
+		{"a", "```text\na\n```\n"},
+		{"a\n", "```text\na\n```\n"},
+		{"x\n```\ny", "````text\nx\n```\ny\n````\n"},
+		{"`````", "``````text\n`````\n``````\n"},
+	} {
+		if got := Fenced("text", tc.text); got != tc.want {
+			t.Errorf("Fenced(%q) = %q, want %q", tc.text, got, tc.want)
+		}
+	}
+}

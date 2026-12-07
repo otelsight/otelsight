@@ -299,3 +299,19 @@ func seriesCell(v ...int) string {
 	}
 	return change(float64(v[0]), float64(v[1]), num)
 }
+
+// Fenced puts text in a fenced code block whose fence is longer than any run
+// of backticks in text, so nothing in it can end the block (CommonMark).
+func Fenced(lang, text string) string {
+	longest, run := 0, 0
+	for _, r := range text {
+		if r == '`' {
+			run++
+			longest = max(longest, run)
+		} else {
+			run = 0
+		}
+	}
+	fence := strings.Repeat("`", max(3, longest+1))
+	return fence + lang + "\n" + strings.TrimSuffix(text, "\n") + "\n" + fence + "\n"
+}

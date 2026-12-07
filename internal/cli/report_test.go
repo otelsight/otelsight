@@ -113,3 +113,22 @@ func TestReportDiffSection(t *testing.T) {
 	write(t, settings, head+"diff:\n  fail-on: drop>30%\nreport:\n  fail-on: drop>99%\n")
 	otelsight(t, "report", "--settings", settings, "--base", "HEAD", "--pii-check=false").want(t, 0)
 }
+
+// Backticks in the output of a test run stay inside the code block: a test
+// name cannot end it and put live Markdown in the comment.
+func TestReportFence(t *testing.T) {
+	t.Setenv(SettingsEnv, "")
+	dir := gitExample(t)
+	chdir(t, dir)
+	write(t, filepath.Join(dir, "fence.yaml"), "config: collector.yaml\ntests:\n  - name: \"x\\n```\\n[link](http://example.com)\"\n"+
+		"    pipeline: logs/app\n    input: fixtures/app.otlp.json\n    expect: {count: 999}\n")
+	r := otelsight(t, "report", "--base", "HEAD", "--config", "collector.yaml", "--fixtures", "fixtures/*.otlp.json",
+		"--test-file", "fence.yaml", "--pii-check=false")
+	r.want(t, 1, "````text\n")
+	open := strings.Index(r.stdout, "````text\n")
+	link := strings.Index(r.stdout, "[link](http://example.com)")
+	end := strings.Index(r.stdout[open+1:], "\n````\n")
+	if open < 0 || link < open || end < 0 || link > open+1+end {
+		t.Errorf("the link is outside the code block:\n%s", r.stdout)
+	}
+}
