@@ -87,7 +87,7 @@ access token with the `api` scope) for the merge request note:
 <!-- x-release-please-start-version -->
 ```yaml
 include:
-  - remote: https://raw.githubusercontent.com/otelsight/otelsight/v0.1.2/ci/gitlab/otelsight.yml
+  - remote: https://raw.githubusercontent.com/otelsight/otelsight/v0.1.3/ci/gitlab/otelsight.yml
 ```
 <!-- x-release-please-end -->
 
