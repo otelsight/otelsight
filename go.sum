@@ -135,6 +135,8 @@ github.com/open-telemetry/opentelemetry-collector-contrib/connector/countconnect
 github.com/open-telemetry/opentelemetry-collector-contrib/connector/countconnector v0.166.0/go.mod h1:OY1rZGVFZ47O7VQCcLLGcuq3RSCGHt1goApJmBUJFFo=
 github.com/open-telemetry/opentelemetry-collector-contrib/connector/routingconnector v0.166.0 h1:2IO6Unm8CODvrozHmDHNulUsaikhw/0DDSlneGAUwBM=
 github.com/open-telemetry/opentelemetry-collector-contrib/connector/routingconnector v0.166.0/go.mod h1:lHv1uQ9z7R0TSKWJ+XqkZZlzs2BcvWfn3y93yHKs74c=
+github.com/open-telemetry/opentelemetry-collector-contrib/connector/signaltometricsconnector v0.166.0 h1:NtwVjQBJczhpkKdbKJ7ssftIsPuJM8CGFLlsej1fepM=
+github.com/open-telemetry/opentelemetry-collector-contrib/connector/signaltometricsconnector v0.166.0/go.mod h1:vnSOJqwv7CzNu9JR03wP/AHr1yUG9OUztOWyhlu6bhw=
 github.com/open-telemetry/opentelemetry-collector-contrib/connector/spanmetricsconnector v0.166.0 h1:BLmFhbmxjaCF8PMnH5ExLXD0eb72kLKT7kzBcTSHJuQ=
 github.com/open-telemetry/opentelemetry-collector-contrib/connector/spanmetricsconnector v0.166.0/go.mod h1:pYODgcFevDZXypYBYRZtUBIGltB1fnqU5my68z8omN4=
 github.com/open-telemetry/opentelemetry-collector-contrib/internal/common v0.166.0 h1:amgvicJa9i9tARjRJZSe4jfe9AyGp3gUYLeXyT/C81s=

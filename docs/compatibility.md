@@ -45,6 +45,7 @@ Statuses are for Collector **v0.166.0**, the release this otelsight is built wit
 | `count` | parity verified | |
 | `routing` | parity verified | |
 | `forward` | supported | |
+| `signal_to_metrics` (`signaltometrics`) | simulated | It stamps its data points with the wall clock, so their timestamps are masked in the pipelines it feeds. |
 | `span_metrics` (`spanmetrics`) | simulated | Driven by a fake clock and flushed after the fixture, so its timestamps are stable. |
 
 ## Not run

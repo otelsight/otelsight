@@ -76,7 +76,7 @@ func TestRegistry(t *testing.T) {
 			t.Errorf("processor %s missing from %v", want, procs)
 		}
 	}
-	for _, want := range []string{"count", "routing", "forward", "spanmetrics"} {
+	for _, want := range []string{"count", "routing", "forward", "spanmetrics", "signal_to_metrics", "signaltometrics"} {
 		if !contains(conns, want) {
 			t.Errorf("connector %s missing from %v", want, conns)
 		}
