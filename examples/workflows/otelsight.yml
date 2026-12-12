@@ -23,6 +23,6 @@ jobs:
       # Diff the PR against its base, run the test suite, and post one comment.
       # Config, fixtures, prices and rules come from otelsight.settings.yaml at
       # the repository root (see otelsight.settings.yaml next to this file).
-      - uses: otelsight/otelsight@v0.1.0 # or a commit SHA
+      - uses: otelsight/otelsight@v0.1.3 # or a commit SHA
         with:
           test-files: otel/otelsight.yaml
