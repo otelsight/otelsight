@@ -5,7 +5,7 @@
 stages: [test]
 
 include:
-  - remote: https://raw.githubusercontent.com/otelsight/otelsight/v0.1.4/ci/gitlab/otelsight.yml # x-release-please-version
+  - remote: https://raw.githubusercontent.com/otelsight/otelsight/v0.1.5/ci/gitlab/otelsight.yml # x-release-please-version
     inputs:
       test-files: |
         otel/otelsight.yaml

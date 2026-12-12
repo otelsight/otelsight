@@ -94,7 +94,7 @@ inputs:
   version:
     description: otelsight release tag to download, or latest for the newest. Default this action's own release, so pinning the action pins the binary.
     required: false
-    default: v0.1.4 # x-release-please-version
+    default: v0.1.5 # x-release-please-version
   verify-provenance:
     description: Verify the downloaded release's build provenance with `gh attestation verify` (its checksum is always verified).
     required: false

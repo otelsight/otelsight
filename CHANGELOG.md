@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.5](https://github.com/otelsight/otelsight/compare/v0.1.4...v0.1.5) (2026-12-12)
+
+
+### Bug Fixes
+
+* **deps:** bump Go to 1.26.12 and golang.org/x/net to v0.64.0 ([#56](https://github.com/otelsight/otelsight/issues/56)) ([9fa40ce](https://github.com/otelsight/otelsight/commit/9fa40ce9094b08fc792e0a68e2c9cc303274bf68))
+
 ## [0.1.4](https://github.com/otelsight/otelsight/compare/v0.1.3...v0.1.4) (2026-12-07)
 
 
