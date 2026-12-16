@@ -17,6 +17,8 @@ import (
 	"github.com/otelsight/otelsight/internal/config"
 	"github.com/otelsight/otelsight/internal/engine"
 	"github.com/otelsight/otelsight/internal/fixture"
+
+	"github.com/otelsight/otelsight/internal/version"
 )
 
 func errContains(err error, want string) bool {
@@ -442,7 +444,7 @@ func TestMarkdown(t *testing.T) {
 		"<details><summary><b>logs/new</b>: new pipeline, 1 record out</summary>\n\n- **Records out:** 1, from 1 in\n- **Output size:** 5 B\n- **Monthly cost:** $0.00\n",
 		"<details><summary><b>logs/old</b>: pipeline removed, it had 2 records out</summary>",
 		"<details><summary><b>logs/same</b>: output changed</summary>",
-		"<sub>otelsight dev on Collector v0.166.0. This comment is updated on every push.</sub>",
+		"<sub>otelsight dev on Collector " + version.Collector + ". This comment is updated on every push.</sub>",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in\n%s", want, got)

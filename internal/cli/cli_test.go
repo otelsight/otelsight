@@ -14,6 +14,8 @@ import (
 
 	"github.com/otelsight/otelsight/internal/fixture"
 	"github.com/otelsight/otelsight/internal/upgrade"
+
+	"github.com/otelsight/otelsight/internal/version"
 )
 
 type result struct {
@@ -62,7 +64,7 @@ func write(t *testing.T, path, content string) string {
 }
 
 func TestRoot(t *testing.T) {
-	otelsight(t, "version").want(t, 0, "otelsight dev", "collector v0.166.0")
+	otelsight(t, "version").want(t, 0, "otelsight dev", "collector "+version.Collector)
 	otelsight(t, "run", "--bogus").want(t, 2, "error: unknown flag: --bogus")
 	if (&exitError{code: 1}).Error() != "exit 1" || (&exitError{code: 2, err: errors.New("x")}).Error() != "x" {
 		t.Error("exitError.Error")
