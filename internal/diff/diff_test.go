@@ -17,7 +17,6 @@ import (
 	"github.com/otelsight/otelsight/internal/config"
 	"github.com/otelsight/otelsight/internal/engine"
 	"github.com/otelsight/otelsight/internal/fixture"
-
 	"github.com/otelsight/otelsight/internal/version"
 )
 

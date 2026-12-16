@@ -14,7 +14,6 @@ import (
 
 	"github.com/otelsight/otelsight/internal/fixture"
 	"github.com/otelsight/otelsight/internal/upgrade"
-
 	"github.com/otelsight/otelsight/internal/version"
 )
 
