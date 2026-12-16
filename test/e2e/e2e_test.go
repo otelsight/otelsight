@@ -14,6 +14,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/otelsight/otelsight/internal/version"
 )
 
 var update = flag.Bool("update", false, "rewrite the CLI golden outputs")
@@ -127,9 +129,18 @@ func golden(t *testing.T, name, got string) {
 	if err != nil {
 		t.Fatalf("%v (run go test ./test/e2e -update)", err)
 	}
-	if string(want) != got {
-		t.Errorf("%s differs (run go test ./test/e2e -update to accept):\ngot:\n%s\nwant:\n%s", name, got, want)
+	if w := current(string(want)); w != got {
+		t.Errorf("%s differs (run go test ./test/e2e -update to accept):\ngot:\n%s\nwant:\n%s", name, got, w)
 	}
+}
+
+// footer is the version line of a markdown comment, which follows the Collector release.
+var footer = regexp.MustCompile(`on Collector v\d+\.\d+\.\d+\.`)
+
+// current puts the running Collector release in a stored golden's footer, so a
+// Collector bump does not need the goldens regenerated.
+func current(golden string) string {
+	return footer.ReplaceAllLiteralString(golden, "on Collector "+version.Collector+".")
 }
 
 // copyBasic copies examples/basic to a temp dir.
@@ -153,7 +164,7 @@ func read(t *testing.T, p string) string {
 }
 
 func TestVersion(t *testing.T) {
-	otelsight(t, root, "version").want(t, 0, "otelsight dev", "collector v0.166.0 (core and contrib)")
+	otelsight(t, root, "version").want(t, 0, "otelsight dev", "collector "+version.Collector+" (core and contrib)")
 }
 
 func TestRunExample(t *testing.T) {
@@ -274,7 +285,7 @@ func TestRegressionsExample(t *testing.T) {
 			}
 			continue
 		}
-		if want, _ := os.ReadFile(p); string(want) != r.stdout {
+		if want, _ := os.ReadFile(p); current(string(want)) != r.stdout {
 			t.Errorf("%s differs (run go test ./test/e2e -update to accept):\n%s", p, r.stdout)
 		}
 	}
