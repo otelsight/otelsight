@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0](https://github.com/otelsight/otelsight/compare/v0.1.4...v0.2.0) (2026-12-16)
+
+
+### Features
+
+* Collector v0.167.0 ([#59](https://github.com/otelsight/otelsight/issues/59)) ([b046d6b](https://github.com/otelsight/otelsight/commit/b046d6b2b0cc3822cbdfd505e30cc97d04a148ae))
+
+
+### Bug Fixes
+
+* **deps:** bump Go to 1.26.12 and golang.org/x/net to v0.64.0 ([#56](https://github.com/otelsight/otelsight/issues/56)) ([9fa40ce](https://github.com/otelsight/otelsight/commit/9fa40ce9094b08fc792e0a68e2c9cc303274bf68))
+* **upgrade:** resolve Collector modules that moved to v1 on the release commit ([#58](https://github.com/otelsight/otelsight/issues/58)) ([c58d57e](https://github.com/otelsight/otelsight/commit/c58d57ec255a31e8339ac58499a02910f48b438c))
+
 ## [0.1.4](https://github.com/otelsight/otelsight/compare/v0.1.3...v0.1.4) (2026-12-07)
 
 
