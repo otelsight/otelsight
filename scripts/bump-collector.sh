@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Moves every direct Collector core and contrib v0 module to one release and
-# updates internal/version; stable (v1) modules follow through go mod tidy.
+# Moves every direct Collector core and contrib module to one release and updates
+# internal/version. Stable (v1+) modules get their tag on the release's commit: a module
+# that leaves the v0 set (contrib v0.167.0 shipped transformprocessor v1.6.0) has no v0 tag.
 # Usage: scripts/bump-collector.sh v0.167.0
 set -euo pipefail
 
@@ -24,29 +25,69 @@ version_for() { # <module>: the version of its set for $to
       END { if (exact) print to; else if (best != "") print minor best }'
 }
 
-declare -A set_version=()
-mods=()
-while read -r path; do
-  case $path in
-    go.opentelemetry.io/collector/*) set=go.opentelemetry.io/collector ;;
-    *) set=github.com/open-telemetry/opentelemetry-collector-contrib ;;
-  esac
-  if [[ -z ${set_version[$set]:-} ]]; then
-    set_version[$set]=$(version_for "$path")
-    if [[ -z ${set_version[$set]} ]]; then
-      echo "collector release $to: $set has no release in ${to%.*}" >&2
-      exit 2
+commit_of() { # <module@version>: the commit it was tagged on
+  go list -m -json "$1" | jq -er '.Origin.Hash'
+}
+
+stable_for() { # <module> <set module@version>: the module's stable release on that commit
+  local want v
+  want=$(commit_of "$2")
+  for v in $(go list -m -versions "$1" | tr ' ' '\n' | tail -n +2 | grep -v -e '^v0\.' -e - | sort -rV); do
+    if [[ $(commit_of "$1@$v") == "$want" ]]; then
+      echo "$v"
+      return
     fi
-  fi
-  mods+=("$path@${set_version[$set]}")
-done < <(go mod edit -json | jq -r '
+  done
+}
+
+set_of() {
+  case $1 in
+    go.opentelemetry.io/collector/*) echo go.opentelemetry.io/collector ;;
+    *) echo github.com/open-telemetry/opentelemetry-collector-contrib ;;
+  esac
+}
+
+mapfile -t paths < <(go mod edit -json | jq -r '
   .Require[]
   | select(.Indirect | not)
-  | select(.Version | startswith("v0."))
   | select(.Path | test("^(go\\.opentelemetry\\.io/collector/|github\\.com/open-telemetry/opentelemetry-collector-contrib/)"))
   | .Path')
+
+# Each set's version comes from the first of its modules with a release in the minor.
+declare -A set_version=() set_module=()
+for path in "${paths[@]}"; do
+  set=$(set_of "$path")
+  if [[ -z ${set_version[$set]:-} ]]; then
+    v=$(version_for "$path")
+    if [[ -n $v ]]; then
+      set_version[$set]=$v
+      set_module[$set]=$path
+    fi
+  fi
+done
+
+mods=()
+stable=()
+for path in "${paths[@]}"; do
+  set=$(set_of "$path")
+  v=${set_version[$set]:-}
+  if [[ -z $v ]]; then
+    echo "collector release $to: $set has no release in ${to%.*}" >&2
+    exit 2
+  fi
+  if ! go list -m -versions "$path" | tr ' ' '\n' | grep -qxF "$v"; then
+    s=$(stable_for "$path" "${set_module[$set]}@$v")
+    if [[ -z $s ]]; then
+      echo "collector release $to: $path has neither $v nor a stable release on its commit" >&2
+      exit 2
+    fi
+    v=$s
+    stable+=("$path@$v")
+  fi
+  mods+=("$path@$v")
+done
 if [[ ${#mods[@]} -eq 0 ]]; then
-  echo "go.mod requires no v0 Collector module" >&2
+  echo "go.mod requires no Collector module" >&2
   exit 2
 fi
 
@@ -58,3 +99,6 @@ rm internal/version/version.go.bak
 sed -i.bak "s/^Statuses are for Collector \*\*v[0-9.]*\*\*/Statuses are for Collector **$to**/" docs/compatibility.md
 rm docs/compatibility.md.bak
 echo "bumped ${#mods[@]} modules to $to (core ${set_version[go.opentelemetry.io/collector]:-none}, contrib ${set_version[github.com/open-telemetry/opentelemetry-collector-contrib]:-none})"
+if [[ ${#stable[@]} -gt 0 ]]; then
+  printf 'stable modules, on the release commit: %s\n' "${stable[*]}"
+fi
