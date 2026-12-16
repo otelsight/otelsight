@@ -7,7 +7,7 @@ description: "Which OpenTelemetry Collector processors and connectors otelsight 
 otelsight builds processors and connectors from the Collector's own factories, at the release it is
 built with. This page says, for each one, how much a passing diff can be trusted.
 
-Statuses are for Collector **v0.166.0**, the release this otelsight is built with.
+Statuses are for Collector **v0.167.0**, the release this otelsight is built with.
 
 | Status | Meaning |
 |---|---|
