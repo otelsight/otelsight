@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -34,12 +35,20 @@ const goModJSON = `{"Require":[
 {"Path":"github.com/spf13/cobra","Version":"v1.10.2"}]}`
 
 // fakeGo answers go commands; fail names a step that errors. versions holds, per
-// Collector module set, the releases go list -m -versions reports (default below).
+// Collector module set, the releases go list -m -versions reports (default below);
+// paths overrides it per module. commits maps module@version to the commit go list -m
+// -json reports, default stableCommits, else the version itself (each v0 release its own commit).
 type fakeGo struct {
 	fail, modJSON, download string
-	versions                map[string]string
+	versions, paths         map[string]string
+	commits                 map[string]string
 	calls                   []string
 }
+
+const pdata = "go.opentelemetry.io/collector/pdata"
+
+// stableCommits: goModJSON's stable core module, tagged with each core release.
+var stableCommits = map[string]string{pdata + "@v1.73.0": "v0.167.0", pdata + "@v1.73.1": "v0.167.1"}
 
 func (f *fakeGo) run(_ context.Context, _, name string, args ...string) ([]byte, error) {
 	call := name + " " + strings.Join(args, " ")
@@ -54,11 +63,27 @@ func (f *fakeGo) run(_ context.Context, _, name string, args ...string) ([]byte,
 		return []byte(f.modJSON), nil
 	case strings.HasPrefix(call, "go list -m -versions"):
 		path := args[len(args)-1]
-		v, ok := f.versions[set(path)]
+		v, ok := f.paths[path]
+		if !ok && path == pdata {
+			v, ok = "v1.72.0 v1.73.0 v1.73.1", true
+		}
+		if !ok {
+			v, ok = f.versions[set(path)]
+		}
 		if !ok {
 			v = "v0.166.0 v0.167.0"
 		}
 		return []byte(path + " " + v + "\n"), nil
+	case strings.HasPrefix(call, "go list -m -json"):
+		mv := args[len(args)-1]
+		c, ok := f.commits[mv]
+		if !ok {
+			c, ok = stableCommits[mv]
+		}
+		if !ok {
+			_, c, _ = strings.Cut(mv, "@")
+		}
+		return []byte(`{"Origin":{"Hash":"` + c + `"}}`), nil
 	}
 	return nil, nil
 }
@@ -93,7 +118,7 @@ func TestBuild(t *testing.T) {
 	calls := strings.Join(f.calls, "\n")
 	for _, want := range []string{
 		"go list -m -versions go.opentelemetry.io/collector/processor/batchprocessor\n",
-		"go get go.opentelemetry.io/collector/processor/batchprocessor@v0.167.0 github.com/open-telemetry/opentelemetry-collector-contrib/processor/filterprocessor@v0.167.1\n",
+		"go get go.opentelemetry.io/collector/processor/batchprocessor@v0.167.0 go.opentelemetry.io/collector/pdata@v1.73.0 github.com/open-telemetry/opentelemetry-collector-contrib/processor/filterprocessor@v0.167.1\n",
 		"go mod tidy\n",
 		"go build -ldflags -X github.com/otelsight/otelsight/internal/version.Collector=v0.167.1 -X github.com/otelsight/otelsight/internal/version.Version=dev+v0.167.1 -o " + bin + " ./cmd/otelsight",
 	} {
@@ -110,8 +135,37 @@ func TestBuild(t *testing.T) {
 	if _, err := Build(ctx, Options{To: "v0.167.1", Source: src, Work: t.TempDir(), Run: f.run}); err != nil {
 		t.Fatal(err)
 	}
-	if want := "go get go.opentelemetry.io/collector/processor/batchprocessor@v0.167.1 github.com/open-telemetry/opentelemetry-collector-contrib/processor/filterprocessor@v0.167.0"; !strings.Contains(strings.Join(f.calls, "\n"), want) {
+	if want := "go get go.opentelemetry.io/collector/processor/batchprocessor@v0.167.1 go.opentelemetry.io/collector/pdata@v1.73.1 github.com/open-telemetry/opentelemetry-collector-contrib/processor/filterprocessor@v0.167.0"; !strings.Contains(strings.Join(f.calls, "\n"), want) {
 		t.Errorf("core-only patch: missing %q in\n%s", want, strings.Join(f.calls, "\n"))
+	}
+}
+
+// TestBuildGraduated covers modules that leave the v0 set: contrib v0.167.0 shipped
+// transformprocessor as v1.6.0 on the release commit, with no v0.167.0 tag.
+func TestBuildGraduated(t *testing.T) {
+	const (
+		transform = contrib + "/processor/transformprocessor"
+		filter    = contrib + "/processor/filterprocessor"
+	)
+	for _, tc := range []struct{ name, required, to, versions, want string }{
+		// Listed first, still at v0: the set's version comes from filterprocessor.
+		{"moves to v1", "v0.166.0", "v0.167.0", "v0.166.0 v1.6.0", "v1.6.0"},
+		// Already at v1: still bumped, not left to go mod tidy.
+		{"stays on v1", "v1.6.0", "v0.168.0", "v0.166.0 v1.6.0 v1.7.0 v1.8.0", "v1.7.0"},
+	} {
+		modJSON := `{"Require":[{"Path":"` + transform + `","Version":"` + tc.required + `"},{"Path":"` + filter + `","Version":"v0.166.0"}]}`
+		f := &fakeGo{
+			modJSON:  modJSON,
+			versions: map[string]string{contrib: "v0.166.0 v0.167.0 v0.168.0 v0.169.0"},
+			paths:    map[string]string{transform: tc.versions},
+			commits:  map[string]string{transform + "@v1.6.0": "v0.167.0", transform + "@v1.7.0": "v0.168.0", transform + "@v1.8.0": "v0.169.0"},
+		}
+		if _, err := Build(t.Context(), Options{To: tc.to, Source: source(t), Work: t.TempDir(), Run: f.run}); err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if want := "go get " + transform + "@" + tc.want + " " + filter + "@" + tc.to; !slices.Contains(f.calls, want) {
+			t.Errorf("%s: missing %q in\n%s", tc.name, want, strings.Join(f.calls, "\n"))
+		}
 	}
 }
 
@@ -175,7 +229,7 @@ func TestBuildErrors(t *testing.T) {
 	for _, tc := range []struct{ name, modJSON, fail, err string }{
 		{"mod edit", goModJSON, "go mod edit", "go mod edit failed"},
 		{"mod json", "nope", "", "go mod edit -json:"},
-		{"no collector", `{"Require":[{"Path":"github.com/spf13/cobra","Version":"v1.10.2"}]}`, "", "requires no v0 Collector module"},
+		{"no collector", `{"Require":[{"Path":"github.com/spf13/cobra","Version":"v1.10.2"}]}`, "", "requires no Collector module"},
 		{"versions", goModJSON, "go list", "go list failed"},
 		{"get", goModJSON, "go get", "go get failed"},
 		{"tidy", goModJSON, "go mod tidy", "go mod tidy failed"},
@@ -191,8 +245,23 @@ func TestBuildErrors(t *testing.T) {
 		t.Errorf("no release: %v", err)
 	}
 	// go list reporting no versions at all.
-	if _, err := resolve(ctx, func(context.Context, string, string, ...string) ([]byte, error) { return nil, nil }, "", core+"/x", "v0.167.0"); !errContains(err, "has no release in v0.167") {
+	f = &fakeGo{modJSON: goModJSON, versions: map[string]string{core: ""}, paths: map[string]string{pdata: ""}}
+	if _, err := Build(ctx, Options{To: "v0.167.0", Source: src, Work: t.TempDir(), Run: f.run}); !errContains(err, "has no release in v0.167") {
 		t.Errorf("empty go list: %v", err)
+	}
+	// A stable module with no tag on the release commit.
+	f = &fakeGo{modJSON: goModJSON, commits: map[string]string{pdata + "@v1.73.0": "other"}}
+	if _, err := Build(ctx, Options{To: "v0.167.0", Source: src, Work: t.TempDir(), Run: f.run}); !errContains(err, pdata+" has neither v0.167.0 nor a stable release") {
+		t.Errorf("no stable tag: %v", err)
+	}
+	for _, fail := range []string{"go list -m -json " + core, "go list -m -json " + pdata} {
+		f = &fakeGo{modJSON: goModJSON, fail: fail}
+		if _, err := Build(ctx, Options{To: "v0.167.0", Source: src, Work: t.TempDir(), Run: f.run}); !errContains(err, fail+" failed") {
+			t.Errorf("%s: %v", fail, err)
+		}
+	}
+	if _, err := commit(ctx, func(context.Context, string, string, ...string) ([]byte, error) { return []byte("{}"), nil }, "", "m@v1.0.0"); !errContains(err, "no commit") {
+		t.Errorf("no commit: %v", err)
 	}
 }
 

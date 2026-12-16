@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -22,8 +23,9 @@ import (
 // Module is otelsight's module path.
 const Module = "github.com/otelsight/otelsight"
 
-// collectorModules are the module prefixes whose v0 releases move together: core and contrib.
-// Each is a set released under one version, but either can ship a patch the other lacks.
+// collectorModules are the module prefixes whose releases move together: core and contrib.
+// Each is a set released under one v0 version, but either can ship a patch the other lacks,
+// and its stable (v1+) modules are tagged on the same commit as the v0 release.
 var collectorModules = []string{"go.opentelemetry.io/collector", "github.com/open-telemetry/opentelemetry-collector-contrib"}
 
 // Runner runs a command in dir and returns its combined output.
@@ -92,32 +94,68 @@ func Build(ctx context.Context, opts Options) (string, error) {
 	if err := json.Unmarshal(out, &mod); err != nil {
 		return "", fmt.Errorf("go mod edit -json: %w", err)
 	}
-	// Each module set's version is looked up once, from the first of its modules asked for.
-	versions := map[string]string{}
-	at := func(path string) (string, error) {
-		set := set(path)
-		if v, ok := versions[set]; ok {
-			return path + "@" + v, nil
+	// Each set's version comes from the first of its modules with a release in opts.To's minor.
+	// A module without that version moved to v1 and gets its v1 tag on the same commit.
+	known := map[string][]string{}
+	list := func(path string) ([]string, error) {
+		if vs, ok := known[path]; ok {
+			return vs, nil
 		}
-		v, err := resolve(ctx, opts.Run, dir, path, opts.To)
+		vs, err := versions(ctx, opts.Run, dir, path)
+		known[path] = vs
+		return vs, err
+	}
+	sets := map[string]release{}
+	seed := func(path string) error {
+		if _, ok := sets[set(path)]; ok {
+			return nil
+		}
+		vs, err := list(path)
+		if v, ok := pick(vs, opts.To); err == nil && ok {
+			sets[set(path)] = release{path, v}
+		}
+		return err
+	}
+	at := func(path string) (string, error) {
+		if err := seed(path); err != nil {
+			return "", err
+		}
+		r, ok := sets[set(path)]
+		if !ok {
+			minor := opts.To[:strings.LastIndex(opts.To, ".")]
+			return "", fmt.Errorf("collector release %s: %s has no release in %s", opts.To, set(path), minor)
+		}
+		vs, _ := list(path) // listed by seed
+		if slices.Contains(vs, r.version) {
+			return path + "@" + r.version, nil
+		}
+		v, err := stable(ctx, opts.Run, dir, path, vs, r)
 		if err != nil {
 			return "", err
 		}
-		versions[set] = v
 		return path + "@" + v, nil
 	}
-	args := []string{"get"}
+	var direct []string
 	for _, r := range mod.Require {
-		if !r.Indirect && strings.HasPrefix(r.Version, "v0.") && collector(r.Path) {
-			arg, err := at(r.Path)
-			if err != nil {
-				return "", err
-			}
-			args = append(args, arg)
+		if !r.Indirect && collector(r.Path) {
+			direct = append(direct, r.Path)
 		}
 	}
+	for _, path := range direct {
+		if err := seed(path); err != nil {
+			return "", err
+		}
+	}
+	args := []string{"get"}
+	for _, path := range direct {
+		arg, err := at(path)
+		if err != nil {
+			return "", err
+		}
+		args = append(args, arg)
+	}
 	if len(args) == 1 {
-		return "", errors.New("go.mod requires no v0 Collector module")
+		return "", errors.New("go.mod requires no Collector module")
 	}
 	if len(opts.Components) > 0 {
 		mods, err := register(dir, opts.Components, at)
@@ -140,24 +178,55 @@ func Build(ctx context.Context, opts Options) (string, error) {
 	return bin, nil
 }
 
-// resolve returns the version of module's set for the release to: the release itself if the set
-// has it, else the set's highest earlier patch of the same minor. Core and contrib each ship patch
-// releases the other may not have (contrib v0.165.1 runs on core v0.165.0).
-func resolve(ctx context.Context, run Runner, dir, module, to string) (string, error) {
+// versions returns the releases of module, oldest first.
+func versions(ctx context.Context, run Runner, dir, module string) ([]string, error) {
 	out, err := run(ctx, dir, "go", "list", "-m", "-versions", module)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	fields := strings.Fields(string(out))
 	if len(fields) > 0 {
 		fields = fields[1:] // the module path
 	}
-	v, ok := pick(fields, to)
-	if !ok {
-		minor := to[:strings.LastIndex(to, ".")]
-		return "", fmt.Errorf("collector release %s: %s has no release in %s", to, set(module), minor)
+	return fields, nil
+}
+
+// release is a set's version for the target release and a module of the set that has it.
+type release struct{ module, version string }
+
+// stable returns the stable (v1+) release of module tagged on r's commit: a module that
+// left the v0 set (contrib v0.167.0 shipped transformprocessor v1.6.0) has no v0 tag of r.
+func stable(ctx context.Context, run Runner, dir, module string, versions []string, r release) (string, error) {
+	want, err := commit(ctx, run, dir, r.module+"@"+r.version)
+	if err != nil {
+		return "", err
 	}
-	return v, nil
+	for _, v := range slices.Backward(versions) {
+		if strings.HasPrefix(v, "v0.") || strings.Contains(v, "-") {
+			continue
+		}
+		got, err := commit(ctx, run, dir, module+"@"+v)
+		if err != nil {
+			return "", err
+		}
+		if got == want {
+			return v, nil
+		}
+	}
+	return "", fmt.Errorf("collector release %s: %s has neither %s nor a stable release on its commit", r.version, module, r.version)
+}
+
+// commit returns the commit a module version was tagged on.
+func commit(ctx context.Context, run Runner, dir, moduleVersion string) (string, error) {
+	out, err := run(ctx, dir, "go", "list", "-m", "-json", moduleVersion)
+	if err != nil {
+		return "", err
+	}
+	var m struct{ Origin struct{ Hash string } }
+	if err := json.Unmarshal(out, &m); err != nil || m.Origin.Hash == "" {
+		return "", fmt.Errorf("go list -m -json %s: no commit in %q", moduleVersion, out)
+	}
+	return m.Origin.Hash, nil
 }
 
 // pick returns to if versions has it, else the highest version of the same minor with a lower
