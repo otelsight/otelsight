@@ -5,6 +5,8 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/otelsight/otelsight/internal/version"
 )
 
 // TestMainVersion runs main in a child process (it calls os.Exit).
@@ -17,7 +19,7 @@ func TestMainVersion(t *testing.T) {
 	cmd := exec.Command(os.Args[0], "-test.run=^TestMainVersion$")
 	cmd.Env = append(os.Environ(), "OTELSIGHT_MAIN_CHILD=1")
 	out, err := cmd.CombinedOutput()
-	if err != nil || !strings.Contains(string(out), "collector v0.166.0") {
+	if err != nil || !strings.Contains(string(out), "collector "+version.Collector) {
 		t.Fatalf("main: %v\n%s", err, out)
 	}
 }
