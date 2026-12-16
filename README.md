@@ -164,8 +164,8 @@ file or inline; for fixtures from real traffic, PII and Kubernetes, read
 type names as aliases. Passthroughs: `memory_limiter` and the deprecated `batch` (so existing configs
 still load; batch in the exporter instead), and `k8s_attributes`, which needs the Kubernetes API (put
 the `k8s.*` attributes in the fixture).
-**Connectors:** `count`, `routing`, `forward`, `spanmetrics` (driven by a fake clock, so its
-output is stable). Need another one? See [adding a processor](docs/adding-a-processor.md).
+**Connectors:** `count`, `routing`, `forward`, `signal_to_metrics` (timestamps masked), `spanmetrics`
+(driven by a fake clock, so its output is stable). Need another one? See [adding a processor](docs/adding-a-processor.md).
 
 ## Roadmap
 

@@ -9,6 +9,7 @@ import (
 
 	"github.com/open-telemetry/opentelemetry-collector-contrib/connector/countconnector"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/connector/routingconnector"
+	"github.com/open-telemetry/opentelemetry-collector-contrib/connector/signaltometricsconnector"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/connector/spanmetricsconnector"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/attributesprocessor"
 	"github.com/open-telemetry/opentelemetry-collector-contrib/processor/cumulativetodeltaprocessor"
@@ -82,6 +83,7 @@ func Default() Registry {
 		routingconnector.NewFactory(),
 		forwardconnector.NewFactory(),
 		spanmetricsconnector.NewFactory(),
+		signaltometricsconnector.NewFactory(),
 	} {
 		add(r.Connectors, f)
 	}
@@ -141,6 +143,8 @@ var volatile = map[string]fixture.Options{
 		ZeroRecordTimes: true,
 		MaskAttributes:  []string{"first_observed_timestamp", "last_observed_timestamp", "first_event_timestamp", "last_event_timestamp"},
 	},
+	// It stamps every data point with the time the batch was aggregated.
+	"signal_to_metrics": {ZeroRecordTimes: true},
 }
 
 // InstanceID is the collector.instance.id components see, fixed so that
