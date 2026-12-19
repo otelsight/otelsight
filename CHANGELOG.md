@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/otelsight/otelsight/compare/v0.2.0...v0.2.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** bump the go group with 3 updates ([#61](https://github.com/otelsight/otelsight/issues/61)) ([03fbd8d](https://github.com/otelsight/otelsight/commit/03fbd8db10941eb93c12368b7ff9418f515126df))
+
 ## [0.2.0](https://github.com/otelsight/otelsight/compare/v0.1.4...v0.2.0) (2026-12-16)
 
 
