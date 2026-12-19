@@ -6,7 +6,7 @@ toolchain go1.26.12
 
 require (
 	github.com/jonboulle/clockwork v0.5.0
-	github.com/klauspost/compress v1.20.5
+	github.com/klauspost/compress v1.21.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/connector/countconnector v0.167.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/connector/routingconnector v0.167.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/connector/spanmetricsconnector v0.167.0
@@ -26,7 +26,7 @@ require (
 	github.com/open-telemetry/opentelemetry-collector-contrib/processor/tailsamplingprocessor v0.167.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/processor/transformprocessor v1.6.0
 	github.com/spf13/cobra v1.10.2
-	github.com/spf13/pflag v1.0.10
+	github.com/spf13/pflag v1.1.0
 	go.opentelemetry.io/collector/component v1.73.0
 	go.opentelemetry.io/collector/component/componenttest v0.167.0
 	go.opentelemetry.io/collector/config/configgrpc v1.73.0
@@ -48,7 +48,7 @@ require (
 	go.opentelemetry.io/collector/processor/processortest v0.167.0
 	go.uber.org/zap v1.28.0
 	go.yaml.in/yaml/v4 v4.0.0
-	google.golang.org/grpc v1.85.0
+	google.golang.org/grpc v1.86.0
 )
 
 require (
